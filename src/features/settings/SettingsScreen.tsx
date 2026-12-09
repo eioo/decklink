@@ -52,8 +52,14 @@ function HeaderRow({
 
 function Installation({
   installation,
+  selectedAccountId,
+  busy,
+  onSelect,
 }: {
   installation: SteamInstallation;
+  selectedAccountId: string | null;
+  busy: boolean;
+  onSelect: (accountId: string) => void;
 }) {
   const flavorLabel =
     installation.flavor === "flatpak" ? "Flatpak Steam" : "Native Steam";
@@ -79,34 +85,62 @@ function Installation({
         </p>
       ) : (
         <ul className="divide-y divide-line-subtle">
-          {installation.accounts.map((account) => (
-            <li
-              key={account.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="text-[13px] font-medium text-fg">
-                  {account.label}
-                </p>
-                <p
-                  className={`mt-0.5 text-[11px] ${
-                    account.readError ? "text-danger" : "text-fg-faint"
-                  }`}
-                >
-                  {account.readError
-                    ? `Shortcuts unreadable · ${account.readError}`
-                    : account.shortcutCount === null
-                      ? "Shortcut count unavailable"
-                      : `${account.shortcutCount} existing ${
-                          account.shortcutCount === 1 ? "shortcut" : "shortcuts"
-                        }`}
-                </p>
-              </div>
-              <p className="text-[11px] text-fg-faint">
-                Account ID {account.id}
-              </p>
-            </li>
-          ))}
+          {installation.accounts.map((account) => {
+            const selected = selectedAccountId === account.id;
+            return (
+              <li
+                key={account.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-fg">
+                    {account.label}
+                  </p>
+                  <p
+                    className={`mt-0.5 text-[11px] ${
+                      account.readError ? "text-danger" : "text-fg-faint"
+                    }`}
+                  >
+                    {account.readError
+                      ? `Shortcuts unreadable · ${account.readError}`
+                      : account.shortcutCount === null
+                        ? "Shortcut count unavailable"
+                        : `${account.shortcutCount} existing ${
+                            account.shortcutCount === 1 ? "shortcut" : "shortcuts"
+                          }`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <p className="text-[11px] text-fg-faint">
+                    Account ID {account.id}
+                  </p>
+                  {selected ? (
+                    <span className="flex items-center gap-1.5 text-[11px] font-medium text-success">
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-current"
+                      />
+                      Selected target
+                    </span>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onSelect(account.id)}
+                      disabled={busy || account.readError !== null}
+                      title={
+                        account.readError
+                          ? "Shortcut file is unreadable"
+                          : `Use ${account.label} for duplicate checks`
+                      }
+                    >
+                      Use this account
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -114,9 +148,26 @@ function Installation({
 }
 
 export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
-  const { overview, loading, error, reload } = useSteamOverview(api);
+  const { overview, loading, error, reload, selectTarget } =
+    useSteamOverview(api);
   const scanRoots = useScanRoots(api);
   const [pickerError, setPickerError] = useState<string | null>(null);
+  const [selectingTarget, setSelectingTarget] = useState(false);
+  const [targetError, setTargetError] = useState<string | null>(null);
+
+  async function selectSteamAccount(installationId: string, accountId: string) {
+    setTargetError(null);
+    setSelectingTarget(true);
+    try {
+      await selectTarget(installationId, accountId);
+    } catch (caught) {
+      setTargetError(
+        errorMessage(caught, "Could not confirm the selected Steam account."),
+      );
+    } finally {
+      setSelectingTarget(false);
+    }
+  }
 
   async function addFolder() {
     setPickerError(null);
@@ -148,7 +199,7 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
         <div className="mt-6 space-y-6">
           <SettingsSection
             title="Steam target"
-            description="DeckLink checks common native and Flatpak Steam locations, then reads account and shortcut metadata."
+            description="DeckLink checks common native and Flatpak Steam locations, then reads account and shortcut metadata. Confirm the account used for duplicate checks and the Library target."
           >
             <HeaderRow label="Detected installations">
               <Button variant="secondary" onClick={reload} disabled={loading}>
@@ -182,10 +233,25 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
                   <Installation
                     key={installation.id}
                     installation={installation}
+                    selectedAccountId={
+                      overview.selected?.installationId === installation.id
+                        ? overview.selected.accountId
+                        : null
+                    }
+                    busy={selectingTarget}
+                    onSelect={(accountId) =>
+                      void selectSteamAccount(installation.id, accountId)
+                    }
                   />
                 ))
               )}
             </div>
+
+            {targetError ? (
+              <p role="alert" className="mt-2 text-[11px] text-danger">
+                {targetError}
+              </p>
+            ) : null}
 
             {overview && overview.warnings.length > 0 ? (
               <ul

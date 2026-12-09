@@ -1,6 +1,7 @@
 //! Local game discovery. Read-only by construction.
 
 pub mod candidate;
+pub mod duplicates;
 pub mod executable;
 pub mod finalize;
 pub mod grouping;

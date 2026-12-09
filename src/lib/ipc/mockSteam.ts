@@ -23,5 +23,6 @@ export const mockSteamOverview: SteamOverview = {
       ],
     },
   ],
+  selected: null,
   warnings: ["Preview Steam data: no Steam files were read."],
 };

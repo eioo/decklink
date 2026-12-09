@@ -29,6 +29,7 @@ import type {
   SteamLiveStatus,
   SteamOverview,
   SteamResolution,
+  SteamTargetSelection,
 } from "../../types/steam";
 import type { DeckLinkApi } from "./contract";
 import { createMockApi } from "./mock";
@@ -59,6 +60,15 @@ export const api: DeckLinkApi = {
       return mockApi.listSteamTargets();
     }
     return invoke<SteamOverview>("list_steam_targets");
+  },
+
+  async setSteamTarget(
+    target: Pick<SteamTargetSelection, "installationId" | "accountId">,
+  ): Promise<SteamOverview> {
+    if (!isTauri()) {
+      return mockApi.setSteamTarget(target);
+    }
+    return invoke<SteamOverview>("set_steam_target", { target });
   },
 
   async getSteamLiveStatus(): Promise<SteamLiveStatus> {

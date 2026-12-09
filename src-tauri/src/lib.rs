@@ -19,6 +19,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app::get_app_info,
             commands::steam::list_steam_targets,
+            commands::steam::set_steam_target,
             commands::steam::list_compatibility_tools,
             commands::steam::get_steam_live_status,
             commands::steam::list_live_shortcuts,

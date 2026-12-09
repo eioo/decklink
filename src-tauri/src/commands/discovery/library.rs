@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
 use crate::discovery::candidate::ScanCandidate;
+use crate::discovery::duplicates::{ShortcutMatch, match_shortcuts};
 use crate::discovery::executable::ExecutableKind;
 use crate::discovery::library::{merge_candidates, merge_library};
 use crate::discovery::manual::{
@@ -14,6 +15,7 @@ use crate::discovery::manual::{
 use crate::discovery::model::Installation;
 use crate::discovery::scanner::DiscoverySnapshot;
 use crate::steam::compatibility::validate_compatibility_tool;
+use crate::steam::targets::{SteamShortcut, read_shortcuts_for_target};
 use crate::storage::candidate_overrides::{
     CandidateOverride, remove_candidate_override, upsert_candidate_override,
 };
@@ -22,8 +24,9 @@ use crate::storage::installation_overrides::{
 };
 
 use super::{
-    DiscoveryState, load_cached_snapshot, load_installation_decisions, load_overrides, load_roots,
-    save_installation_decisions, save_overrides,
+    DiscoveryState, home_directory, load_cached_snapshot, load_installation_decisions,
+    load_overrides, load_roots, load_selected_steam_target, save_installation_decisions,
+    save_overrides,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -32,6 +35,7 @@ pub struct LibraryTarget {
     pub installation_id: String,
     pub account_id: String,
     pub label: String,
+    pub confirmed: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -40,6 +44,10 @@ pub struct LibrarySnapshot {
     pub target: LibraryTarget,
     pub candidates: Vec<ScanCandidate>,
     pub installations: Vec<Installation>,
+    #[serde(default)]
+    pub shortcuts: Vec<SteamShortcut>,
+    #[serde(default)]
+    pub shortcut_matches: Vec<ShortcutMatch>,
     pub scanned_at: Option<String>,
     pub warnings: Vec<String>,
 }
@@ -309,7 +317,7 @@ pub(crate) fn build_library(
         .as_ref()
         .map(|snapshot| snapshot.installations.as_slice())
         .unwrap_or(&[]);
-    let (candidates, installations) = merge_library(
+    let (mut candidates, installations) = merge_library(
         scan_candidates,
         scan_installations,
         &overrides,
@@ -320,6 +328,45 @@ pub(crate) fn build_library(
         .as_ref()
         .map(|snapshot| snapshot.warnings.clone())
         .unwrap_or_default();
+    let selection = match load_selected_steam_target(app) {
+        Ok(selection) => selection,
+        Err(error) => {
+            warnings.push(error);
+            None
+        }
+    };
+    let target = match &selection {
+        Some(selection) => LibraryTarget {
+            installation_id: selection.installation_id.clone(),
+            account_id: selection.account_id.clone(),
+            label: selection.label.clone(),
+            confirmed: true,
+        },
+        None => LibraryTarget {
+            installation_id: "local".to_owned(),
+            account_id: "local".to_owned(),
+            label: "Local folders".to_owned(),
+            confirmed: false,
+        },
+    };
+
+    let mut shortcuts = Vec::new();
+    let mut shortcut_matches = Vec::new();
+    if let Some(selection) = &selection {
+        match home_directory() {
+            Some(home) => match read_shortcuts_for_target(&home, selection) {
+                Ok(found) => {
+                    shortcuts = found;
+                    shortcut_matches = match_shortcuts(&mut candidates, &shortcuts);
+                }
+                Err(error) => warnings.push(error),
+            },
+            None => warnings.push(
+                "Could not determine the home directory for Steam shortcut matching.".to_owned(),
+            ),
+        }
+    }
+
     if let Some(snapshot) = &latest {
         if snapshot.cancelled {
             warnings.push("Scan was cancelled; results are partial.".to_owned());
@@ -333,13 +380,11 @@ pub(crate) fn build_library(
     }
 
     Ok(LibrarySnapshot {
-        target: LibraryTarget {
-            installation_id: "local".to_owned(),
-            account_id: "local".to_owned(),
-            label: "Local folders".to_owned(),
-        },
+        target,
         candidates,
         installations,
+        shortcuts,
+        shortcut_matches,
         scanned_at: latest.map(|snapshot| snapshot.scanned_at),
         warnings,
     })

@@ -24,6 +24,7 @@ function apiWith(
         ],
       },
     ],
+    selected: null,
     warnings: ["Detection warning"],
   }),
 ): DeckLinkApi {
@@ -49,11 +50,72 @@ describe("SettingsScreen", () => {
     expect(screen.getByText("Detection warning")).toBeInTheDocument();
   });
 
+  it("confirms a detected Steam account as the selected target", async () => {
+    const user = userEvent.setup();
+    const overview: SteamOverview = {
+      installations: [
+        {
+          id: "/steam",
+          path: "/home/deck/.local/share/Steam",
+          flavor: "native",
+          accounts: [
+            {
+              id: "1",
+              label: "Fixture Player",
+              shortcutCount: 3,
+              readError: null,
+            },
+          ],
+        },
+      ],
+      selected: null,
+      warnings: [],
+    };
+    const setSteamTarget = vi.fn(async () => ({
+      ...overview,
+      selected: {
+        installationId: "/steam",
+        accountId: "1",
+        label: "Fixture Player",
+      },
+    }));
+
+    render(
+      <SettingsScreen
+        appInfo={appInfo}
+        api={createTestApi({
+          listSteamTargets: async () => overview,
+          setSteamTarget,
+        })}
+      />,
+    );
+
+    await screen.findByText("Fixture Player");
+    await user.click(
+      screen.getByRole("button", { name: "Use this account" }),
+    );
+
+    await waitFor(() =>
+      expect(setSteamTarget).toHaveBeenCalledWith({
+        installationId: "/steam",
+        accountId: "1",
+      }),
+    );
+    expect(await screen.findByText("Selected target")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Use this account" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows a readable empty state when no installation is found", async () => {
     render(
       <SettingsScreen
         appInfo={appInfo}
-        api={apiWith(async () => ({ installations: [], warnings: [] }))}
+        api={apiWith(async () => ({
+          installations: [],
+          selected: null,
+          warnings: [],
+        }))}
       />,
     );
 
@@ -82,6 +144,7 @@ describe("SettingsScreen", () => {
               ],
             },
           ],
+          selected: null,
           warnings: [],
         }))}
       />,
@@ -124,7 +187,7 @@ describe("SettingsScreen", () => {
     const listSteamTargets = vi
       .fn<() => Promise<SteamOverview>>()
       .mockRejectedValueOnce(new Error("Home directory unavailable"))
-      .mockResolvedValue({ installations: [], warnings: [] });
+      .mockResolvedValue({ installations: [], selected: null, warnings: [] });
 
     render(
       <SettingsScreen appInfo={appInfo} api={apiWith(listSteamTargets)} />,

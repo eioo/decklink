@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::files::read_bounded;
 use super::login_users::parse_login_users;
@@ -54,11 +54,31 @@ pub struct SteamInstallation {
     pub accounts: Vec<SteamAccount>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamTargetSelection {
+    pub installation_id: String,
+    pub account_id: String,
+    pub label: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamOverview {
     pub installations: Vec<SteamInstallation>,
+    pub selected: Option<SteamTargetSelection>,
     pub warnings: Vec<String>,
+}
+
+/// One existing non-Steam shortcut read from the selected account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamShortcut {
+    pub app_id: u32,
+    pub app_name: String,
+    pub executable: String,
+    pub start_dir: String,
+    pub launch_options: String,
 }
 
 /// Detects common native and Flatpak Steam roots under `home`. Every account is
@@ -112,8 +132,72 @@ pub fn detect_overview(home: &Path) -> SteamOverview {
 
     SteamOverview {
         installations,
+        selected: None,
         warnings,
     }
+}
+
+impl SteamOverview {
+    pub fn with_selected(mut self, selected: Option<SteamTargetSelection>) -> Self {
+        self.selected = selected;
+        self
+    }
+}
+
+/// Reads the selected account's `shortcuts.vdf` after re-checking that both
+/// identifiers still exist in the detected Steam layout. The path is never
+/// accepted directly from the webview.
+pub fn read_shortcuts_for_target(
+    home: &Path,
+    selection: &SteamTargetSelection,
+) -> Result<Vec<SteamShortcut>, String> {
+    let overview = detect_overview(home);
+    let installation = overview
+        .installations
+        .iter()
+        .find(|installation| installation.id == selection.installation_id)
+        .ok_or_else(|| "The selected Steam installation is no longer available.".to_owned())?;
+    let account = installation
+        .accounts
+        .iter()
+        .find(|account| account.id == selection.account_id)
+        .ok_or_else(|| "The selected Steam account is no longer available.".to_owned())?;
+    if let Some(error) = &account.read_error {
+        return Err(error.clone());
+    }
+
+    let path = Path::new(&installation.path)
+        .join("userdata")
+        .join(&selection.account_id)
+        .join("config")
+        .join("shortcuts.vdf");
+    let bytes = match read_bounded(&path, MAX_SHORTCUTS_BYTES) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => {
+            return Err(format!(
+                "Could not read shortcuts for the selected Steam account: {error}"
+            ));
+        }
+    };
+    let shortcuts = read_shortcuts(&bytes)
+        .map_err(|error| format!("Could not parse the selected account's shortcuts: {error}"))?;
+
+    Ok(shortcuts
+        .into_iter()
+        .map(|shortcut| {
+            let executable = shortcut.executable_path().to_owned();
+            SteamShortcut {
+                app_id: shortcut
+                    .app_id
+                    .unwrap_or_else(|| shortcut.recalculated_app_id()),
+                app_name: shortcut.app_name,
+                executable,
+                start_dir: shortcut.start_dir,
+                launch_options: shortcut.launch_options,
+            }
+        })
+        .collect())
 }
 
 fn is_flatpak_path(path: &Path) -> bool {
@@ -325,6 +409,49 @@ mod tests {
         assert_eq!(json["installations"][0]["flavor"], "native");
         assert_eq!(json["installations"][0]["accounts"][0]["shortcutCount"], 3);
         assert!(json["installations"][0]["accounts"][0]["readError"].is_null());
+    }
+
+    #[test]
+    fn reads_shortcuts_for_the_selected_account() {
+        let home = TempDir::new().expect("temp home");
+        let root = native_root(home.path());
+        write_shortcuts(&root, "1", SHORTCUTS_FIXTURE);
+        let overview = detect_overview(home.path());
+        let selection = SteamTargetSelection {
+            installation_id: overview.installations[0].id.clone(),
+            account_id: "1".to_owned(),
+            label: "Fixture Player".to_owned(),
+        };
+
+        let shortcuts =
+            read_shortcuts_for_target(home.path(), &selection).expect("selected shortcuts");
+
+        assert_eq!(shortcuts.len(), 3);
+        assert_eq!(shortcuts[0].app_name, "Synthetic Linux Game");
+        assert_eq!(
+            shortcuts[0].executable,
+            "/home/deck/Games/Synthetic Linux Game/game"
+        );
+        assert!(shortcuts[0].app_id > 0);
+    }
+
+    #[test]
+    fn rejects_a_selected_account_that_is_not_detected() {
+        let home = TempDir::new().expect("temp home");
+        let root = native_root(home.path());
+        write_shortcuts(&root, "1", SHORTCUTS_FIXTURE);
+        let overview = detect_overview(home.path());
+        let selection = SteamTargetSelection {
+            installation_id: overview.installations[0].id.clone(),
+            account_id: "2".to_owned(),
+            label: "Missing".to_owned(),
+        };
+
+        assert!(
+            read_shortcuts_for_target(home.path(), &selection)
+                .expect_err("missing account")
+                .contains("no longer available")
+        );
     }
 
     #[test]

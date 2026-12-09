@@ -45,9 +45,13 @@ M0 is complete and M1 is in progress:
 
 Steam, discovery and artwork operations validate their inputs; live writes go
 only through the running Steam client after explicit confirmation. Offline VDF
-writing and backup/restore are not implemented. Steam target confirmation and
-duplicate/in-Steam indicators are next. The Deck WebKit smoke test is still
-pending. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+writing and backup/restore are not implemented. A confirmed Steam account is
+persisted as the Library target, and its existing shortcuts are matched offline
+for duplicate and `In Steam` indicators; the running client refreshes the same
+state. The Library groups executables into one card per installation with a
+launch-target selector. Official Steam ownership is not inferred from local
+AppIDs. The Deck WebKit smoke test is still pending. See
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Steam catalog publishing
 

@@ -9,7 +9,7 @@ import { ImportReviewDialog } from "../import/ImportReviewDialog";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { CandidateArtwork } from "../../types/artwork";
-import type { Candidate } from "../../types/library";
+import type { Candidate, Installation } from "../../types/library";
 import type { SteamCatalogStatus } from "../../types/steam";
 import { CandidateEditor } from "./CandidateEditor";
 import { InstallationReport } from "./InstallationReport";
@@ -17,15 +17,21 @@ import { LibraryCard } from "./LibraryCard";
 import { LibraryRow } from "./LibraryRow";
 import { LibraryStatusBar } from "./LibraryStatusBar";
 import {
-  filterCandidates,
   isSelectable,
   libraryFilters,
   toggleSelection,
   type LibraryFilter,
 } from "./libraryFilters";
+import {
+  buildLibraryGroups,
+  filterGroups,
+  selectableGroupTarget,
+  type LibraryGroup,
+} from "./libraryGroups";
 import { useLibrary } from "./useLibrary";
 
 const noCandidates: Candidate[] = [];
+const noInstallations: Installation[] = [];
 
 const scannedAtFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -125,6 +131,10 @@ export function LibraryScreen({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [folderError, setFolderError] = useState<string | null>(null);
   const [executableError, setExecutableError] = useState<string | null>(null);
+  const [targetError, setTargetError] = useState<string | null>(null);
+  const [targetChoices, setTargetChoices] = useState<Record<string, string>>(
+    {},
+  );
   const [addingExecutable, setAddingExecutable] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [importCandidates, setImportCandidates] = useState<Candidate[]>([]);
@@ -133,25 +143,37 @@ export function LibraryScreen({
   const [showAuxiliary, setShowAuxiliary] = useState(false);
 
   const candidates = library?.candidates ?? noCandidates;
-  const installations = library?.installations ?? [];
+  const installations = library?.installations ?? noInstallations;
+  const shortcutMatches = library?.shortcutMatches ?? [];
+  const inSteamCount = candidates.filter(
+    (candidate) => candidate.status === "in-steam",
+  ).length;
+  const attentionCount = candidates.filter(
+    (candidate) =>
+      candidate.status === "conflict" || candidate.status === "unavailable",
+  ).length;
   const editing = candidates.find((candidate) => candidate.id === editingId);
   const scannedAt = formatScannedAt(library?.scannedAt);
-  const displayCandidates = useMemo(
+  const displayGroups = useMemo(
     () =>
-      showAuxiliary
-        ? candidates
-        : candidates.filter(
-            (candidate) => !candidate.auxiliary && !candidate.ignored,
-          ),
-    [candidates, showAuxiliary],
+      buildLibraryGroups(
+        installations,
+        candidates,
+        targetChoices,
+        showAuxiliary,
+      ),
+    [candidates, installations, showAuxiliary, targetChoices],
   );
-  const visible = useMemo(
-    () => filterCandidates(displayCandidates, query, filter),
-    [displayCandidates, query, filter],
+  const visibleGroups = useMemo(
+    () => filterGroups(displayGroups, query, filter),
+    [displayGroups, filter, query],
   );
   const visibleSelectable = useMemo(
-    () => visible.filter(isSelectable),
-    [visible],
+    () =>
+      visibleGroups
+        .map(selectableGroupTarget)
+        .filter((candidate): candidate is Candidate => candidate !== null),
+    [visibleGroups],
   );
   const selectedCandidates = useMemo(
     () =>
@@ -273,6 +295,70 @@ export function LibraryScreen({
     setSelected((previous) => toggleSelection(previous, candidate));
   }
 
+  async function changeTarget(group: LibraryGroup, candidateId: string) {
+    const target = group.targets.find(
+      (candidate) => candidate.id === candidateId,
+    );
+    if (!target) {
+      return;
+    }
+
+    setTargetChoices((previous) => ({
+      ...previous,
+      [group.id]: candidateId,
+    }));
+    setSelected((previous) => {
+      if (!previous.has(group.target.id)) {
+        return previous;
+      }
+      const next = new Set(previous);
+      next.delete(group.target.id);
+      if (isSelectable(target)) {
+        next.add(target.id);
+      }
+      return next;
+    });
+
+    const installation = group.installation;
+    if (!installation) {
+      return;
+    }
+
+    setTargetError(null);
+    try {
+      await saveInstallation({
+        id: installation.id,
+        title: installation.title,
+        preferredTarget: {
+          id: target.id,
+          executable: target.executable,
+          workingDirectory: target.workingDirectory,
+          kind: target.kind,
+          title: target.title,
+        },
+        alternativeTargetIds: group.targets
+          .filter(
+            (candidate) =>
+              candidate.id !== target.id &&
+              !candidate.auxiliary &&
+              !candidate.ignored,
+          )
+          .map((candidate) => candidate.id),
+        ignoredTargetIds: group.targets
+          .filter((candidate) => candidate.ignored)
+          .map((candidate) => candidate.id),
+        appId: installation.identity.appId,
+        sgdbGameId: installation.identity.sgdbGameId,
+        sgdbName: installation.identity.sgdbName,
+        confirmed: !installation.provisional,
+      });
+    } catch (caught) {
+      setTargetError(
+        errorMessage(caught, "Could not save the selected launch target."),
+      );
+    }
+  }
+
   function toggleAllVisible() {
     setSelected((previous) => {
       const next = new Set(previous);
@@ -350,6 +436,7 @@ export function LibraryScreen({
     scanError ||
     folderError ||
     executableError ||
+    targetError ||
     rootsError ||
     candidateArtwork.error;
 
@@ -369,8 +456,8 @@ export function LibraryScreen({
                 ·
               </span>
               <span>
-                {displayCandidates.length}{" "}
-                {displayCandidates.length === 1 ? "game" : "games"}
+                {displayGroups.length}{" "}
+                {displayGroups.length === 1 ? "game" : "games"}
               </span>
               {installations.length > 0 ? (
                 <>
@@ -383,6 +470,22 @@ export function LibraryScreen({
                       ? "installation"
                       : "installations"}
                   </span>
+                </>
+              ) : null}
+              {inSteamCount > 0 ? (
+                <>
+                  <span aria-hidden="true" className="text-fg-faint">
+                    ·
+                  </span>
+                  <span>{inSteamCount} in Steam</span>
+                </>
+              ) : null}
+              {attentionCount > 0 ? (
+                <>
+                  <span aria-hidden="true" className="text-fg-faint">
+                    ·
+                  </span>
+                  <span>{attentionCount} need review</span>
                 </>
               ) : null}
               <span aria-hidden="true" className="text-fg-faint">
@@ -473,7 +576,9 @@ export function LibraryScreen({
 
           <div className="ml-auto flex items-center gap-2">
             {filtersActive ? (
-              <p className="text-[11px] text-fg-faint">{visible.length} shown</p>
+              <p className="text-[11px] text-fg-faint">
+                {visibleGroups.length} shown
+              </p>
             ) : null}
             <Button
               variant="ghost"
@@ -539,6 +644,7 @@ export function LibraryScreen({
             <InstallationReport
               installations={installations}
               candidates={candidates}
+              shortcutMatches={shortcutMatches}
               onSave={saveInstallation}
               onValidate={validateInstallations}
               onClose={() => setReportOpen(false)}
@@ -572,6 +678,13 @@ export function LibraryScreen({
                   title="Executable action failed"
                   message={executableError}
                   onRetry={() => void addExecutableManually()}
+                />
+              ) : null}
+              {targetError ? (
+                <ErrorBanner
+                  title="Launch target not saved"
+                  message={targetError}
+                  onRetry={() => setTargetError(null)}
                 />
               ) : null}
               {rootsError ? (
@@ -645,7 +758,7 @@ export function LibraryScreen({
                   )
                 }
               />
-            ) : visible.length === 0 ? (
+            ) : visibleGroups.length === 0 ? (
               <EmptyState
                 title="No games match"
                 description="Try a different search or filter."
@@ -661,13 +774,17 @@ export function LibraryScreen({
               />
             ) : view === "grid" ? (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-4 gap-y-5">
-                {visible.map((candidate) => (
+                {visibleGroups.map((group) => (
                   <LibraryCard
-                    key={candidate.id}
-                    candidate={candidate}
-                    artwork={candidateArtwork.byCandidateId.get(candidate.id)}
-                    selected={selected.has(candidate.id)}
+                    key={group.id}
+                    candidate={group.target}
+                    targets={group.targets}
+                    artwork={candidateArtwork.byCandidateId.get(group.target.id)}
+                    selected={selected.has(group.target.id)}
                     onToggle={toggle}
+                    onTargetChange={(candidateId) =>
+                      void changeTarget(group, candidateId)
+                    }
                     onEdit={(value) => setEditingId(value.id)}
                   />
                 ))}
@@ -677,13 +794,17 @@ export function LibraryScreen({
                 aria-label="Game list"
                 className="overflow-hidden rounded-md border border-line bg-surface"
               >
-                {visible.map((candidate) => (
+                {visibleGroups.map((group) => (
                   <LibraryRow
-                    key={candidate.id}
-                    candidate={candidate}
-                    artwork={candidateArtwork.byCandidateId.get(candidate.id)}
-                    selected={selected.has(candidate.id)}
+                    key={group.id}
+                    candidate={group.target}
+                    targets={group.targets}
+                    artwork={candidateArtwork.byCandidateId.get(group.target.id)}
+                    selected={selected.has(group.target.id)}
                     onToggle={toggle}
+                    onTargetChange={(candidateId) =>
+                      void changeTarget(group, candidateId)
+                    }
                     onEdit={(value) => setEditingId(value.id)}
                   />
                 ))}

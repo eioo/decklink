@@ -22,6 +22,7 @@ const api = createTestApi({
         ],
       },
     ],
+    selected: null,
     warnings: [],
   }),
 });

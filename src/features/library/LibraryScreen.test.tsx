@@ -156,6 +156,105 @@ describe("LibraryScreen", () => {
     expect(within(refreshed).getByText("New")).toBeInTheDocument();
   });
 
+  it("shows existing shortcut matches in the discovery report", async () => {
+    const user = userEvent.setup();
+    const library: LibrarySnapshot = {
+      ...mockLibrary,
+      candidates: mockLibrary.candidates.map((candidate) =>
+        candidate.id === "candidate-aster"
+          ? { ...candidate, status: "in-steam" }
+          : candidate,
+      ),
+      shortcutMatches: [
+        {
+          candidateId: "candidate-aster",
+          kind: "executable",
+          appId: 7,
+          appName: "Aster",
+          executable: "/home/deck/Games/Aster/Aster.exe",
+          startDir: "/home/deck/Games/Aster",
+        },
+      ],
+    };
+
+    render(<LibraryScreen api={apiWith(async () => library)} />);
+
+    await screen.findByText("Aster");
+    await user.click(
+      screen.getByRole("button", { name: "Discovery report" }),
+    );
+
+    expect(screen.getByText(/1 shortcut match/)).toBeInTheDocument();
+    expect(screen.getByText(/1 existing shortcut/)).toBeInTheDocument();
+    expect(screen.getByText(/Aster · 7/)).toBeInTheDocument();
+  });
+
+  it("renders one card per installation and moves selection with the target", async () => {
+    const user = userEvent.setup();
+    const alternate: Candidate = {
+      ...mockLibrary.candidates[0],
+      id: "candidate-aster-alt-test",
+      title: "Aster Alt Test",
+      executable: "/home/deck/Games/Aster/AsterAlt.exe",
+      recommended: false,
+    };
+    const library: LibrarySnapshot = {
+      ...mockLibrary,
+      candidates: [...mockLibrary.candidates, alternate],
+      installations: mockLibrary.installations?.map((installation) =>
+        installation.id === "aster"
+          ? {
+              ...installation,
+              targets: [...installation.targets, alternate.id],
+            }
+          : installation,
+      ),
+    };
+    const updateInstallation = vi.fn(async () => library);
+
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          listLibrary: async () => library,
+          updateInstallation,
+        })}
+      />,
+    );
+
+    const card = await screen.findByRole("article", { name: "Aster" });
+    expect(
+      screen.queryByRole("article", { name: "Aster Alt Test" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      within(card).getByRole("checkbox", { name: "Select Aster" }),
+    );
+    const target = within(card).getByLabelText(
+      "Launch target for Aster",
+    ) as HTMLSelectElement;
+    expect(target.value).toBe("candidate-aster");
+
+    await user.selectOptions(target, alternate.id);
+
+    const switched = await screen.findByRole("article", {
+      name: "Aster Alt Test",
+    });
+    expect(
+      within(switched).getByRole("checkbox", { name: "Select Aster Alt Test" }),
+    ).toBeChecked();
+    expect(screen.getByText("1 game selected")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(updateInstallation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "aster",
+          preferredTarget: expect.objectContaining({
+            id: "candidate-aster-alt-test",
+          }),
+        }),
+      ),
+    );
+  });
+
   it("renders the mock library and reports selection", async () => {
     const user = userEvent.setup();
     render(<LibraryScreen api={apiWith()} />);
@@ -234,7 +333,7 @@ describe("LibraryScreen", () => {
 
     await user.click(screen.getByRole("button", { name: "Scan games" }));
     expect(
-      await screen.findByText("Scan finished: 9 candidates."),
+      await screen.findByText("Scan finished: 10 candidates."),
     ).toBeInTheDocument();
   });
 

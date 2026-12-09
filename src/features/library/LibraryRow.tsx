@@ -1,25 +1,31 @@
 import { Button } from "../../components/Button";
 import { GameCover } from "../../components/GameCover";
 import { Icon } from "../../components/Icon";
+import { Select } from "../../components/Select";
 import { StatusBadge } from "../../components/StatusBadge";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
 import { CandidateSelect } from "./CandidateSelect";
 import { engineLabel, kindLabel } from "./libraryFilters";
+import { groupTargetLabel } from "./libraryGroups";
 
 type LibraryRowProps = {
   candidate: Candidate;
+  targets?: Candidate[];
   artwork?: CandidateArtwork | null;
   selected: boolean;
   onToggle: (candidate: Candidate) => void;
+  onTargetChange?: (candidateId: string) => void;
   onEdit: (candidate: Candidate) => void;
 };
 
 export function LibraryRow({
   candidate,
+  targets = [candidate],
   artwork = null,
   selected,
   onToggle,
+  onTargetChange,
   onEdit,
 }: LibraryRowProps) {
   return (
@@ -51,6 +57,22 @@ export function LibraryRow({
           ) : null}
         </p>
       </div>
+      {targets.length > 1 && onTargetChange ? (
+        <div className="w-44 shrink-0">
+          <Select
+            controlSize="sm"
+            value={candidate.id}
+            aria-label={`Launch target for ${candidate.title}`}
+            onChange={(event) => onTargetChange(event.target.value)}
+          >
+            {targets.map((target) => (
+              <option key={target.id} value={target.id}>
+                {groupTargetLabel(target)}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : null}
       <Button
         variant="ghost"
         iconOnly

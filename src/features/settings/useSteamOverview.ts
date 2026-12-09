@@ -57,5 +57,17 @@ export function useSteamOverview(api: DeckLinkApi) {
     setReloadToken((token) => token + 1);
   }, []);
 
-  return { ...state, reload };
+  const selectTarget = useCallback(
+    async (installationId: string, accountId: string) => {
+      const overview = await api.setSteamTarget({
+        installationId,
+        accountId,
+      });
+      setState({ overview, loading: false, error: null });
+      return overview;
+    },
+    [api],
+  );
+
+  return { ...state, reload, selectTarget };
 }

@@ -1,13 +1,25 @@
 import type { SelectHTMLAttributes } from "react";
 import { Icon } from "./Icon";
 
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement>;
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  controlSize?: "sm" | "md";
+};
 
-export function Select({ className = "", children, ...props }: SelectProps) {
+const sizes = {
+  sm: "h-9 text-[11px]",
+  md: "h-10 text-[13px]",
+};
+
+export function Select({
+  className = "",
+  controlSize = "md",
+  children,
+  ...props
+}: SelectProps) {
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <select
-        className={`h-10 w-full appearance-none rounded-md border border-line bg-window py-0 pr-9 pl-3 text-[13px] text-fg hover:border-line-hover focus:border-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`${sizes[controlSize]} w-full appearance-none rounded-md border border-line bg-window py-0 pr-9 pl-3 text-fg hover:border-line-hover focus:border-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
         {...props}
       >
         {children}

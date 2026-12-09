@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 
 use crate::discovery::scanner::DiscoverySnapshot;
+use crate::steam::targets::SteamTargetSelection;
 use crate::storage::candidate_overrides::{
     CANDIDATE_OVERRIDES_FILE_NAME, CandidateOverride, load_candidate_overrides,
     save_candidate_overrides,
@@ -27,6 +28,7 @@ use crate::storage::library_snapshot::{
     LIBRARY_SNAPSHOT_FILE_NAME, load_library_snapshot, save_library_snapshot,
 };
 use crate::storage::scan_roots::{SCAN_ROOTS_FILE_NAME, ScanRoot, load_scan_roots};
+use crate::storage::steam_target::{STEAM_TARGET_FILE_NAME, load_steam_target, save_steam_target};
 
 #[derive(Default)]
 pub struct DiscoveryState {
@@ -49,6 +51,23 @@ fn library_snapshot_path(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn installation_overrides_path(app: &AppHandle) -> Result<PathBuf, String> {
     config_path(app, INSTALLATION_OVERRIDES_FILE_NAME)
+}
+
+fn steam_target_path(app: &AppHandle) -> Result<PathBuf, String> {
+    config_path(app, STEAM_TARGET_FILE_NAME)
+}
+
+pub(crate) fn load_selected_steam_target(
+    app: &AppHandle,
+) -> Result<Option<SteamTargetSelection>, String> {
+    load_steam_target(&steam_target_path(app)?)
+}
+
+pub(crate) fn save_selected_steam_target(
+    app: &AppHandle,
+    target: Option<&SteamTargetSelection>,
+) -> Result<(), String> {
+    save_steam_target(&steam_target_path(app)?, target)
 }
 
 fn config_path(app: &AppHandle, file_name: &str) -> Result<PathBuf, String> {
@@ -97,7 +116,7 @@ fn save_cached_snapshot(app: &AppHandle, snapshot: &DiscoverySnapshot) -> Result
     save_library_snapshot(&path, snapshot).map_err(|error| format!("{error}"))
 }
 
-fn home_directory() -> Option<PathBuf> {
+pub(crate) fn home_directory() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)

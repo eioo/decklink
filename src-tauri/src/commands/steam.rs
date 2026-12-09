@@ -1,5 +1,9 @@
 use std::path::PathBuf;
 
+use serde::Deserialize;
+use tauri::AppHandle;
+
+use crate::commands::discovery::{load_selected_steam_target, save_selected_steam_target};
 use crate::steam::compatibility::{CompatibilityTool, detect_compatibility_tools};
 use crate::steam::live::errors::LiveError;
 use crate::steam::live::models::{
@@ -8,13 +12,76 @@ use crate::steam::live::models::{
     LiveShortcutRemovalResult, LiveShortcutUpdate, LiveShortcutWriteResult, SteamLiveStatus,
 };
 use crate::steam::live::service;
-use crate::steam::targets::{SteamOverview, detect_overview};
+use crate::steam::targets::{SteamOverview, SteamTargetSelection, detect_overview};
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamTargetRequest {
+    pub installation_id: String,
+    pub account_id: String,
+}
 
 /// Read-only overview of detected Steam installations and accounts.
 #[tauri::command]
-pub fn list_steam_targets() -> Result<SteamOverview, String> {
+pub fn list_steam_targets(app: AppHandle) -> Result<SteamOverview, String> {
     let home = home_directory()?;
-    Ok(detect_overview(&home))
+    let mut overview = detect_overview(&home);
+    let stored = load_selected_steam_target(&app)?;
+    let has_stored = stored.is_some();
+    let selected = stored.and_then(|selection| {
+        let installation = overview
+            .installations
+            .iter()
+            .find(|installation| installation.id == selection.installation_id)?;
+        let account = installation
+            .accounts
+            .iter()
+            .find(|account| account.id == selection.account_id)?;
+        Some(SteamTargetSelection {
+            installation_id: installation.id.clone(),
+            account_id: account.id.clone(),
+            label: account.label.clone(),
+        })
+    });
+    if selected.is_none() && has_stored {
+        overview
+            .warnings
+            .push("The selected Steam target is no longer available.".to_owned());
+    }
+    Ok(overview.with_selected(selected))
+}
+
+/// Confirms one detected installation/account as the shortcut source.
+#[tauri::command]
+pub fn set_steam_target(
+    app: AppHandle,
+    target: SteamTargetRequest,
+) -> Result<SteamOverview, String> {
+    let home = home_directory()?;
+    let overview = detect_overview(&home);
+    let installation = overview
+        .installations
+        .iter()
+        .find(|installation| installation.id == target.installation_id)
+        .ok_or_else(|| "The selected Steam installation is no longer available.".to_owned())?;
+    let account = installation
+        .accounts
+        .iter()
+        .find(|account| account.id == target.account_id)
+        .ok_or_else(|| "The selected Steam account is no longer available.".to_owned())?;
+    if let Some(error) = &account.read_error {
+        return Err(format!(
+            "The selected Steam account's shortcuts cannot be read: {error}"
+        ));
+    }
+
+    let selection = SteamTargetSelection {
+        installation_id: installation.id.clone(),
+        account_id: account.id.clone(),
+        label: account.label.clone(),
+    };
+    save_selected_steam_target(&app, Some(&selection))?;
+    Ok(overview.with_selected(Some(selection)))
 }
 
 /// Installed Proton builds and custom compatibility tools, for a saved

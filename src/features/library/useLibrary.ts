@@ -29,6 +29,7 @@ function libraryFromSnapshot(snapshot: DiscoverySnapshot): LibrarySnapshot {
       installationId: "local",
       accountId: "local",
       label: "Local folders",
+      confirmed: false,
     },
     candidates: snapshot.candidates,
     installations: snapshot.installations,
@@ -48,7 +49,9 @@ async function withLiveSteamStatus(
   if (
     !library.candidates.some(
       (candidate) =>
-        candidate.status === "discovered" || candidate.status === "in-steam",
+        candidate.status === "discovered" ||
+        candidate.status === "in-steam" ||
+        candidate.status === "conflict",
     )
   ) {
     return library;
@@ -66,6 +69,7 @@ async function withLiveSteamStatus(
     // when the list is non-empty and every entry has a readable executable.
     // That avoids clearing statuses while Steam is still populating details.
     const canReconcile =
+      !library.target.confirmed &&
       live.warnings.length === 0 &&
       live.shortcuts.every(
         (shortcut) => unquotePath(shortcut.executable).trim().length > 0,
@@ -76,7 +80,8 @@ async function withLiveSteamStatus(
     const candidates = library.candidates.map((candidate) => {
       if (
         candidate.status !== "discovered" &&
-        candidate.status !== "in-steam"
+        candidate.status !== "in-steam" &&
+        candidate.status !== "conflict"
       ) {
         return candidate;
       }

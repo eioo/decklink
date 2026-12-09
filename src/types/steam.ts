@@ -14,8 +14,15 @@ export type SteamInstallation = {
   accounts: SteamAccount[];
 };
 
+export type SteamTargetSelection = {
+  installationId: string;
+  accountId: string;
+  label: string;
+};
+
 export type SteamOverview = {
   installations: SteamInstallation[];
+  selected: SteamTargetSelection | null;
   warnings: string[];
 };
 

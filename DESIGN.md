@@ -514,13 +514,24 @@ secondary actions.
   example `• New` or `• In Steam`. The compact list row carries the platform
   inline with the status; the grid card's cover footer carries the platform and
   the `Manual` label.
+- **One card per installation:** multiple executables from the same installation
+  never produce duplicate cards. The card represents the chosen launch target.
+- **Target selector:** when an installation has more than one playable target, a
+  36px compact select sits below the status line. It lists playable targets by
+  title and executable name; helpers appear only while `Show helpers` is on.
+  Changing it changes the target used by the card's checkbox, status and import.
+  A single-target card has no selector.
+- **Selection:** the checkbox selects the chosen target only. If the target
+  changes while the card is selected, the selection follows the new target when
+  it is selectable; otherwise the card becomes unselected.
 - **Excluded from the card:** full paths, confidence labels and discovery
   reasons. Those belong in the editor.
 - **Unavailable:** the cover art drops to 55% opacity; the platform footer keeps
   full contrast and the edit action remains. Only `New` / discovered games are
   selectable, so unavailable and needs-review checkboxes are disabled.
 - **Click behaviour:** the card body toggles selection for selectable games, but
-  clicks on buttons, links, inputs or labels do not. Text selection is respected.
+  clicks on buttons, links, inputs, labels or the target selector do not. Text
+  selection is respected.
 
 ### Cover Slot
 
@@ -697,6 +708,10 @@ secondary actions.
 - Steam installations use one 6px bordered surface per installation, with a
   header row for `Native Steam` or `Flatpak Steam`, the path and a quiet
   `Read only` label. Accounts sit in divided rows.
+- Each account row carries a 36px `Use this account` secondary action. The
+  confirmed account reads `Selected target` with a success dot plus text. The
+  selected target is the source for Library duplicate checks and the Library
+  context line; selecting a new account is an explicit confirmation.
 - Scan roots use one divided surface with a destructive `Remove` action per row.
 - The Steam catalog row shows the cached game count and last-check time with a
   `Refresh now` action. While refreshing it shows the same real progress track

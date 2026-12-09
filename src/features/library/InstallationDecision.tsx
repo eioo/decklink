@@ -8,6 +8,7 @@ import type {
   ExecutableRole,
   Installation,
   InstallationEdit,
+  ShortcutMatch,
   SteamIdentityRequest,
   SteamIdentityValidation,
 } from "../../types/library";
@@ -70,6 +71,7 @@ function ConfidenceLabel({
 
 function TargetRow({
   candidate,
+  shortcutMatch,
   preferred,
   alternative,
   ignored,
@@ -78,6 +80,7 @@ function TargetRow({
   onIgnore,
 }: {
   candidate: Candidate;
+  shortcutMatch: ShortcutMatch | null;
   preferred: boolean;
   alternative: boolean;
   ignored: boolean;
@@ -114,6 +117,27 @@ function TargetRow({
           ) : null}
           {candidate.status === "unavailable" ? (
             <span className="text-[11px] text-danger">Unavailable</span>
+          ) : null}
+          {shortcutMatch ? (
+            <span
+              className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+                shortcutMatch.kind === "executable"
+                  ? "text-success"
+                  : "text-warning"
+              }`}
+              title={`Existing Steam shortcut: ${shortcutMatch.appName} (App ID ${shortcutMatch.appId})`}
+            >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-current"
+              />
+              {shortcutMatch.kind === "executable"
+                ? "In Steam"
+                : "Name already in Steam"}
+              <span className="font-normal text-fg-faint">
+                {shortcutMatch.appName} · {shortcutMatch.appId}
+              </span>
+            </span>
           ) : null}
         </div>
         <p className="truncate font-mono text-[11px] text-fg-faint">
@@ -159,11 +183,13 @@ function TargetRow({
 export function InstallationDecision({
   installation,
   candidates,
+  shortcutMatches,
   onSave,
   onValidate,
 }: {
   installation: Installation;
   candidates: Candidate[];
+  shortcutMatches: ShortcutMatch[];
   onSave: (edit: InstallationEdit) => Promise<unknown>;
   onValidate: (
     requests: SteamIdentityRequest[],
@@ -172,6 +198,12 @@ export function InstallationDecision({
   const targets = candidates.filter(
     (candidate) => candidate.installationId === installation.id,
   );
+  const matchesByCandidate = new Map(
+    shortcutMatches.map((match) => [match.candidateId, match]),
+  );
+  const duplicateCount = targets.filter((candidate) =>
+    matchesByCandidate.has(candidate.id),
+  ).length;
   const [title, setTitle] = useState(installation.title);
   const [preferredId, setPreferredId] = useState(
     installation.recommendedTarget ?? targets[0]?.id ?? "",
@@ -304,6 +336,16 @@ export function InstallationDecision({
           {!installation.provisional ? (
             <span className="text-[11px] text-success">Confirmed</span>
           ) : null}
+          {duplicateCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-fg-muted">
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-success"
+              />
+              {duplicateCount} existing{" "}
+              {duplicateCount === 1 ? "shortcut" : "shortcuts"}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -314,6 +356,7 @@ export function InstallationDecision({
               <TargetRow
                 key={candidate.id}
                 candidate={candidate}
+                shortcutMatch={matchesByCandidate.get(candidate.id) ?? null}
                 preferred={preferredId === candidate.id}
                 alternative={alternativeIds.has(candidate.id)}
                 ignored={ignoredIds.has(candidate.id)}
@@ -360,7 +403,17 @@ export function InstallationDecision({
               )}
             </ul>
             <pre className="mt-2 max-h-64 min-w-0 overflow-auto rounded-md border border-line bg-sunken p-2 text-[10px] text-fg-muted">
-              {JSON.stringify({ installation, targets }, null, 2)}
+              {JSON.stringify(
+                {
+                  installation,
+                  targets,
+                  shortcutMatches: targets
+                    .map((candidate) => matchesByCandidate.get(candidate.id))
+                    .filter((match) => match !== undefined),
+                },
+                null,
+                2,
+              )}
             </pre>
           </details>
         </div>

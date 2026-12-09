@@ -4,6 +4,7 @@ import type {
   Candidate,
   Installation,
   InstallationEdit,
+  ShortcutMatch,
   SteamIdentityRequest,
   SteamIdentityValidation,
 } from "../../types/library";
@@ -12,12 +13,14 @@ import { InstallationDecision } from "./InstallationDecision";
 export function InstallationReport({
   installations,
   candidates,
+  shortcutMatches,
   onSave,
   onValidate,
   onClose,
 }: {
   installations: Installation[];
   candidates: Candidate[];
+  shortcutMatches: ShortcutMatch[];
   onSave: (edit: InstallationEdit) => Promise<unknown>;
   onValidate: (
     requests: SteamIdentityRequest[],
@@ -33,6 +36,11 @@ export function InstallationReport({
             {installations.length}{" "}
             {installations.length === 1 ? "installation" : "installations"} ·
             review targets, identity and evidence
+            {shortcutMatches.length > 0
+              ? ` · ${shortcutMatches.length} shortcut ${
+                  shortcutMatches.length === 1 ? "match" : "matches"
+                }`
+              : ""}
           </p>
         </div>
         <Button variant="ghost" onClick={onClose}>
@@ -46,6 +54,7 @@ export function InstallationReport({
             key={installation.id}
             installation={installation}
             candidates={candidates}
+            shortcutMatches={shortcutMatches}
             onSave={onSave}
             onValidate={onValidate}
           />

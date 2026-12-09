@@ -124,6 +124,17 @@ export function createTestApi(
     }),
     listLibrary: async () => mockLibrary,
     listSteamTargets: async () => mockSteamOverview,
+    setSteamTarget: async (target) => ({
+      ...mockSteamOverview,
+      selected: {
+        ...target,
+        label:
+          mockSteamOverview.installations
+            .flatMap((installation) => installation.accounts)
+            .find((account) => account.id === target.accountId)?.label ??
+          "Selected account",
+      },
+    }),
     getSteamLiveStatus: async () => liveStatus,
     listLiveShortcuts: async () => liveShortcuts,
     createLiveShortcut: async (draft) => importedShortcut(draft),

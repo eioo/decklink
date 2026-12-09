@@ -39,6 +39,10 @@ when it is not.
   never overlays cards or hides recovery actions.
 - Library header: page title, context line, Add folder, Add executable and one
   blue Scan games primary action. Actions wrap instead of shrinking below 40px.
+- Library content: one card or row per installation, not per executable. When an
+  installation has multiple playable targets, a compact selector below the card
+  status (or inline in the row) chooses the executable used for selection and
+  import. Helpers appear only with `Show helpers`.
 - Toolbar: search, segmented filter (All, New, In Steam, Needs attention),
   Select all new and a grid/list switch.
 - Grid: `repeat(auto-fill, minmax(160px, 1fr))` with 16px gaps. Five covers at

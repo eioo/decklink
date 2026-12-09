@@ -36,6 +36,7 @@ import type {
   SteamLiveStatus,
   SteamOverview,
   SteamResolution,
+  SteamTargetSelection,
 } from "../../types/steam";
 import type { DeckLinkApi } from "./contract";
 import {
@@ -151,6 +152,7 @@ const previewLiveStatus: SteamLiveStatus = {
 export function createMockApi(): DeckLinkApi {
   let roots = structuredClone(initialRoots);
   let library = structuredClone(mockLibrary);
+  let selectedSteamTarget = structuredClone(mockSteamOverview.selected);
   let scan: MockScan | null = null;
   let sequence = 1;
   let artworkKeyConfigured = false;
@@ -211,7 +213,47 @@ export function createMockApi(): DeckLinkApi {
 
     async listSteamTargets(): Promise<SteamOverview> {
       await delay(MOCK_LATENCY_MS);
-      return structuredClone(mockSteamOverview);
+      return {
+        ...structuredClone(mockSteamOverview),
+        selected: structuredClone(selectedSteamTarget),
+      };
+    },
+
+    async setSteamTarget(
+      target: Pick<SteamTargetSelection, "installationId" | "accountId">,
+    ): Promise<SteamOverview> {
+      await delay(MOCK_LATENCY_MS);
+      const installation = mockSteamOverview.installations.find(
+        (value) => value.id === target.installationId,
+      );
+      const account = installation?.accounts.find(
+        (value) => value.id === target.accountId,
+      );
+      if (!installation || !account) {
+        throw new Error("The selected Steam target is no longer available.");
+      }
+      if (account.readError) {
+        throw new Error(account.readError);
+      }
+      selectedSteamTarget = {
+        installationId: installation.id,
+        accountId: account.id,
+        label: account.label,
+      };
+      library = {
+        ...library,
+        target: {
+          ...library.target,
+          installationId: installation.id,
+          accountId: account.id,
+          label: account.label,
+          confirmed: true,
+        },
+      };
+      return {
+        ...structuredClone(mockSteamOverview),
+        selected: structuredClone(selectedSteamTarget),
+      };
     },
 
     async getSteamLiveStatus(): Promise<SteamLiveStatus> {

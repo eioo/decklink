@@ -27,6 +27,7 @@ import type {
   SteamLiveStatus,
   SteamOverview,
   SteamResolution,
+  SteamTargetSelection,
 } from "../../types/steam";
 
 /**
@@ -38,6 +39,9 @@ export type DeckLinkApi = {
   getAppInfo(): Promise<AppInfo>;
   listLibrary(): Promise<LibrarySnapshot>;
   listSteamTargets(): Promise<SteamOverview>;
+  setSteamTarget(
+    target: Pick<SteamTargetSelection, "installationId" | "accountId">,
+  ): Promise<SteamOverview>;
   getSteamLiveStatus(): Promise<SteamLiveStatus>;
   listLiveShortcuts(): Promise<LiveShortcutList>;
   createLiveShortcut(

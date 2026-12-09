@@ -1,24 +1,30 @@
 import { GameCover } from "../../components/GameCover";
 import { Icon } from "../../components/Icon";
+import { Select } from "../../components/Select";
 import { StatusBadge } from "../../components/StatusBadge";
 import type { Candidate } from "../../types/library";
 import type { CandidateArtwork } from "../../types/artwork";
 import { CandidateSelect } from "./CandidateSelect";
 import { engineLabel, isSelectable, kindLabel } from "./libraryFilters";
+import { groupTargetLabel } from "./libraryGroups";
 
 type LibraryCardProps = {
   candidate: Candidate;
+  targets?: Candidate[];
   artwork?: CandidateArtwork | null;
   selected: boolean;
   onToggle: (candidate: Candidate) => void;
+  onTargetChange?: (candidateId: string) => void;
   onEdit: (candidate: Candidate) => void;
 };
 
 export function LibraryCard({
   candidate,
+  targets = [candidate],
   artwork = null,
   selected,
   onToggle,
+  onTargetChange,
   onEdit,
 }: LibraryCardProps) {
   const selectable = isSelectable(candidate);
@@ -31,7 +37,7 @@ export function LibraryCard({
         if (!selectable) return;
         if (window.getSelection()?.toString()) return;
         const target = event.target as HTMLElement;
-        if (target.closest("button, a, input, label")) return;
+        if (target.closest("button, a, input, label, select")) return;
         onToggle(candidate);
       }}
     >
@@ -77,6 +83,22 @@ export function LibraryCard({
           {kindLabel[candidate.kind]}
           {candidate.manual ? ", Manual" : ""}
         </p>
+        {targets.length > 1 && onTargetChange ? (
+          <div className="mt-1.5">
+            <Select
+              controlSize="sm"
+              value={candidate.id}
+              aria-label={`Launch target for ${candidate.title}`}
+              onChange={(event) => onTargetChange(event.target.value)}
+            >
+              {targets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {groupTargetLabel(target)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
       </div>
     </article>
   );

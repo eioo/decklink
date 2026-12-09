@@ -129,12 +129,34 @@ export type SteamTarget = {
   installationId: string;
   accountId: string;
   label: string;
+  confirmed: boolean;
+};
+
+export type LibraryShortcut = {
+  appId: number;
+  appName: string;
+  executable: string;
+  startDir: string;
+  launchOptions: string;
+};
+
+export type ShortcutMatchKind = "executable" | "name";
+
+export type ShortcutMatch = {
+  candidateId: string;
+  kind: ShortcutMatchKind;
+  appId: number;
+  appName: string;
+  executable: string;
+  startDir: string;
 };
 
 export type LibrarySnapshot = {
   target: SteamTarget;
   candidates: Candidate[];
   installations?: Installation[];
+  shortcuts?: LibraryShortcut[];
+  shortcutMatches?: ShortcutMatch[];
   scannedAt: string | null;
   warnings: string[];
 };

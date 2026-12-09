@@ -8,7 +8,7 @@ describe("mock IPC", () => {
       library.candidates.map((candidate) => candidate.status),
     );
 
-    expect(library.candidates).toHaveLength(9);
+    expect(library.candidates).toHaveLength(10);
     expect(statuses).toEqual(
       new Set(["discovered", "in-steam", "conflict", "unavailable"]),
     );

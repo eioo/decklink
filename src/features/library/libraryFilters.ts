@@ -86,7 +86,8 @@ export const statusMeta: Record<
   },
   conflict: {
     label: "Needs review",
-    description: "A possible duplicate or ambiguous executable needs review",
+    description:
+      "A Steam shortcut already uses this display name; choose another title or update the existing shortcut",
     tone: "text-warning",
   },
   unavailable: {
