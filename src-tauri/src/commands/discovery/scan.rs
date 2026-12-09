@@ -11,7 +11,7 @@ use tauri::{AppHandle, State};
 use crate::discovery::scanner::{DiscoverySnapshot, ScanProgress, scan_roots};
 use crate::storage::scan_roots::{ScanRoot, validate_scan_root};
 
-use super::{DiscoveryState, home_directory, load_roots, save_cached_snapshot};
+use super::{DiscoveryState, home_directory, load_roots, lock_snapshot, save_cached_snapshot};
 
 static NEXT_SCAN_SEQUENCE: AtomicU64 = AtomicU64::new(1);
 
@@ -117,6 +117,7 @@ pub fn start_scan(
         .ok_or_else(|| "Could not register the scan job.".to_owned())?;
     let registry = Arc::clone(&state.jobs);
     let cache_app = app.clone();
+    let snapshot_lock = Arc::clone(&state.snapshot_lock);
     drop(jobs);
 
     std::thread::spawn(move || {
@@ -133,7 +134,7 @@ pub fn start_scan(
             })
         }));
 
-        let (final_state, final_progress, snapshot, error) = match outcome {
+        let (final_state, final_progress, mut snapshot, error) = match outcome {
             Ok(snapshot) => {
                 let final_state = if snapshot.cancelled {
                     ScanJobState::Cancelled
@@ -162,10 +163,19 @@ pub fn start_scan(
             ),
         };
 
-        if let Some(snapshot) = snapshot.as_ref() {
+        if let Some(snapshot) = snapshot.as_mut() {
             // Cache failures must not fail the scan; the in-memory snapshot is
-            // still returned and the next scan retries the write.
-            let _ = save_cached_snapshot(&cache_app, snapshot);
+            // still returned and the next scan retries the write. The failure
+            // is appended to the warnings so the UI can surface it.
+            let save_error = match lock_snapshot(&snapshot_lock) {
+                Ok(_guard) => save_cached_snapshot(&cache_app, snapshot).err(),
+                Err(error) => Some(error),
+            };
+            if let Some(error) = save_error {
+                snapshot.warnings.push(format!(
+                    "The scan finished, but the cached library could not be saved: {error}"
+                ));
+            }
         }
 
         if let Ok(mut jobs) = registry.lock()

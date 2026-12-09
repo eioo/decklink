@@ -10,7 +10,7 @@ pub mod scan;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use tauri::{AppHandle, Manager};
 
@@ -35,6 +35,16 @@ pub struct DiscoveryState {
     jobs: Arc<Mutex<HashMap<String, scan::ScanJobRecord>>>,
     roots_lock: Mutex<()>,
     overrides_lock: Mutex<()>,
+    snapshot_lock: Arc<Mutex<()>>,
+}
+
+/// Serialises read-modify-write cycles on `library-snapshot.json`.
+///
+/// The scan worker clones the `Arc` and takes the same lock only around its
+/// save, so a slow scan or a network call never blocks identity validation.
+pub(super) fn lock_snapshot(lock: &Mutex<()>) -> Result<MutexGuard<'_, ()>, String> {
+    lock.lock()
+        .map_err(|_| "The cached library lock is unavailable.".to_owned())
 }
 
 fn roots_path(app: &AppHandle) -> Result<PathBuf, String> {
