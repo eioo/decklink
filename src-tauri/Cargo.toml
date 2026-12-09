@@ -36,6 +36,7 @@ tokio = { version = "1.54.1", features = ["sync", "time"] }
 tokio-tungstenite = "0.30.0"
 futures-util = "0.3.34"
 base64 = "0.22"
+goblin = { version = "0.10.6", default-features = false, features = ["std", "pe32", "pe64", "elf32", "elf64"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "ico"] }
 steamwire = { version = "0.3", default-features = false, features = ["rustls"] }
 

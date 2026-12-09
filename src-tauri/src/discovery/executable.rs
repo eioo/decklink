@@ -18,6 +18,7 @@ const PE_HEADER_BYTES: usize = 4096;
 pub enum ExecutableKind {
     WindowsPe,
     LinuxElf,
+    AppImage,
 }
 
 /// Returns the executable kind when the file name, permissions and header all
@@ -37,7 +38,14 @@ pub fn detect_executable(
         return Ok(None);
     }
 
-    Ok(inspect_elf(path)?.then_some(ExecutableKind::LinuxElf))
+    if !inspect_elf(path)? {
+        return Ok(None);
+    }
+    let lower_name = file_name.to_ascii_lowercase();
+    if lower_name.ends_with(".appimage") || inspect_appimage(path)? {
+        return Ok(Some(ExecutableKind::AppImage));
+    }
+    Ok(Some(ExecutableKind::LinuxElf))
 }
 
 fn inspect_pe(path: &Path) -> io::Result<bool> {
@@ -85,6 +93,11 @@ fn inspect_elf(path: &Path) -> io::Result<bool> {
     // ET_EXEC and ET_DYN (position-independent executables). ET_REL objects
     // and shared libraries without an executable bit are rejected elsewhere.
     Ok(matches!(object_type, 2 | 3))
+}
+
+fn inspect_appimage(path: &Path) -> io::Result<bool> {
+    let bytes = read_prefix(path, 16)?;
+    Ok(bytes.len() >= 11 && &bytes[8..11] == b"AI\x02")
 }
 
 fn read_prefix(path: &Path, max_bytes: usize) -> io::Result<Vec<u8>> {
@@ -205,6 +218,17 @@ mod tests {
         assert_eq!(
             detect_executable(&object, "object", &metadata).expect("inspect"),
             None
+        );
+
+        let appimage = directory.path().join("Game.AppImage");
+        let mut appimage_bytes = write_elf(2);
+        appimage_bytes[8..11].copy_from_slice(b"AI\x02");
+        fs::write(&appimage, appimage_bytes).expect("write AppImage fixture");
+        set_executable(&appimage);
+        let metadata = fs::metadata(&appimage).expect("metadata");
+        assert_eq!(
+            detect_executable(&appimage, "Game.AppImage", &metadata).expect("inspect"),
+            Some(ExecutableKind::AppImage)
         );
 
         let not_executable = directory.path().join("data");

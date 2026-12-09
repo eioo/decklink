@@ -90,6 +90,31 @@ fn discovers_pe_and_elf_files_with_reasons_and_relative_paths() {
 }
 
 #[test]
+fn detects_engine_layout_and_skips_known_caches() {
+    let directory = TempDir::new().expect("temp directory");
+    let games = directory.path().join("Games");
+    write_pe(&games.join("Aster/Aster.exe"));
+    fs::write(games.join("Aster/UnityPlayer.dll"), b"unity").expect("Unity marker");
+    write_pe(&games.join("Aster/__pycache__/helper.exe"));
+
+    let snapshot = scan_roots(&[root(&games)], &AtomicBool::new(false), |_| {});
+
+    assert_eq!(snapshot.candidates.len(), 1);
+    assert_eq!(snapshot.installations.len(), 1);
+    assert_eq!(
+        snapshot.installations[0].engine,
+        crate::discovery::model::Engine::Unity
+    );
+    assert!(snapshot.stats.directories_skipped >= 1);
+    assert!(
+        snapshot
+            .candidates
+            .iter()
+            .all(|candidate| !candidate.relative_path.contains("__pycache__"))
+    );
+}
+
+#[test]
 fn reports_cancellation_with_partial_results() {
     let directory = TempDir::new().expect("temp directory");
     let games = directory.path().join("Games");

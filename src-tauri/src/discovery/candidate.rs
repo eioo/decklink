@@ -3,18 +3,16 @@
 //! Heuristics only suggest a recommended target and confidence. They never
 //! discard a valid executable and never decide an import automatically.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use super::executable::ExecutableKind;
-use super::grouping;
+pub(crate) use super::finalize::finalize;
+use super::metadata::ExecutableMetadata;
 pub use super::model::Confidence;
 use super::model::{Engine, Evidence, ExecutableRole, Installation};
-use super::roles::{
-    classify_role, clean_title, detect_engine, stem_matches_installation, wrapper_directory_match,
-};
+use super::roles::clean_title;
 
 const GENERIC_DIRECTORIES: &[&str] = &[
     "bin",
@@ -74,6 +72,7 @@ pub struct ScanCandidate {
     pub identity_confidence: Confidence,
     pub launch_confidence: Confidence,
     pub evidence: Vec<Evidence>,
+    pub metadata: ExecutableMetadata,
     pub reasons: Vec<String>,
     pub status: CandidateStatus,
     pub launch_options: String,
@@ -91,6 +90,7 @@ pub(crate) struct CandidateDraft {
     pub relative_path: String,
     pub kind: ExecutableKind,
     pub context: String,
+    pub metadata: ExecutableMetadata,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -108,6 +108,7 @@ pub(crate) fn build_draft(
     canonical: &Path,
     relative_path: &str,
     kind: ExecutableKind,
+    metadata: ExecutableMetadata,
 ) -> Option<CandidateDraft> {
     let file_name = executable.file_name()?.to_str()?;
     let stem = executable.file_stem()?.to_str()?;
@@ -135,268 +136,8 @@ pub(crate) fn build_draft(
         relative_path: relative_path.to_owned(),
         kind,
         context,
+        metadata,
     })
-}
-
-/// Groups drafts by physical installation, assigns roles and independent
-/// confidence dimensions, and selects one recommended target per installation.
-pub(crate) fn finalize(drafts: Vec<CandidateDraft>) -> FinalizedDiscovery {
-    let all_paths: Vec<String> = drafts
-        .iter()
-        .map(|draft| draft.relative_path.clone())
-        .collect();
-    let mut groups: BTreeMap<String, Vec<CandidateDraft>> = BTreeMap::new();
-
-    for draft in drafts {
-        let root = grouping::installation_root_for(&draft.relative_path, &all_paths);
-        groups.entry(root).or_default().push(draft);
-    }
-
-    let mut candidates = Vec::new();
-    let mut installations = Vec::new();
-
-    for (installation_root, drafts) in groups {
-        let installation_id = grouping::installation_id(&installation_root);
-        let title = grouping::root_title(&installation_root, clean_title);
-        let paths: Vec<String> = drafts
-            .iter()
-            .map(|draft| draft.relative_path.clone())
-            .collect();
-        let engine = detect_engine(&paths);
-        let root_confidence = if installation_root.contains("steamapps/common/")
-            || !installation_root.contains('/')
-        {
-            Confidence::High
-        } else {
-            Confidence::Medium
-        };
-
-        let mut analyzed = Vec::with_capacity(drafts.len());
-        for draft in drafts {
-            let (mut role, mut evidence) = classify_role(&draft.relative_path, &installation_root);
-            let stem = Path::new(&draft.relative_path)
-                .file_stem()
-                .and_then(|stem| stem.to_str())
-                .unwrap_or(&draft.relative_path);
-            let parent = Path::new(&draft.relative_path)
-                .parent()
-                .and_then(|parent| parent.to_str())
-                .unwrap_or("");
-            let wrapper = if parent == installation_root {
-                wrapper_directory_match(stem, &installation_root, &all_paths)
-            } else {
-                None
-            };
-            if wrapper.is_some() && role.is_playable() {
-                role = ExecutableRole::BootstrapLauncher;
-                evidence.push(Evidence::positive(
-                    "wrapper",
-                    "Root executable matches a nested game directory",
-                    5,
-                ));
-            }
-
-            let name_match = stem_matches_installation(stem, &title, &draft.context);
-            if name_match {
-                evidence.push(Evidence::positive("name", "Folder and file names agree", 4));
-            }
-            analyzed.push(AnalyzedDraft {
-                draft,
-                role,
-                evidence,
-                name_match,
-                wrapper_match: wrapper,
-            });
-        }
-
-        let playable_count = analyzed
-            .iter()
-            .filter(|draft| draft.role.is_playable())
-            .count();
-        let recommended_index = choose_recommended(&analyzed);
-        let candidate_start = candidates.len();
-
-        for (index, analyzed) in analyzed.into_iter().enumerate() {
-            let recommended = recommended_index == Some(index);
-            let auxiliary = analyzed.role.is_auxiliary();
-            let selection_confidence = if auxiliary {
-                Confidence::Low
-            } else if recommended && (analyzed.name_match || analyzed.wrapper_match.is_some()) {
-                Confidence::High
-            } else if playable_count == 1 {
-                Confidence::High
-            } else {
-                Confidence::Medium
-            };
-            let launch_confidence = if auxiliary {
-                Confidence::Low
-            } else if recommended && selection_confidence == Confidence::High {
-                Confidence::High
-            } else {
-                Confidence::Medium
-            };
-            let legacy_confidence = if auxiliary {
-                Confidence::Low
-            } else if recommended && selection_confidence == Confidence::High {
-                Confidence::High
-            } else {
-                Confidence::Medium
-            };
-
-            let mut reasons = vec![kind_label(analyzed.draft.kind).to_owned()];
-            if analyzed.role != ExecutableRole::GameBinary {
-                reasons.push(analyzed.role.label().to_owned());
-            }
-            if engine != Engine::Unknown {
-                reasons.push(format!("{} evidence", engine.label()));
-            }
-            for item in &analyzed.evidence {
-                if item.detail != "Executable is a plausible game binary" {
-                    reasons.push(item.detail.clone());
-                }
-            }
-            if analyzed.name_match {
-                reasons.push("Folder and file names agree".to_owned());
-            }
-            if playable_count > 1 && !analyzed.name_match {
-                reasons.push(format!(
-                    "One of {playable_count} plausible executables in this installation"
-                ));
-                reasons.push("Review the alternative executables".to_owned());
-            }
-            if recommended {
-                reasons.push("Recommended launch target".to_owned());
-            } else if auxiliary {
-                reasons.push("Hidden from the default recommendation".to_owned());
-            }
-            deduplicate(&mut reasons);
-
-            candidates.push(ScanCandidate {
-                id: analyzed.draft.id,
-                root_id: analyzed.draft.root_id,
-                installation_id: installation_id.clone(),
-                installation_root: installation_root.clone(),
-                title: title.clone(),
-                executable: analyzed.draft.executable,
-                working_directory: analyzed.draft.working_directory,
-                relative_path: analyzed.draft.relative_path,
-                kind: analyzed.draft.kind,
-                role: analyzed.role,
-                engine,
-                recommended,
-                auxiliary,
-                confidence: legacy_confidence,
-                root_confidence,
-                selection_confidence,
-                identity_confidence: Confidence::Unknown,
-                launch_confidence,
-                evidence: analyzed.evidence,
-                reasons,
-                status: CandidateStatus::Discovered,
-                launch_options: String::new(),
-                compatibility_tool: None,
-                manual: false,
-            });
-        }
-
-        let group_candidates = &candidates[candidate_start..];
-        let recommended_target = recommended_index
-            .and_then(|index| group_candidates.get(index))
-            .map(|candidate| candidate.id.clone());
-        let targets = group_candidates
-            .iter()
-            .map(|candidate| candidate.id.clone())
-            .collect();
-        let launch_confidence = recommended_target
-            .as_ref()
-            .and_then(|id| {
-                group_candidates
-                    .iter()
-                    .find(|candidate| &candidate.id == id)
-                    .map(|candidate| candidate.launch_confidence)
-            })
-            .unwrap_or(Confidence::Unknown);
-        installations.push(Installation {
-            id: installation_id,
-            root_id: group_candidates
-                .first()
-                .map(|candidate| candidate.root_id.clone())
-                .unwrap_or_default(),
-            root: installation_root,
-            title,
-            engine,
-            root_confidence,
-            identity_confidence: Confidence::Unknown,
-            launch_confidence,
-            recommended_target,
-            targets,
-            evidence: vec![
-                format!("{} executable(s)", group_candidates.len()),
-                engine.label().to_owned(),
-            ],
-            provisional: true,
-        });
-    }
-
-    candidates.sort_by(|left, right| {
-        right
-            .recommended
-            .cmp(&left.recommended)
-            .then_with(|| left.title.cmp(&right.title))
-            .then_with(|| left.relative_path.cmp(&right.relative_path))
-    });
-    installations.sort_by(|left, right| left.title.cmp(&right.title));
-
-    FinalizedDiscovery {
-        candidates,
-        installations,
-    }
-}
-
-struct AnalyzedDraft {
-    draft: CandidateDraft,
-    role: ExecutableRole,
-    evidence: Vec<Evidence>,
-    name_match: bool,
-    wrapper_match: Option<String>,
-}
-
-fn choose_recommended(drafts: &[AnalyzedDraft]) -> Option<usize> {
-    drafts
-        .iter()
-        .enumerate()
-        .filter(|(_, draft)| !draft.role.is_auxiliary())
-        .max_by(|(left_index, left), (right_index, right)| {
-            role_priority(left.role)
-                .cmp(&role_priority(right.role))
-                .then_with(|| left.name_match.cmp(&right.name_match))
-                .then_with(|| {
-                    left.wrapper_match
-                        .is_some()
-                        .cmp(&right.wrapper_match.is_some())
-                })
-                .then_with(|| right.draft.relative_path.cmp(&left.draft.relative_path))
-                .then_with(|| right_index.cmp(left_index))
-        })
-        .map(|(index, _)| index)
-}
-
-fn role_priority(role: ExecutableRole) -> u8 {
-    match role {
-        ExecutableRole::BootstrapLauncher => 5,
-        ExecutableRole::GameLauncher => 4,
-        ExecutableRole::GameBinary => 3,
-        ExecutableRole::AlternativeEdition => 2,
-        ExecutableRole::Unknown => 1,
-        _ => 0,
-    }
-}
-
-fn kind_label(kind: ExecutableKind) -> &'static str {
-    match kind {
-        ExecutableKind::WindowsPe => "Windows PE executable",
-        ExecutableKind::LinuxElf => "Linux ELF executable",
-    }
 }
 
 fn nearest_named_folder(start: &Path, root: &Path) -> Option<String> {
@@ -434,11 +175,6 @@ fn normalize(value: &str) -> String {
         .collect()
 }
 
-fn deduplicate(reasons: &mut Vec<String>) {
-    let mut seen = std::collections::HashSet::new();
-    reasons.retain(|reason| seen.insert(reason.clone()));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -451,6 +187,7 @@ mod tests {
             Path::new(path),
             relative,
             ExecutableKind::LinuxElf,
+            ExecutableMetadata::default(),
         )
         .expect("draft")
     }
@@ -462,6 +199,7 @@ mod tests {
                 .iter()
                 .map(|path| draft(&format!("/games/{path}"), path, root))
                 .collect(),
+            &crate::discovery::layout::LayoutIndex::default(),
         )
     }
 

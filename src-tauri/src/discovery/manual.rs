@@ -5,6 +5,7 @@ use std::path::Path;
 
 use super::candidate::build_draft;
 use super::executable::{ExecutableKind, detect_executable};
+use super::metadata::inspect_metadata;
 
 pub const MAX_TITLE_CHARACTERS: usize = 120;
 pub const MAX_LAUNCH_OPTIONS_CHARACTERS: usize = 1024;
@@ -69,6 +70,7 @@ pub fn inspect_manual_executable(input: &Path) -> Result<ManualExecutable, Strin
     let relative_text = relative
         .to_str()
         .ok_or_else(|| "The selected executable path is not valid UTF-8.".to_owned())?;
+    let metadata = inspect_metadata(input, file_name, kind);
     let draft = build_draft(
         "manual",
         candidate_root,
@@ -76,6 +78,7 @@ pub fn inspect_manual_executable(input: &Path) -> Result<ManualExecutable, Strin
         &canonical,
         relative_text,
         kind,
+        metadata,
     )
     .ok_or_else(|| "The selected executable path is unsupported.".to_owned())?;
 

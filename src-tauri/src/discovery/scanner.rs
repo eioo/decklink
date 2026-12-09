@@ -18,6 +18,8 @@ use crate::storage::scan_roots::ScanRoot;
 
 use super::candidate::{CandidateDraft, ScanCandidate, build_draft, finalize};
 use super::executable::detect_executable;
+use super::layout::LayoutIndex;
+use super::metadata::inspect_metadata;
 use super::model::Installation;
 
 const MAX_WARNINGS: usize = 50;
@@ -48,6 +50,10 @@ pub struct ScanProgress {
     pub files_inspected: u64,
     pub candidates_found: u64,
     pub elapsed_ms: u64,
+    #[serde(default)]
+    pub directories_skipped: u64,
+    #[serde(default)]
+    pub metadata_bytes_read: u64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +64,10 @@ pub struct ScanStats {
     pub files_inspected: u64,
     pub candidates_found: u64,
     pub elapsed_ms: u64,
+    #[serde(default)]
+    pub directories_skipped: u64,
+    #[serde(default)]
+    pub metadata_bytes_read: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +109,9 @@ where
     let mut depth_limited = false;
     let mut entry_limited = false;
     let mut candidate_limited = false;
+    let mut directories_skipped = 0_u64;
+    let mut metadata_bytes_read = 0_u64;
+    let mut layout = LayoutIndex::default();
 
     'scan: for root in roots {
         let root_path = PathBuf::from(&root.id);
@@ -116,6 +129,8 @@ where
             }
 
             progress.directories_visited = progress.directories_visited.saturating_add(1);
+            let relative_directory = directory.strip_prefix(&root_path).unwrap_or(&directory);
+            let relative_directory_text = relative_directory.to_str().unwrap_or("");
 
             let iterator = match fs::read_dir(&directory) {
                 Ok(iterator) => iterator,
@@ -149,6 +164,21 @@ where
 
             entries.sort_by_key(|entry| entry.file_name());
 
+            for entry in &entries {
+                let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                    continue;
+                };
+                match entry.file_type() {
+                    Ok(file_type) if file_type.is_dir() => {
+                        layout.record(relative_directory_text, &name, true);
+                    }
+                    Ok(file_type) if file_type.is_file() => {
+                        layout.record(relative_directory_text, &name, false);
+                    }
+                    _ => {}
+                }
+            }
+
             for entry in entries {
                 if cancel.load(Ordering::Relaxed) {
                     cancelled = true;
@@ -171,6 +201,15 @@ where
                 }
 
                 if file_type.is_dir() {
+                    let name = entry.file_name();
+                    let Some(name) = name.to_str() else {
+                        continue;
+                    };
+                    if should_skip_directory(name) {
+                        directories_skipped = directories_skipped.saturating_add(1);
+                        progress.directories_skipped = directories_skipped;
+                        continue;
+                    }
                     if depth < limits.max_depth {
                         stack.push((entry.path(), depth + 1));
                     } else {
@@ -238,9 +277,18 @@ where
                     continue;
                 };
 
-                let Some(draft) =
-                    build_draft(&root.id, &root_path, &path, &canonical, relative_text, kind)
-                else {
+                let executable_metadata = inspect_metadata(&path, file_name, kind);
+                metadata_bytes_read =
+                    metadata_bytes_read.saturating_add(executable_metadata.bytes_read);
+                let Some(draft) = build_draft(
+                    &root.id,
+                    &root_path,
+                    &path,
+                    &canonical,
+                    relative_text,
+                    kind,
+                    executable_metadata,
+                ) else {
                     warnings.push(format!(
                         "Skipped an unsupported path under {}.",
                         root_path.display()
@@ -282,7 +330,7 @@ where
     progress.elapsed_ms = started.elapsed().as_millis() as u64;
     report(&progress);
 
-    let finalized = finalize(drafts);
+    let finalized = finalize(drafts, &layout);
     DiscoverySnapshot {
         scanned_at: OffsetDateTime::now_utc()
             .format(&Rfc3339)
@@ -299,8 +347,25 @@ where
             files_inspected: progress.files_inspected,
             candidates_found: progress.candidates_found,
             elapsed_ms: progress.elapsed_ms,
+            directories_skipped,
+            metadata_bytes_read,
         },
     }
+}
+
+fn should_skip_directory(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "__pycache__"
+            | "depotcache"
+            | ".git"
+            | ".cache"
+            | ".setup-temp"
+            | "node_modules"
+            | "steam_settings"
+            | "target"
+    ) || lower.starts_with(".ark-")
 }
 
 fn maybe_report<F>(

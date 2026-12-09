@@ -113,6 +113,7 @@ mod tests {
     use super::*;
     use crate::discovery::candidate::{CandidateStatus, Confidence, ScanCandidate};
     use crate::discovery::executable::ExecutableKind;
+    use crate::discovery::metadata::ExecutableMetadata;
     use crate::discovery::model::Engine;
     use crate::discovery::model::ExecutableRole;
     use crate::discovery::scanner::ScanStats;
@@ -142,6 +143,7 @@ mod tests {
                 identity_confidence: Confidence::Unknown,
                 launch_confidence: Confidence::High,
                 evidence: Vec::new(),
+                metadata: ExecutableMetadata::default(),
                 reasons: vec!["Windows PE executable".to_owned()],
                 status: CandidateStatus::Discovered,
                 launch_options: String::new(),

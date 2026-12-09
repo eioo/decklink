@@ -5,6 +5,7 @@ use std::path::Path;
 use crate::storage::candidate_overrides::CandidateOverride;
 
 use super::candidate::{CandidateStatus, ScanCandidate};
+use super::metadata::ExecutableMetadata;
 use super::model::{Confidence, Engine, ExecutableRole};
 
 pub fn merge_candidates(
@@ -91,6 +92,7 @@ fn manual_candidate(edit: &CandidateOverride) -> ScanCandidate {
         identity_confidence: Confidence::Unknown,
         launch_confidence: Confidence::High,
         evidence: Vec::new(),
+        metadata: ExecutableMetadata::default(),
         reasons,
         status: if available {
             CandidateStatus::Discovered
@@ -136,6 +138,7 @@ mod tests {
             identity_confidence: Confidence::Unknown,
             launch_confidence: Confidence::High,
             evidence: Vec::new(),
+            metadata: ExecutableMetadata::default(),
             reasons: vec!["Windows PE executable".to_owned()],
             status: CandidateStatus::Discovered,
             launch_options: String::new(),

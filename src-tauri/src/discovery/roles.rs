@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use super::model::{Engine, Evidence, ExecutableRole};
+use super::model::{Evidence, ExecutableRole};
 
 const RUNTIME_NAMES: &[&str] = &[
     "java",
@@ -113,7 +113,7 @@ pub fn classify_role(
         return (ExecutableRole::Runtime, evidence);
     }
 
-    if MODDING_NAMES.iter().any(|name| stem_lower == *name) {
+    if name_in(MODDING_NAMES, &stem_lower) {
         evidence.push(Evidence::negative(
             "name",
             "Executable is a known modding/runtime tool",
@@ -122,7 +122,7 @@ pub fn classify_role(
         return (ExecutableRole::ModdingTool, evidence);
     }
 
-    if EDITOR_NAMES.iter().any(|name| stem_lower == *name) {
+    if name_in(EDITOR_NAMES, &stem_lower) {
         evidence.push(Evidence::negative(
             "name",
             "Executable is a known editor or game utility",
@@ -131,7 +131,7 @@ pub fn classify_role(
         return (ExecutableRole::Editor, evidence);
     }
 
-    if UPDATER_NAMES.iter().any(|name| stem_lower == *name) || stem_lower.ends_with("_update") {
+    if name_in(UPDATER_NAMES, &stem_lower) || stem_lower.ends_with("_update") {
         evidence.push(Evidence::negative("name", "Executable is an updater", 7));
         return (ExecutableRole::Updater, evidence);
     }
@@ -201,8 +201,13 @@ pub fn classify_role(
     (ExecutableRole::GameBinary, evidence)
 }
 
+fn name_in(names: &[&str], value: impl AsRef<str>) -> bool {
+    let value = value.as_ref();
+    names.contains(&value)
+}
+
 fn is_runtime_path(path_lower: &str, stem_lower: &str) -> bool {
-    if RUNTIME_NAMES.iter().any(|name| stem_lower == *name) {
+    if name_in(RUNTIME_NAMES, stem_lower) {
         return true;
     }
     if path_lower.contains("/jre/bin/")
@@ -222,44 +227,6 @@ fn is_alternative_edition(stem_lower: &str, path_lower: &str, root_lower: &str) 
     }
     // HD3 data is a separate playable edition under the Heroes 3 installation.
     path_lower.contains("/_hd3_data/") && stem_lower == "heroes3"
-}
-
-/// Detects engine evidence for one installation from all executable paths.
-pub fn detect_engine(relative_paths: &[String]) -> Engine {
-    let lower: Vec<String> = relative_paths
-        .iter()
-        .map(|path| path.to_ascii_lowercase())
-        .collect();
-
-    if lower.iter().any(|path| {
-        path.contains("unitycrashhandler")
-            || path.contains("/monobleedingedge/")
-            || path.contains("_data/")
-    }) {
-        return Engine::Unity;
-    }
-    if lower.iter().any(|path| {
-        path.contains("/binaries/win64/")
-            || path.contains("/binaries/linux/")
-            || path.contains("-win64-shipping")
-            || path.contains("engine/extras/redist")
-    }) {
-        return Engine::Unreal;
-    }
-    if lower.iter().any(|path| {
-        path.contains("/lib/py3-windows-")
-            || path.contains("/lib/py3-linux-")
-            || path.contains("/renpy/")
-    }) {
-        return Engine::RenPy;
-    }
-    if lower.iter().any(|path| path.contains("/jre/bin/")) {
-        return Engine::Java;
-    }
-    if lower.iter().all(|path| !path.ends_with(".exe")) {
-        return Engine::Native;
-    }
-    Engine::Unknown
 }
 
 /// Removes version/build/platform decoration for matching and display.
@@ -442,23 +409,6 @@ mod tests {
 
         let (role, _) = classify_role("Mina the Hollower/handler.exe", "Mina the Hollower");
         assert_eq!(role, ExecutableRole::Unknown);
-    }
-
-    #[test]
-    fn detects_engine_from_installation_executables() {
-        assert_eq!(
-            detect_engine(&["Game/UnityCrashHandler64.exe".to_owned()]),
-            Engine::Unity
-        );
-        assert_eq!(
-            detect_engine(&["Game/Binaries/Win64/Game-Win64-Shipping.exe".to_owned()]),
-            Engine::Unreal
-        );
-        assert_eq!(
-            detect_engine(&["Game/lib/py3-linux-x86_64/python".to_owned()]),
-            Engine::RenPy
-        );
-        assert_eq!(detect_engine(&["Game/Game".to_owned()]), Engine::Native);
     }
 
     #[test]

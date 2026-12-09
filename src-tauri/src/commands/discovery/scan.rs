@@ -146,6 +146,8 @@ pub fn start_scan(
                     files_inspected: snapshot.stats.files_inspected,
                     candidates_found: snapshot.stats.candidates_found,
                     elapsed_ms: snapshot.stats.elapsed_ms,
+                    directories_skipped: snapshot.stats.directories_skipped,
+                    metadata_bytes_read: snapshot.stats.metadata_bytes_read,
                 };
                 (final_state, final_progress, Some(snapshot), None)
             }
