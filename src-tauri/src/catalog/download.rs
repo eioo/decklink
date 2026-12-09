@@ -359,6 +359,26 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "requires the published GitHub Pages catalog"]
+    async fn downloads_the_published_catalog() {
+        let client = CatalogClient::production().expect("production client");
+        let (manifest, _) = client.fetch_manifest().await.expect("manifest");
+        let compressed = client
+            .fetch_snapshot(&manifest, |_, _| {})
+            .await
+            .expect("snapshot");
+        let games = verify_snapshot(&manifest, &compressed).expect("verified catalog");
+        assert_eq!(games.len(), manifest.count);
+        assert!(games.len() > 100_000);
+
+        let index = super::super::matcher::CatalogIndex::new(games);
+        assert!(matches!(
+            index.resolve("Aster"),
+            super::super::matcher::SteamResolution::Matched { .. }
+        ));
+    }
+
+    #[tokio::test]
     async fn downloads_with_a_bounded_stream_and_reports_progress() {
         let delta = b"1:Game\n";
         let compressed = compressed(delta);

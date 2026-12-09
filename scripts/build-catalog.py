@@ -17,7 +17,11 @@ previous = 0
 lines = []
 for line in raw[:-1].split("\n"):
     key, name = line.split(":", 1)
-    if not re.fullmatch(r"[1-9][0-9]*", key) or not name.strip():
+    if (
+        not re.fullmatch(r"[1-9][0-9]*", key)
+        or not name.strip()
+        or any(ord(character) < 32 or ord(character) == 127 for character in name)
+    ):
         raise ValueError("Invalid catalog row")
     appid = int(key)
     if not previous < appid <= 0xFFFFFFFF:

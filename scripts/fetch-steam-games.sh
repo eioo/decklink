@@ -22,7 +22,7 @@ while :; do
     --data-urlencode "last_appid=$cursor" -o "$work/page.json"
   jq -e '.response.apps | type == "array"' "$work/page.json" >/dev/null
   jq -r '.response.apps[] | select(.name != null and .name != "") |
-    "\(.appid):\(.name | gsub("[\r\n]"; " "))"' "$work/page.json" >> "$work/all"
+    "\(.appid):\(.name | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " "))"' "$work/page.json" >> "$work/all"
   echo "Fetched page $page" >&2
   more=$(jq -r '.response.have_more_results // false' "$work/page.json")
   [[ "$more" == false ]] && break
