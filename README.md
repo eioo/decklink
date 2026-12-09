@@ -94,6 +94,13 @@ cargo test --manifest-path src-tauri/Cargo.toml downloads_the_published_catalog 
 bun tauri build --no-bundle
 ```
 
+Release AppImages are built by
+[`.github/workflows/release-appimage.yml`](.github/workflows/release-appimage.yml)
+on a `v*` tag push or from the Actions tab. The workflow publishes the AppImage
+to the matching GitHub Release. See
+[`docs/PACKAGING.md`](docs/PACKAGING.md) for the Steam Deck compatibility and
+size notes.
+
 ## Documentation
 
 Start at [`docs/README.md`](docs/README.md). Product and integration specs live

@@ -276,6 +276,7 @@ Run in this repository on Linux x86_64:
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Passed, 164 tests; 8 ignored live checks |
 | `cargo test --manifest-path src-tauri/Cargo.toml --test steam_pics -- --ignored` | Passed; anonymous PICS and every CDN image verified |
 | `bun run tauri build --no-bundle` | Passed; Linux release binary built |
+| Ubuntu 24.04 AppImage build | Passed; 78.82 MiB, launched on SteamOS via SSH |
 
 The browser preview was checked at 1280×800 and 960×600, including the revised
 two-column editor, the larger artwork preview, the compatibility dropdown, the
@@ -289,8 +290,10 @@ official PICS artwork confirmed portrait, wide, hero, logo and the real icon in
 Steam on 2026-12-09. In the mock, saving a key enabled search, choosing a
 match loaded portrait artwork, and `Use official artwork` replaced the selection
 with the preview fixture set. An earlier release-binary smoke launch did not
-crash; the native artwork flow, Tauri file dialog and Deck Game Mode were not
-exercised interactively.
+crash. The Ubuntu 24.04 AppImage was also launched on the Steam Deck in Desktop
+Mode over SSH; its window rendered and the process stayed alive. The native
+artwork flow, Tauri file dialog and Deck Game Mode were not exercised
+interactively.
 
 Live SteamGridDB calls were not run because no API key was provided. The
 transport is covered by mocked HTTP tests, but live HTTPS, redirect behavior and

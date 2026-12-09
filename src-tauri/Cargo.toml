@@ -49,6 +49,7 @@ wiremock = "0.6.5"
 [profile.release]
 codegen-units = 1
 lto = true
-opt-level = 3
+# Prefer size over the small runtime cost for this UI-heavy app.
+opt-level = "z"
 panic = "abort"
 strip = true
