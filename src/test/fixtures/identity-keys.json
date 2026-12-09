@@ -1,0 +1,56 @@
+{
+  "executables": [
+    {
+      "input": "  \"/games/My Game/Game.exe\"  ",
+      "expected": "/games/my game/game.exe"
+    },
+    {
+      "input": "C:\\Games\\Aster\\Aster.exe",
+      "expected": "c:/games/aster/aster.exe"
+    },
+    {
+      "input": "C:\\Games\\Aster\\Aster.EXE",
+      "expected": "c:/games/aster/aster.exe"
+    },
+    {
+      "input": "\"C:\\Games\\Ünïcode Quest\\Game.EXE\"",
+      "expected": "c:/games/ünïcode quest/game.exe"
+    },
+    {
+      "input": "  /games/Spaced  ",
+      "expected": "/games/spaced"
+    },
+    {
+      "input": "/games/a/game",
+      "expected": "/games/a/game"
+    },
+    {
+      "input": "/games/b/game",
+      "expected": "/games/b/game"
+    }
+  ],
+  "titles": [
+    {
+      "input": "  Ünïcode Quest  ",
+      "expected": "ünïcode quest"
+    },
+    {
+      "input": "ÜNÏCODE QUEST",
+      "expected": "ünïcode quest"
+    },
+    {
+      "input": "Game: Part 2!",
+      "expected": "game: part 2!"
+    },
+    {
+      "input": "Aster",
+      "expected": "aster"
+    },
+    {
+      "input": "Aster II",
+      "expected": "aster ii"
+    }
+  ],
+  "distinctExecutables": ["/games/a/game", "/games/b/game"],
+  "distinctTitles": ["Aster", "Aster II"]
+}

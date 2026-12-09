@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useScanRoots } from "../discovery/useScanRoots";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
+import { executableKey } from "../../lib/identity";
 import type { DiscoverySnapshot, ScanJob } from "../../types/discovery";
 import type {
   CandidateEdit,
@@ -38,10 +39,6 @@ function libraryFromSnapshot(snapshot: DiscoverySnapshot): LibrarySnapshot {
   };
 }
 
-function unquotePath(value: string): string {
-  return value.replace(/^"(.*)"$/, "$1");
-}
-
 async function withLiveSteamStatus(
   api: DeckLinkApi,
   library: LibrarySnapshot,
@@ -60,7 +57,7 @@ async function withLiveSteamStatus(
   try {
     const live = await api.listLiveShortcuts();
     const executables = new Set(
-      live.shortcuts.map((shortcut) => unquotePath(shortcut.executable)),
+      live.shortcuts.map((shortcut) => executableKey(shortcut.executable)),
     );
     const hasInSteam = library.candidates.some(
       (candidate) => candidate.status === "in-steam",
@@ -72,7 +69,7 @@ async function withLiveSteamStatus(
       !library.target.confirmed &&
       live.warnings.length === 0 &&
       live.shortcuts.every(
-        (shortcut) => unquotePath(shortcut.executable).trim().length > 0,
+        (shortcut) => executableKey(shortcut.executable).length > 0,
       ) &&
       (live.shortcuts.length > 0 || !hasInSteam);
 
@@ -86,7 +83,7 @@ async function withLiveSteamStatus(
         return candidate;
       }
 
-      const isLive = executables.has(unquotePath(candidate.executable));
+      const isLive = executables.has(executableKey(candidate.executable));
       if (isLive) {
         if (candidate.status === "in-steam") {
           return candidate;
@@ -122,7 +119,7 @@ function mergeKnownInSteam(
   const inSteam = new Set(
     previous.candidates
       .filter((candidate) => candidate.status === "in-steam")
-      .map((candidate) => unquotePath(candidate.executable)),
+      .map((candidate) => executableKey(candidate.executable)),
   );
   if (inSteam.size === 0) {
     return next;
@@ -132,7 +129,7 @@ function mergeKnownInSteam(
   const candidates = next.candidates.map((candidate) => {
     if (
       candidate.status !== "discovered" ||
-      !inSteam.has(unquotePath(candidate.executable))
+      !inSteam.has(executableKey(candidate.executable))
     ) {
       return candidate;
     }

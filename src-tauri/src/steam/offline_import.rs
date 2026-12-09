@@ -18,6 +18,7 @@ use crate::discovery::manual::{
 };
 use crate::steam::binary_vdf::{VdfDocument, parse_document, serialize_document};
 use crate::steam::files::read_bounded;
+use crate::steam::identity::{executable_key, title_key};
 use crate::steam::shortcut_document::{NewShortcut, empty_document, insert_shortcut};
 use crate::steam::shortcuts::{Shortcut, read_shortcuts};
 use crate::steam::targets::{SteamTargetSelection, shortcuts_path_for_target};
@@ -137,8 +138,9 @@ pub fn plan_offline_import(
             continue;
         }
         if planned.iter().any(|value: &PlannedShortcut| {
-            value.stored_executable == new_shortcut.stored_executable
-                || value.name.eq_ignore_ascii_case(&new_shortcut.name)
+            executable_key(&value.stored_executable)
+                == executable_key(&new_shortcut.stored_executable)
+                || title_key(&value.name) == title_key(&new_shortcut.name)
                 || value.app_id == new_shortcut.app_id
         }) {
             skipped.push(SkippedShortcut {
@@ -217,8 +219,9 @@ pub fn apply_offline_import(
             continue;
         }
         if added.iter().any(|value: &PlannedShortcut| {
-            value.stored_executable == new_shortcut.stored_executable
-                || value.name.eq_ignore_ascii_case(&new_shortcut.name)
+            executable_key(&value.stored_executable)
+                == executable_key(&new_shortcut.stored_executable)
+                || title_key(&value.name) == title_key(&new_shortcut.name)
                 || value.app_id == new_shortcut.app_id
         }) {
             warnings.push(format!(
@@ -443,17 +446,20 @@ fn validate_planned(planned: &PlannedShortcut) -> Result<NewShortcut, String> {
     Ok(validated)
 }
 
-fn duplicate_reason(existing: &[Shortcut], planned: &NewShortcut) -> Option<&'static str> {
-    let executable = path_key(&planned.executable);
+pub(crate) fn duplicate_reason(
+    existing: &[Shortcut],
+    planned: &NewShortcut,
+) -> Option<&'static str> {
+    let executable = executable_key(&planned.executable);
     if existing
         .iter()
-        .any(|shortcut| path_key(shortcut.executable_path()) == executable)
+        .any(|shortcut| executable_key(shortcut.executable_path()) == executable)
     {
         return Some("already_in_steam");
     }
     if existing
         .iter()
-        .any(|shortcut| shortcut.app_name.eq_ignore_ascii_case(&planned.name))
+        .any(|shortcut| title_key(&shortcut.app_name) == title_key(&planned.name))
     {
         return Some("name_conflict");
     }
@@ -464,15 +470,6 @@ fn duplicate_reason(existing: &[Shortcut], planned: &NewShortcut) -> Option<&'st
         return Some("app_id_collision");
     }
     None
-}
-
-fn path_key(value: &str) -> String {
-    if let Ok(canonical) = Path::new(value).canonicalize()
-        && let Some(text) = canonical.to_str()
-    {
-        return text.to_owned();
-    }
-    value.to_owned()
 }
 
 fn read_target(home: &Path, selection: &SteamTargetSelection) -> Result<TargetFile, String> {

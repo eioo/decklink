@@ -8,6 +8,7 @@ use std::fmt;
 
 use super::app_id::calculate_app_id;
 use super::binary_vdf::{VdfError, VdfObject, VdfValue, parse_document};
+use super::identity::unquote_executable;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shortcut {
@@ -27,10 +28,7 @@ pub struct Shortcut {
 impl Shortcut {
     /// The stored executable without Steam's outer quotes.
     pub fn executable_path(&self) -> &str {
-        self.executable
-            .strip_prefix('"')
-            .and_then(|value| value.strip_suffix('"'))
-            .unwrap_or(&self.executable)
+        unquote_executable(&self.executable)
     }
 
     /// Recomputes the AppID from the stored executable and display name.

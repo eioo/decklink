@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use crate::steam::identity::unquote_executable;
+
 use super::connection;
 use super::discovery::CdpTarget;
 use super::errors::LiveError;
@@ -127,7 +129,7 @@ pub async fn read_one(target: &CdpTarget, app_id: u32) -> Result<Option<LiveShor
     Ok(Some(LiveShortcut {
         app_id,
         app_name: wire.app_name,
-        executable: unquote_path(&wire.exe),
+        executable: unquote_executable(&wire.exe).to_owned(),
         stored_executable: wire.exe,
         start_dir: wire.start_dir,
         launch_options: wire.launch_options,
@@ -213,7 +215,7 @@ pub async fn read(target: &CdpTarget) -> Result<ReadShortcuts, LiveError> {
         .map(|shortcut| LiveShortcut {
             app_id: shortcut.appid,
             app_name: shortcut.app_name,
-            executable: unquote_path(&shortcut.exe),
+            executable: unquote_executable(&shortcut.exe).to_owned(),
             stored_executable: shortcut.exe,
             start_dir: shortcut.start_dir,
             launch_options: shortcut.launch_options,
@@ -227,14 +229,6 @@ pub async fn read(target: &CdpTarget) -> Result<ReadShortcuts, LiveError> {
     })
 }
 
-fn unquote_path(value: &str) -> String {
-    if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
-        value[1..value.len() - 1].to_owned()
-    } else {
-        value.to_owned()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,12 +236,18 @@ mod tests {
     #[test]
     fn strips_only_the_outer_quotes_steam_adds() {
         assert_eq!(
-            unquote_path("\"/games/My Game/game\""),
+            unquote_executable("\"/games/My Game/game\""),
             "/games/My Game/game"
         );
-        assert_eq!(unquote_path("/games/My Game/game"), "/games/My Game/game");
-        assert_eq!(unquote_path("\""), "\"");
-        assert_eq!(unquote_path("\"/games/a\\\"b/game\""), "/games/a\\\"b/game");
+        assert_eq!(
+            unquote_executable("/games/My Game/game"),
+            "/games/My Game/game"
+        );
+        assert_eq!(unquote_executable("\""), "\"");
+        assert_eq!(
+            unquote_executable("\"/games/a\\\"b/game\""),
+            "/games/a\\\"b/game"
+        );
     }
 
     #[test]
@@ -273,7 +273,7 @@ mod tests {
 
         assert_eq!(wire.shortcuts.len(), 2);
         assert_eq!(wire.shortcuts[0].appid, 2_147_483_648);
-        assert_eq!(unquote_path(&wire.shortcuts[0].exe), "/games/game");
+        assert_eq!(unquote_executable(&wire.shortcuts[0].exe), "/games/game");
         assert!(wire.shortcuts.iter().any(|shortcut| shortcut.appid == 0));
     }
 }

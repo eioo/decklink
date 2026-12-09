@@ -11,8 +11,9 @@ import { Button } from "../../components/Button";
 import { GameCover } from "../../components/GameCover";
 import { Icon } from "../../components/Icon";
 import { ProgressBar } from "../../components/ProgressBar";
-import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
+import { executableKey, titleKey } from "../../lib/identity";
+import type { DeckLinkApi } from "../../lib/ipc/contract";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
 import type {
@@ -83,25 +84,21 @@ function createLimiter(limit: number) {
   };
 }
 
-function normalizePath(value: string): string {
-  return value.replace(/^"(.*)"$/, "$1");
-}
-
 function duplicateFor(
   candidate: Candidate,
   shortcuts: readonly LiveShortcut[],
 ): Duplicate | null {
-  const executable = normalizePath(candidate.executable);
+  const executable = executableKey(candidate.executable);
   const executableMatch = shortcuts.find(
-    (shortcut) => normalizePath(shortcut.executable) === executable,
+    (shortcut) => executableKey(shortcut.executable) === executable,
   );
   if (executableMatch) {
     return { kind: "executable", shortcut: executableMatch };
   }
 
-  const name = candidate.title.trim().toLocaleLowerCase();
+  const name = titleKey(candidate.title);
   const nameMatch = shortcuts.find(
-    (shortcut) => shortcut.appName.trim().toLocaleLowerCase() === name,
+    (shortcut) => titleKey(shortcut.appName) === name,
   );
   return nameMatch ? { kind: "name", shortcut: nameMatch } : null;
 }
@@ -110,12 +107,11 @@ function offlineDuplicateFor(
   candidate: Candidate,
   skipped: readonly OfflineSkippedShortcut[],
 ): Duplicate | null {
-  const executable = normalizePath(candidate.executable);
+  const executable = executableKey(candidate.executable);
   const match = skipped.find(
     (shortcut) =>
-      normalizePath(shortcut.executable) === executable ||
-      shortcut.name.trim().toLocaleLowerCase() ===
-        candidate.title.trim().toLocaleLowerCase(),
+      executableKey(shortcut.executable) === executable ||
+      titleKey(shortcut.name) === titleKey(candidate.title),
   );
   if (!match) {
     return null;
@@ -278,7 +274,7 @@ export function ImportReviewDialog({
     () =>
       new Set(
         (offlinePlan?.shortcuts ?? []).map((shortcut) =>
-          normalizePath(shortcut.executable),
+          executableKey(shortcut.executable),
         ),
       ),
     [offlinePlan],
@@ -306,7 +302,7 @@ export function ImportReviewDialog({
       items
         .filter((item) =>
           reviewMode === "offline"
-            ? offlinePlannedIds.has(normalizePath(item.candidate.executable))
+            ? offlinePlannedIds.has(executableKey(item.candidate.executable))
             : item.duplicate === null,
         )
         .map((item) => item.candidate.id),
@@ -455,19 +451,19 @@ export function ImportReviewDialog({
       const outcome = await api.applyOfflineImport(plan, true);
       const addedByPath = new Map(
         outcome.added.map((shortcut) => [
-          normalizePath(shortcut.executable),
+          executableKey(shortcut.executable),
           shortcut,
         ]),
       );
       const skippedByPath = new Map(
         outcome.skipped.map((shortcut) => [
-          normalizePath(shortcut.executable),
+          executableKey(shortcut.executable),
           shortcut,
         ]),
       );
       const imported = new Set<string>();
       for (const item of itemsToImport) {
-        const executable = normalizePath(item.candidate.executable);
+        const executable = executableKey(item.candidate.executable);
         const added = addedByPath.get(executable);
         if (added) {
           imported.add(item.candidate.id);
