@@ -8,6 +8,9 @@ import type {
   LiveShortcutDraft,
   LiveShortcutList,
   LiveShortcutWriteResult,
+  OfflineImportOutcome,
+  OfflineImportPlan,
+  OfflineShortcutDraft,
   SteamLiveStatus,
 } from "../types/steam";
 
@@ -92,6 +95,23 @@ function importedShortcut(
   };
 }
 
+function offlinePlan(drafts: OfflineShortcutDraft[]): OfflineImportPlan {
+  return {
+    targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+    expectedFingerprint: "test",
+    shortcuts: drafts.map((draft, index) => ({
+      name: draft.name,
+      executable: draft.executable,
+      startDir: draft.startDir,
+      launchOptions: draft.launchOptions,
+      storedExecutable: `"${draft.executable}"`,
+      appId: 3_000_000_001 + index,
+    })),
+    skipped: [],
+    warnings: [],
+  };
+}
+
 function libraryWithEditedCandidate(edit: CandidateEdit): LibrarySnapshot {
   return {
     ...mockLibrary,
@@ -144,6 +164,22 @@ export function createTestApi(
       failed: [],
       verified: true,
       warnings: [],
+    }),
+    planOfflineImport: async (drafts) => offlinePlan(drafts),
+    applyOfflineImport: async (plan): Promise<OfflineImportOutcome> => ({
+      backupId: plan.shortcuts.length > 0 ? "test-backup" : null,
+      targetPath: plan.targetPath,
+      added: plan.shortcuts,
+      skipped: plan.skipped,
+      warnings: plan.warnings,
+    }),
+    listImportBackups: async () => [],
+    restoreImportBackup: async (backupId) => ({
+      id: backupId,
+      createdAtMs: Date.now(),
+      targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+      status: "restored",
+      hasOriginal: true,
     }),
     listCompatibilityTools: async () => mockCompatibilityTools,
     steamCatalogStatus: async () => ({

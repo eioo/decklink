@@ -19,10 +19,14 @@ import type {
 import type { ScanJob, ScanRoot } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcutDraft,
   LiveShortcutList,
   LiveShortcutWriteResult,
+  OfflineImportOutcome,
+  OfflineImportPlan,
+  OfflineShortcutDraft,
   SteamCatalogStatus,
   SteamLiveStatus,
   SteamOverview,
@@ -51,6 +55,18 @@ export type DeckLinkApi = {
     candidateId: string,
     appId: number,
   ): Promise<LiveArtworkResult>;
+  planOfflineImport(
+    drafts: OfflineShortcutDraft[],
+  ): Promise<OfflineImportPlan>;
+  applyOfflineImport(
+    plan: OfflineImportPlan,
+    confirm?: boolean,
+  ): Promise<OfflineImportOutcome>;
+  listImportBackups(): Promise<ImportBackupSummary[]>;
+  restoreImportBackup(
+    backupId: string,
+    confirm?: boolean,
+  ): Promise<ImportBackupSummary>;
   listCompatibilityTools(): Promise<CompatibilityTool[]>;
   steamCatalogStatus(): Promise<SteamCatalogStatus>;
   steamCatalogRefresh(force?: boolean): Promise<SteamCatalogStatus>;

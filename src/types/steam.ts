@@ -93,6 +93,53 @@ export type LiveShortcutWriteResult = {
   warnings: string[];
 };
 
+export type OfflineShortcutDraft = {
+  name: string;
+  executable: string;
+  startDir: string;
+  launchOptions: string;
+  compatibilityTool: string;
+};
+
+export type PlannedShortcut = {
+  name: string;
+  executable: string;
+  startDir: string;
+  launchOptions: string;
+  storedExecutable: string;
+  appId: number;
+};
+
+export type OfflineSkippedShortcut = {
+  name: string;
+  executable: string;
+  reason: string;
+};
+
+export type OfflineImportPlan = {
+  targetPath: string;
+  expectedFingerprint: string;
+  shortcuts: PlannedShortcut[];
+  skipped: OfflineSkippedShortcut[];
+  warnings: string[];
+};
+
+export type OfflineImportOutcome = {
+  backupId: string | null;
+  targetPath: string;
+  added: PlannedShortcut[];
+  skipped: OfflineSkippedShortcut[];
+  warnings: string[];
+};
+
+export type ImportBackupSummary = {
+  id: string;
+  createdAtMs: number;
+  targetPath: string;
+  status: string;
+  hasOriginal: boolean;
+};
+
 export type LiveArtworkFailure = {
   category: string;
   message: string;

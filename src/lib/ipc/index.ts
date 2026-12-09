@@ -21,10 +21,14 @@ import type {
 import type { ScanJob, ScanRoot } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcutDraft,
   LiveShortcutList,
   LiveShortcutWriteResult,
+  OfflineImportOutcome,
+  OfflineImportPlan,
+  OfflineShortcutDraft,
   SteamCatalogStatus,
   SteamLiveStatus,
   SteamOverview,
@@ -107,6 +111,48 @@ export const api: DeckLinkApi = {
       candidateId,
       appId,
       confirm: true,
+    });
+  },
+
+  async planOfflineImport(
+    drafts: OfflineShortcutDraft[],
+  ): Promise<OfflineImportPlan> {
+    if (!isTauri()) {
+      return mockApi.planOfflineImport(drafts);
+    }
+    return invoke<OfflineImportPlan>("plan_offline_import", { drafts });
+  },
+
+  async applyOfflineImport(
+    plan: OfflineImportPlan,
+    confirm = true,
+  ): Promise<OfflineImportOutcome> {
+    if (!isTauri()) {
+      return mockApi.applyOfflineImport(plan, confirm);
+    }
+    return invoke<OfflineImportOutcome>("apply_offline_import", {
+      plan,
+      confirm,
+    });
+  },
+
+  async listImportBackups(): Promise<ImportBackupSummary[]> {
+    if (!isTauri()) {
+      return mockApi.listImportBackups();
+    }
+    return invoke<ImportBackupSummary[]>("list_import_backups");
+  },
+
+  async restoreImportBackup(
+    backupId: string,
+    confirm = true,
+  ): Promise<ImportBackupSummary> {
+    if (!isTauri()) {
+      return mockApi.restoreImportBackup(backupId, confirm);
+    }
+    return invoke<ImportBackupSummary>("restore_import_backup", {
+      backupId,
+      confirm,
     });
   },
 

@@ -96,9 +96,9 @@ Represent Steam account identifiers as strings. Persist candidate identity based
 | `set_live_compatibility` | Force a registered tool and verify the manager selection |
 | `reset_live_compatibility` | Restore default compatibility and verify the selection |
 | `apply_live_artwork` | Apply saved artwork and an icon to a live shortcut, with per-slot results |
-| `preview_import` | Read-only plan and source fingerprint |
-| `apply_import` | Apply an approved, non-stale plan |
-| `list_backups`, `restore_backup` | Recovery with conflict checks |
+| `plan_offline_import` | Read-only closed-Steam plan, duplicate policy and source fingerprint |
+| `apply_offline_import` | Apply an approved, non-stale plan with backup and journal |
+| `list_import_backups`, `restore_import_backup` | Recovery with conflict checks |
 | `get_settings`, `update_settings` | Versioned non-secret settings |
 
 Use scan/import job identifiers and bounded progress events; ignore stale events on the frontend. Errors include stable codes and actionable messages. Serialize writes per Steam account. Backend revalidates every request, including paths, target identifiers and plan freshness. Never trust a frontend-provided absolute Steam config path.

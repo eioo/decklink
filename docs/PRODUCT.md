@@ -98,8 +98,9 @@ for Windows candidates. Live Steam shortcut create, update and remove,
 compatibility set/reset, and artwork apply are implemented behind explicit
 confirmation and read-back verification. The import review dialog creates
 shortcuts sequentially, applies saved artwork with bounded concurrency and
-shows determinate batch progress. Offline import, backup and
-restore, and direct Steam file writes remain planned.
+shows determinate batch progress. Offline import works only while Steam is
+closed, backs up the selected shortcuts file and supports restore with conflict
+checks. Direct Steam file writes while Steam is running remain forbidden.
 
 Durable technical constraints:
 

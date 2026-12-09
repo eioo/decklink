@@ -216,6 +216,17 @@ pub fn apply_offline_import(
             ));
             continue;
         }
+        if added.iter().any(|value: &PlannedShortcut| {
+            value.stored_executable == new_shortcut.stored_executable
+                || value.name.eq_ignore_ascii_case(&new_shortcut.name)
+                || value.app_id == new_shortcut.app_id
+        }) {
+            warnings.push(format!(
+                "{} was not added because the plan contains a duplicate.",
+                new_shortcut.name
+            ));
+            continue;
+        }
         insert_shortcut(&mut document, new_shortcut.clone());
         added.push(planned.clone());
     }
@@ -244,12 +255,23 @@ pub fn apply_offline_import(
     if let Err(error) = write_result {
         let rollback =
             rollback_if_matching(&target.path, &new_fingerprint, target.bytes.as_deref());
-        update_journal_status(backup_root, &backup, "failed")?;
-        return Err(match rollback {
+        let status = if rollback.is_ok() {
+            "failed"
+        } else {
+            "needs_recovery"
+        };
+        let journal_error = update_journal_status(backup_root, &backup, status).err();
+        let message = match rollback {
             Ok(()) => format!("Offline import failed and the original was restored: {error}"),
             Err(rollback_error) => format!(
                 "Offline import failed: {error}. Automatic rollback also failed: {rollback_error}"
             ),
+        };
+        return Err(match journal_error {
+            Some(journal_error) => {
+                format!("{message} The recovery journal could not be updated: {journal_error}")
+            }
+            None => message,
         });
     }
 
@@ -260,8 +282,13 @@ pub fn apply_offline_import(
     if !verified {
         let rollback =
             rollback_if_matching(&target.path, &new_fingerprint, target.bytes.as_deref());
-        update_journal_status(backup_root, &backup, "failed")?;
-        return Err(match rollback {
+        let status = if rollback.is_ok() {
+            "failed"
+        } else {
+            "needs_recovery"
+        };
+        let journal_error = update_journal_status(backup_root, &backup, status).err();
+        let message = match rollback {
             Ok(()) => {
                 "The written shortcuts file failed verification and the original was restored."
                     .to_owned()
@@ -269,10 +296,20 @@ pub fn apply_offline_import(
             Err(error) => format!(
                 "The written shortcuts file failed verification and rollback failed: {error}"
             ),
+        };
+        return Err(match journal_error {
+            Some(journal_error) => {
+                format!("{message} The recovery journal could not be updated: {journal_error}")
+            }
+            None => message,
         });
     }
 
-    update_journal_status(backup_root, &backup, "committed")?;
+    if let Err(error) = update_journal_status(backup_root, &backup, "committed") {
+        warnings.push(format!(
+            "The import succeeded, but the recovery journal could not be updated: {error}"
+        ));
+    }
     Ok(OfflineImportOutcome {
         backup_id: Some(backup.id),
         target_path: plan.target_path.clone(),
@@ -322,6 +359,9 @@ pub fn restore_import_backup(
     validate_backup_id(backup_id)?;
     let directory = backup_root.join("imports").join(backup_id);
     let mut journal = read_journal(&directory)?;
+    if journal.id != backup_id {
+        return Err("The import journal does not match its backup directory.".to_owned());
+    }
     let target_path = shortcuts_path_for_target(home, selection)?;
     if target_path.to_string_lossy() != journal.target_path {
         return Err("The backup belongs to a different Steam account.".to_owned());
@@ -552,8 +592,12 @@ fn create_backup(
     let backup_path = match original {
         Some(bytes) => {
             let path = directory.join("shortcuts.vdf");
-            fs::write(&path, bytes)
+            let mut file = fs::File::create(&path)
+                .map_err(|error| format!("Could not create the shortcuts backup: {error}"))?;
+            file.write_all(bytes)
                 .map_err(|error| format!("Could not write the shortcuts backup: {error}"))?;
+            file.sync_all()
+                .map_err(|error| format!("Could not flush the shortcuts backup: {error}"))?;
             if fingerprint(Some(&fs::read(&path).map_err(|error| {
                 format!("Could not verify the shortcuts backup: {error}")
             })?))

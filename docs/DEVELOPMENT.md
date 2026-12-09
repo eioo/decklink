@@ -148,7 +148,9 @@ Official links: https://v2.tauri.app/start/create-project/ ; https://v2.tauri.ap
   saved artwork with bounded concurrency. The review shows a determinate batch
   progress bar and per-game results. Library loads and rescans restore `In Steam`
   from the running client's shortcut list; when Steam is unavailable the status
-  falls back to the persisted library. Offline import remains unimplemented.
+  falls back to the persisted library. Offline import is available only while
+  Steam is closed; it backs up `shortcuts.vdf`, rejects stale plans and offers
+  recovery in Settings.
 
 ## M3 read-only artwork notes
 

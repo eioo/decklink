@@ -26,11 +26,15 @@ import type {
 } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcut,
   LiveShortcutDraft,
   LiveShortcutList,
   LiveShortcutWriteResult,
+  OfflineImportOutcome,
+  OfflineImportPlan,
+  OfflineShortcutDraft,
   SteamCatalogStatus,
   SteamCapabilities,
   SteamLiveStatus,
@@ -160,6 +164,7 @@ export function createMockApi(): DeckLinkApi {
   let artworkPreferences: ArtworkPreferences = { officialSource: "steam" };
   let liveShortcuts: LiveShortcut[] = [];
   let nextLiveAppId = 3_000_000_001;
+  const importBackups: ImportBackupSummary[] = [];
   const confirmedSteamMatches = new Map<string, number>();
   const catalogStatus: SteamCatalogStatus = {
     ready: true,
@@ -341,6 +346,145 @@ export function createMockApi(): DeckLinkApi {
         verified: true,
         warnings: [],
       };
+    },
+
+    async planOfflineImport(
+      drafts: OfflineShortcutDraft[],
+    ): Promise<OfflineImportPlan> {
+      await delay(60);
+      const shortcuts: OfflineImportPlan["shortcuts"] = [];
+      const skipped: OfflineImportPlan["skipped"] = [];
+      for (const [index, draft] of drafts.entries()) {
+        const executable = draft.executable.trim();
+        const name = draft.name.trim();
+        const existing = liveShortcuts.find(
+          (shortcut) =>
+            shortcut.executable === executable ||
+            shortcut.appName.toLocaleLowerCase() === name.toLocaleLowerCase(),
+        );
+        if (existing) {
+          skipped.push({
+            name,
+            executable,
+            reason:
+              existing.executable === executable
+                ? "already_in_steam"
+                : "name_conflict",
+          });
+          continue;
+        }
+        shortcuts.push({
+          name,
+          executable,
+          startDir: draft.startDir.trim(),
+          launchOptions: draft.launchOptions.trim(),
+          storedExecutable: `"${executable}"`,
+          appId: nextLiveAppId + index,
+        });
+      }
+      return {
+        targetPath: "/preview/steam/userdata/1/config/shortcuts.vdf",
+        expectedFingerprint: "preview",
+        shortcuts,
+        skipped,
+        warnings: [],
+      };
+    },
+
+    async applyOfflineImport(
+      plan: OfflineImportPlan,
+      confirm = true,
+    ): Promise<OfflineImportOutcome> {
+      await delay(MOCK_LATENCY_MS);
+      if (!confirm) {
+        throw {
+          code: "offline_import_confirmation",
+          message: "Offline import requires explicit confirmation.",
+          retryable: false,
+        };
+      }
+      const added: OfflineImportOutcome["added"] = [];
+      for (const planned of plan.shortcuts) {
+        if (
+          liveShortcuts.some(
+            (shortcut) =>
+              shortcut.executable === planned.executable ||
+              shortcut.appName.toLocaleLowerCase() ===
+                planned.name.toLocaleLowerCase(),
+          )
+        ) {
+          continue;
+        }
+        const appId = nextLiveAppId++;
+        liveShortcuts = [
+          ...liveShortcuts,
+          {
+            appId,
+            appName: planned.name,
+            executable: planned.executable,
+            storedExecutable: planned.storedExecutable,
+            startDir: planned.startDir,
+            launchOptions: planned.launchOptions,
+            shortcutPath: "",
+          },
+        ];
+        added.push({ ...planned, appId });
+        library = {
+          ...library,
+          candidates: library.candidates.map((candidate) =>
+            candidate.executable === planned.executable
+              ? { ...candidate, status: "in-steam" as const }
+              : candidate,
+          ),
+        };
+      }
+      const backupId =
+        added.length > 0 ? `preview-${Date.now().toString(36)}` : null;
+      if (backupId) {
+        importBackups.unshift({
+          id: backupId,
+          createdAtMs: Date.now(),
+          targetPath: plan.targetPath,
+          status: "committed",
+          hasOriginal: true,
+        });
+      }
+      return {
+        backupId,
+        targetPath: plan.targetPath,
+        added,
+        skipped: plan.skipped,
+        warnings: plan.warnings,
+      };
+    },
+
+    async listImportBackups(): Promise<ImportBackupSummary[]> {
+      await delay(60);
+      return structuredClone(importBackups);
+    },
+
+    async restoreImportBackup(
+      backupId: string,
+      confirm = true,
+    ): Promise<ImportBackupSummary> {
+      await delay(MOCK_LATENCY_MS);
+      if (!confirm) {
+        throw {
+          code: "offline_restore_confirmation",
+          message: "Restoring a backup requires explicit confirmation.",
+          retryable: false,
+        };
+      }
+      const backup = importBackups.find((value) => value.id === backupId);
+      if (!backup) {
+        throw {
+          code: "offline_backup_missing",
+          message: "The import backup was not found.",
+          retryable: false,
+        };
+      }
+      backup.status = "restored";
+      return structuredClone(backup);
     },
 
     async listCompatibilityTools(): Promise<CompatibilityTool[]> {

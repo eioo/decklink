@@ -3,6 +3,7 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useScanRoots } from "../discovery/useScanRoots";
 import { ArtworkSettings } from "./ArtworkSettings";
+import { ImportBackups } from "./ImportBackups";
 import { SteamCatalogSettings } from "./SteamCatalogSettings";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
@@ -338,11 +339,9 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
 
           <SettingsSection
             title="Backups and recovery"
-            description="Backups will be created outside the Steam folder before any future write."
+            description="Every offline import backs up the selected account's shortcuts file outside Steam before writing. Restore requires Steam to be closed and is refused if the file changed after the import."
           >
-            <p className="text-xs leading-relaxed text-fg-muted">
-              No backups exist yet.
-            </p>
+            <ImportBackups api={api} />
           </SettingsSection>
 
           <SettingsSection
@@ -363,7 +362,7 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
                     appInfo?.steamWritesEnabled ? "text-success" : "text-warning"
                   }`}
                 >
-                  {appInfo?.steamWritesEnabled ? "Live client" : "Disabled"}
+                  {appInfo?.steamWritesEnabled ? "Live + offline" : "Disabled"}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 border-b border-line-subtle py-2">
@@ -379,12 +378,12 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
         </div>
 
         <div className="mt-6 rounded-md border border-line-subtle bg-window px-3.5 py-2.5 text-xs text-fg-muted">
-          <p className="font-medium text-fg">Live import</p>
+          <p className="font-medium text-fg">Live and offline import</p>
           <p className="mt-1 leading-relaxed">
-            Import uses the running Steam client with CEF remote debugging
-            enabled. DeckLink confirms each shortcut by reading it back.
-            Offline VDF import, Steam artwork writes and backups are not
-            available yet.
+            Live import uses the running Steam client with CEF remote debugging
+            enabled and confirms each shortcut by reading it back. Offline
+            import works only while Steam is closed, backs up shortcuts.vdf and
+            rejects stale plans. Artwork still requires the live client.
           </p>
         </div>
       </div>

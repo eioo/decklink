@@ -31,10 +31,10 @@ Implemented and live-verified:
 
 The offline VDF backend now has a preserving serializer, validated plan,
 duplicate policy, stale-fingerprint checks, backup, transaction journal,
-rollback and restore. It refuses to write while Steam is running. The offline
-import and recovery UI are not implemented yet. Live write commands require an
-explicit `confirm: true`; the import dialog sends that confirmation after the
-user presses `Add N games to Steam`.
+rollback and restore. It refuses to write while Steam is running. Offline
+import review and Settings recovery UI are implemented. Live write commands
+require an explicit `confirm: true`; the import dialog sends that confirmation
+after the user presses `Add N games to Steam`.
 
 ## Architecture
 
@@ -234,7 +234,7 @@ to enable it.
 
 1. Run the full live artwork and import suite on a disposable Steam profile and
    then on Steam Deck hardware.
-2. Add offline VDF import, backup and restore with the Steam-exited guard.
+2. Run the offline VDF import, backup and restore flow against disposable Steam data and Deck hardware.
 3. Preserve existing artwork on replacement imports and expose per-slot retry
    beyond the current import result.
 4. Harden reconnection, capability fallbacks, stale list refreshes and Steam

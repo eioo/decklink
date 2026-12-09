@@ -149,9 +149,9 @@ describe("App", () => {
     expect(await screen.findByText("DeckLink 0.1.0")).toBeInTheDocument();
     expect(await screen.findByText("Fixture Player")).toBeInTheDocument();
     expect(screen.getByText("3 existing shortcuts")).toBeInTheDocument();
-    expect(screen.getByText("Live client")).toBeInTheDocument();
+    expect(screen.getByText("Live + offline")).toBeInTheDocument();
     expect(
-      screen.getByText(/Import uses the running Steam client/),
+      screen.getByText(/Live import uses the running Steam client/),
     ).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: "Library" }));

@@ -18,6 +18,8 @@ import type { Candidate } from "../../types/library";
 import type {
   LiveShortcut,
   LiveShortcutDraft,
+  OfflineImportPlan,
+  OfflineSkippedShortcut,
   SteamLiveStatus,
 } from "../../types/steam";
 import { isSelectable, kindLabel } from "../library/libraryFilters";
@@ -30,11 +32,11 @@ type ImportReviewDialogProps = {
   onClose: () => void;
 };
 
-type DuplicateKind = "executable" | "name";
+type DuplicateKind = "executable" | "name" | "conflict";
 
 type Duplicate = {
   kind: DuplicateKind;
-  shortcut: LiveShortcut;
+  shortcut: LiveShortcut | null;
 };
 
 type ImportOutcome =
@@ -102,6 +104,29 @@ function duplicateFor(
     (shortcut) => shortcut.appName.trim().toLocaleLowerCase() === name,
   );
   return nameMatch ? { kind: "name", shortcut: nameMatch } : null;
+}
+
+function offlineDuplicateFor(
+  candidate: Candidate,
+  skipped: readonly OfflineSkippedShortcut[],
+): Duplicate | null {
+  const executable = normalizePath(candidate.executable);
+  const match = skipped.find(
+    (shortcut) =>
+      normalizePath(shortcut.executable) === executable ||
+      shortcut.name.trim().toLocaleLowerCase() ===
+        candidate.title.trim().toLocaleLowerCase(),
+  );
+  if (!match) {
+    return null;
+  }
+  const kind: DuplicateKind =
+    match.reason === "already_in_steam"
+      ? "executable"
+      : match.reason === "name_conflict"
+        ? "name"
+        : "conflict";
+  return { kind, shortcut: null };
 }
 
 function importDraft(candidate: Candidate): LiveShortcutDraft {
@@ -182,13 +207,17 @@ function ImportState({
         title={
           duplicate.kind === "executable"
             ? "An existing Steam shortcut uses this executable."
-            : "A different Steam shortcut already uses this display name."
+            : duplicate.kind === "name"
+              ? "A different Steam shortcut already uses this display name."
+              : "The shortcut conflicts with an existing Steam entry."
         }
       >
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
         {duplicate.kind === "executable"
           ? "Already in Steam"
-          : "Name already in Steam"}
+          : duplicate.kind === "name"
+            ? "Name already in Steam"
+            : "Shortcut conflict"}
       </span>
     );
   }
@@ -213,6 +242,7 @@ export function ImportReviewDialog({
   const onCloseRef = useRef(onClose);
   const [status, setStatus] = useState<SteamLiveStatus | null>(null);
   const [shortcuts, setShortcuts] = useState<LiveShortcut[]>([]);
+  const [offlinePlan, setOfflinePlan] = useState<OfflineImportPlan | null>(null);
   const [checking, setChecking] = useState(true);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, ImportOutcome>>({});
@@ -227,21 +257,60 @@ export function ImportReviewDialog({
     () => candidates.filter(isSelectable),
     [candidates],
   );
+  const capabilities = status?.capabilities;
+  const busy = importing || artworkUpdating;
+  const canCreate =
+    status?.mode === "live" &&
+    capabilities?.addShortcut === true &&
+    capabilities.updateShortcut === true;
+  const canUpdateArtwork =
+    status?.mode === "live" &&
+    capabilities?.setArtwork === true &&
+    capabilities.removeArtwork === true;
+  const canPlanOffline =
+    status?.mode === "offline" && status.steamRunning === false;
+  const reviewMode = canCreate
+    ? "live"
+    : canPlanOffline
+      ? "offline"
+      : "unavailable";
+  const offlinePlannedIds = useMemo(
+    () =>
+      new Set(
+        (offlinePlan?.shortcuts ?? []).map((shortcut) =>
+          normalizePath(shortcut.executable),
+        ),
+      ),
+    [offlinePlan],
+  );
   const items = useMemo<ReviewItem[]>(
     () =>
       selectableCandidates.map((candidate) => ({
         candidate,
-        duplicate: duplicateFor(candidate, shortcuts),
+        duplicate:
+          reviewMode === "offline"
+            ? offlineDuplicateFor(candidate, offlinePlan?.skipped ?? [])
+            : duplicateFor(candidate, shortcuts),
         artwork: artworkByCandidateId.get(candidate.id),
       })),
-    [selectableCandidates, shortcuts, artworkByCandidateId],
+    [
+      selectableCandidates,
+      reviewMode,
+      offlinePlan,
+      shortcuts,
+      artworkByCandidateId,
+    ],
   );
   const readyIds = useMemo(
     () =>
       items
-        .filter((item) => item.duplicate === null)
+        .filter((item) =>
+          reviewMode === "offline"
+            ? offlinePlannedIds.has(normalizePath(item.candidate.executable))
+            : item.duplicate === null,
+        )
         .map((item) => item.candidate.id),
-    [items],
+    [items, reviewMode, offlinePlannedIds],
   );
   const failedIds = useMemo(
     () =>
@@ -253,36 +322,47 @@ export function ImportReviewDialog({
   const hasCompleted = Object.values(outcomes).some(
     (outcome) => outcome.state !== "importing",
   );
-  const capabilities = status?.capabilities;
-  const busy = importing || artworkUpdating;
-  const canCreate =
-    status?.mode === "live" &&
-    capabilities?.addShortcut === true &&
-    capabilities.updateShortcut === true;
-  const canUpdateArtwork =
-    status?.mode === "live" &&
-    capabilities?.setArtwork === true &&
-    capabilities.removeArtwork === true;
   const readyToImport =
-    canCreate && !checking && checkError === null && !busy;
+    (canCreate || (canPlanOffline && offlinePlan !== null)) &&
+    !checking &&
+    checkError === null &&
+    !busy;
   const readyToUpdateArtwork =
     canUpdateArtwork && !checking && checkError === null && !busy;
   const artworkDuplicateIds = useMemo(
     () =>
-      items
-        .filter(
-          (item) =>
-            item.duplicate?.kind === "executable" &&
-            item.artwork !== undefined &&
-            item.artwork.choices.length > 0 &&
-            outcomes[item.candidate.id]?.state !== "artworkUpdated",
-        )
-        .map((item) => item.candidate.id),
-    [items, outcomes],
+      reviewMode === "live"
+        ? items
+            .filter(
+              (item) =>
+                item.duplicate?.kind === "executable" &&
+                item.duplicate.shortcut !== null &&
+                item.artwork !== undefined &&
+                item.artwork.choices.length > 0 &&
+                outcomes[item.candidate.id]?.state !== "artworkUpdated",
+            )
+            .map((item) => item.candidate.id)
+        : [],
+    [items, outcomes, reviewMode],
   );
   const uniqueWarnings = useMemo(() => {
     const seen = new Set<string>();
     const warnings: string[] = [];
+    const add = (warning: string) => {
+      if (!seen.has(warning)) {
+        seen.add(warning);
+        warnings.push(warning);
+      }
+    };
+    for (const warning of offlinePlan?.warnings ?? []) {
+      add(warning);
+    }
+    if (
+      reviewMode === "offline" &&
+      items.some((item) => (item.artwork?.choices.length ?? 0) > 0)
+    ) {
+      add("Saved artwork is not applied offline. Update it after Steam starts.");
+    }
     for (const outcome of Object.values(outcomes)) {
       if (
         outcome.state !== "added" &&
@@ -292,14 +372,11 @@ export function ImportReviewDialog({
         continue;
       }
       for (const warning of outcome.warnings) {
-        if (!seen.has(warning)) {
-          seen.add(warning);
-          warnings.push(warning);
-        }
+        add(warning);
       }
     }
     return warnings;
-  }, [outcomes]);
+  }, [items, offlinePlan, outcomes, reviewMode]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -322,6 +399,7 @@ export function ImportReviewDialog({
   const loadReview = useCallback(async () => {
     setChecking(true);
     setCheckError(null);
+    setOfflinePlan(null);
     try {
       const nextStatus = await api.getSteamLiveStatus();
       setStatus(nextStatus);
@@ -332,25 +410,126 @@ export function ImportReviewDialog({
         nextCapabilities.updateShortcut === true;
       if (!writable) {
         setShortcuts([]);
+        if (nextStatus.mode === "offline" && !nextStatus.steamRunning) {
+          const plan = await api.planOfflineImport(
+            selectableCandidates.map(importDraft),
+          );
+          setOfflinePlan(plan);
+        }
         return;
       }
       const live = await api.listLiveShortcuts();
       setShortcuts(live.shortcuts);
     } catch (caught) {
-      setCheckError(
-        errorMessage(caught, "Could not check the running Steam client."),
-      );
+      setCheckError(errorMessage(caught, "Could not check Steam import."));
     } finally {
       setChecking(false);
     }
-  }, [api]);
+  }, [api, selectableCandidates]);
 
   useEffect(() => {
     void loadReview();
   }, [loadReview]);
 
+  async function runOfflineImport(targetIds: string[]) {
+    const itemsToImport = targetIds
+      .map((id) => items.find((item) => item.candidate.id === id))
+      .filter((item): item is ReviewItem => item !== undefined);
+    if (itemsToImport.length === 0) {
+      return;
+    }
+
+    setImporting(true);
+    setSummary(null);
+    setProgress({ completed: 0, total: itemsToImport.length });
+    try {
+      const plan = await api.planOfflineImport(
+        itemsToImport.map((item) => importDraft(item.candidate)),
+      );
+      setOfflinePlan(plan);
+      if (plan.shortcuts.length === 0) {
+        setSummary("Nothing new to add.");
+        return;
+      }
+
+      const outcome = await api.applyOfflineImport(plan, true);
+      const addedByPath = new Map(
+        outcome.added.map((shortcut) => [
+          normalizePath(shortcut.executable),
+          shortcut,
+        ]),
+      );
+      const skippedByPath = new Map(
+        outcome.skipped.map((shortcut) => [
+          normalizePath(shortcut.executable),
+          shortcut,
+        ]),
+      );
+      const imported = new Set<string>();
+      for (const item of itemsToImport) {
+        const executable = normalizePath(item.candidate.executable);
+        const added = addedByPath.get(executable);
+        if (added) {
+          imported.add(item.candidate.id);
+          setOutcomes((previous) => ({
+            ...previous,
+            [item.candidate.id]:
+              outcome.warnings.length > 0
+                ? {
+                    state: "addedWithWarnings",
+                    appId: added.appId,
+                    warnings: outcome.warnings,
+                  }
+                : { state: "added", appId: added.appId, warnings: [] },
+          }));
+          continue;
+        }
+        const skipped = skippedByPath.get(executable);
+        setOutcomes((previous) => ({
+          ...previous,
+          [item.candidate.id]: {
+            state: "failed",
+            message: skipped
+              ? `Not added: ${skipped.reason.replaceAll("_", " ")}.`
+              : "Steam did not confirm this shortcut.",
+          },
+        }));
+      }
+      onImported(imported);
+      setProgress({
+        completed: itemsToImport.length,
+        total: itemsToImport.length,
+      });
+      const parts = [
+        `Added ${outcome.added.length} of ${itemsToImport.length} ${
+          itemsToImport.length === 1 ? "game" : "games"
+        }.`,
+      ];
+      if (outcome.warnings.length > 0) {
+        parts.push("Review the warnings below.");
+      }
+      setSummary(parts.join(" "));
+    } catch (caught) {
+      const message = errorMessage(caught, "Offline import failed.");
+      for (const item of itemsToImport) {
+        setOutcomes((previous) => ({
+          ...previous,
+          [item.candidate.id]: { state: "failed", message },
+        }));
+      }
+      setSummary(message);
+    } finally {
+      setProgress(null);
+      setImporting(false);
+    }
+  }
+
   async function runImport(targetIds: string[]) {
     if (!readyToImport || targetIds.length === 0) {
+      return;
+    }
+    if (reviewMode === "offline") {
+      await runOfflineImport(targetIds);
       return;
     }
 
@@ -540,7 +719,11 @@ export function ImportReviewDialog({
       targetIds.map((id) =>
         limitArtwork(async () => {
           const item = items.find((value) => value.candidate.id === id);
-          if (!item || item.duplicate?.kind !== "executable") {
+          const shortcut =
+            item?.duplicate?.kind === "executable"
+              ? item.duplicate.shortcut
+              : null;
+          if (!item || !shortcut) {
             completed += 1;
             setProgress({ completed, total });
             return;
@@ -554,7 +737,7 @@ export function ImportReviewDialog({
           try {
             const artwork = await api.applyLiveArtwork(
               item.candidate.id,
-              item.duplicate.shortcut.appId,
+              shortcut.appId,
             );
             const artworkWarnings = [
               ...artwork.warnings,
@@ -582,7 +765,7 @@ export function ImportReviewDialog({
                 ...previous,
                 [id]: {
                   state: "artworkUpdated",
-                  appId: item.duplicate?.shortcut.appId ?? artwork.appId,
+                  appId: item.duplicate?.shortcut?.appId ?? artwork.appId,
                   warnings: artworkWarnings,
                 },
               }));
@@ -683,6 +866,16 @@ export function ImportReviewDialog({
         read-back
       </span>
     </p>
+  ) : canPlanOffline ? (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
+      <span className="flex items-center gap-1.5 font-medium text-success">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+        Offline import
+      </span>
+      <span className="text-fg-faint">
+        Steam is closed · shortcuts are backed up and verified
+      </span>
+    </p>
   ) : (
     <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2.5">
       <p className="text-[13px] font-medium text-warning">
@@ -741,7 +934,9 @@ export function ImportReviewDialog({
               Review import
             </h2>
             <p className="mt-0.5 text-xs text-fg-muted">
-              Add selected games and artwork to Steam. Steam stays open.
+              {reviewMode === "offline"
+                ? "Add selected games while Steam is closed. DeckLink backs up shortcuts.vdf first."
+                : "Add selected games and artwork to Steam. Steam stays open."}
             </p>
           </div>
           <Button

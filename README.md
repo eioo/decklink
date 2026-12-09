@@ -47,9 +47,9 @@ Steam, discovery and artwork operations validate their inputs; live writes go
 only through the running Steam client after explicit confirmation. The offline
 `shortcuts.vdf` backend now has a preserving serializer, validated plan,
 duplicate policy, SHA-256 stale-plan checks, backup, transaction journal,
-rollback and restore; it refuses to write while Steam is running. The offline
-import and recovery UI are not implemented yet. A confirmed Steam account is
-persisted as the Library target, and its existing shortcuts are matched offline
+rollback and restore; it refuses to write while Steam is running. Offline
+import review and Settings recovery UI are implemented. A confirmed Steam
+account is persisted as the Library target, and its existing shortcuts are matched offline
 for duplicate and `In Steam` indicators; the running client refreshes the same
 state. The Library groups executables into one card per installation with a
 launch-target selector. Official Steam ownership is not inferred from local

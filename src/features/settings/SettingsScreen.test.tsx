@@ -274,6 +274,57 @@ describe("SettingsScreen", () => {
     ).toBeInTheDocument();
   });
 
+  it("lists offline import backups and restores one after confirmation", async () => {
+    const user = userEvent.setup();
+    const restoreImportBackup = vi.fn(async (backupId: string) => ({
+      id: backupId,
+      createdAtMs: Date.UTC(2026, 0, 2, 3, 4),
+      targetPath:
+        "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+      status: "restored",
+      hasOriginal: true,
+    }));
+
+    render(
+      <SettingsScreen
+        appInfo={appInfo}
+        api={createTestApi({
+          listImportBackups: async () => [
+            {
+              id: "backup-1",
+              createdAtMs: Date.UTC(2026, 0, 2, 3, 4),
+              targetPath:
+                "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+              status: "committed",
+              hasOriginal: true,
+            },
+          ],
+          restoreImportBackup,
+        })}
+      />,
+    );
+
+    expect(await screen.findByText("Committed")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    expect(
+      screen.getByText("Replace current shortcuts?"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(restoreImportBackup).toHaveBeenCalledWith("backup-1", true),
+    );
+    expect(await screen.findByText("Backup restored.")).toBeInTheDocument();
+  });
+
+  it("shows an empty backup state", async () => {
+    render(<SettingsScreen appInfo={appInfo} api={createTestApi()} />);
+
+    expect(
+      await screen.findByText(/No import backups yet/),
+    ).toBeInTheDocument();
+  });
+
   it("saves and clears a persistent SteamGridDB key", async () => {
     const user = userEvent.setup();
     const setArtworkKey = vi.fn(async () => ({

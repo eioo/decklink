@@ -1,9 +1,9 @@
 # M2 safe import plan
 
 Status: in progress. This is the working checklist for M2 safe shortcut import.
-The live client path is already implemented. The offline `shortcuts.vdf`
-backend now has validation, planning, backups, transaction journal and restore;
-the offline import and recovery UI remains.
+The live client path is implemented. Offline `shortcuts.vdf` import now has
+validation, planning, duplicate policy, backups, transaction journal, restore,
+import review and Settings recovery UI. End-to-end verification remains.
 
 ## Scope
 
@@ -70,10 +70,10 @@ Out of scope for this slice:
 - [x] Add `plan_offline_import`.
 - [x] Add `apply_offline_import` with `confirm: true`.
 - [x] Add `list_import_backups` and `restore_import_backup`.
-- [ ] Show offline availability when Steam is closed and disable it when live.
-- [ ] Add offline import review copy and per-game results.
-- [ ] Add recovery UI in Settings.
-- [ ] Verify at 1280x800 and 960x600.
+- [x] Show offline availability when Steam is closed and disable it when live.
+- [x] Add offline import review copy and per-game results.
+- [x] Add recovery UI in Settings.
+- [x] Verify at 1280x800 and 960x600.
 
 ### Phase 5 — End-to-end
 
@@ -88,11 +88,11 @@ Out of scope for this slice:
 - [x] `cargo fmt --all -- --check`
 - [x] `cargo clippy --all-targets -- -D warnings`
 - [x] `cargo test`
-- [ ] `bun run typecheck`
-- [ ] `bun run lint`
-- [ ] `bun run test`
-- [ ] `bun run build`
-- [ ] Visual check at 1280x800 and 960x600
+- [x] `bun run typecheck`
+- [x] `bun run lint`
+- [x] `bun run test`
+- [x] `bun run build`
+- [x] Visual check at 1280x800 and 960x600
 
 ## Open decisions
 

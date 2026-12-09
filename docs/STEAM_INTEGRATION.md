@@ -23,9 +23,10 @@ lifecycle; artwork application still needs a disposable live verification.
 The offline fallback backend is implemented: preserving binary VDF serializer,
 validated plan, duplicate policy, SHA-256 stale-plan checks, backup, transaction
 journal, rollback and restore. It refuses to write while Steam is running.
-Offline import and recovery UI, and end-to-end verification against disposable
-Steam data, remain. See [LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md)
-and [M2_SAFE_IMPORT_PLAN.md](M2_SAFE_IMPORT_PLAN.md).
+Offline import review and Settings recovery UI are implemented. End-to-end
+verification against disposable Steam data and Deck hardware remains. See
+[LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md) and
+[M2_SAFE_IMPORT_PLAN.md](M2_SAFE_IMPORT_PLAN.md).
 
 ## Locate targets
 

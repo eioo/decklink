@@ -640,25 +640,30 @@ secondary actions.
 - **Shape:** 640px maximum width, raised graphite, 8px radius, 1px border and the
   same dialog shadow. The body scrolls independently and the footer stays fixed.
 - **Purpose:** review the selected games, skip shortcuts Steam already knows,
-  confirm the live client, then add the remaining shortcuts one at a time while
-  saved artwork downloads and applies with bounded concurrency. Steam stays open
-  throughout.
-- **Readiness:** the dialog checks live status and existing shortcuts first. It
-  shows `Live Steam` with the target title, or the exact reason changes are
-  unavailable and a `Check again` action. A duplicate executable reads `Already
-  in Steam`; a duplicate display name reads `Name already in Steam`.
+  then add the remaining shortcuts through the running live client or the
+  closed-client offline fallback. Live import adds shortcuts one at a time while
+  saved artwork downloads and applies with bounded concurrency; offline import
+  writes one backed-up transaction and does not apply artwork.
+- **Readiness:** the dialog checks Steam status and existing shortcuts first. It
+  shows `Live Steam` with the target title, or `Offline import` with
+  `Steam is closed · shortcuts are backed up and verified`, or the exact reason
+  changes are unavailable and a `Check again` action. A duplicate executable
+  reads `Already in Steam`; a duplicate display name reads `Name already in
+  Steam`; an AppID or in-batch collision reads `Shortcut conflict`.
 - **Rows:** an 8px cover thumbnail, the title, platform and a per-item state:
   `Ready`, `Adding…`, `Added`, `Added with warnings`, `Not added` or a duplicate
   state. A failed row shows the Steam error in red.
 - **Artwork:** saved portrait, wide, hero, logo and icon selections are applied
-  after each shortcut is verified. Official Steam artwork includes the game's
-  real icon; DeckLink does not generate an icon from a logo or cover. Warnings
-  are deduplicated and shown once below the list, not under every affected row.
-  A failed artwork slot adds a warning but never removes the shortcut.
+  after each live shortcut is verified. Official Steam artwork includes the
+  game's real icon; DeckLink does not generate an icon from a logo or cover.
+  Warnings are deduplicated and shown once below the list, not under every
+  affected row. A failed artwork slot adds a warning but never removes the
+  shortcut. Offline mode never writes artwork and states that it must be
+  updated after Steam starts.
 - **Footer:** `Cancel` or `Close` on the left; `Update artwork for N games`
-  when an executable match already exists and has saved art; `Retry failed` when
-  a shortcut failed; primary `Add N games to Steam` or `Done` on the right. A
-  determinate progress bar above the footer reports finished games out of the
+  when a live executable match already exists and has saved art; `Retry failed`
+  when a shortcut failed; primary `Add N games to Steam` or `Done` on the right.
+  A determinate progress bar above the footer reports finished games out of the
   batch; it is indeterminate until the first game finishes. The batch summary
   and progress copy appear once in the footer. Adding is disabled while the
   client check runs, importing is in progress or nothing new is ready. Updating
@@ -724,10 +729,18 @@ secondary actions.
   field, and `Save`, `Test`, `Replace` and `Clear` actions. The saved key is
   never echoed back into the field. The file fallback carries a warning tint and
   states that it is not encrypted at rest.
+- Import backups use one divided surface. Each row shows the local creation time,
+  the target `shortcuts.vdf` path and a status dot plus `Committed`, `Restored`,
+  `Failed and rolled back`, `Needs manual recovery` or `Interrupted`. A 36px
+  `Restore` action asks for an
+  inline confirmation before replacing the current file; a restored backup is
+  disabled. Restore requires Steam to be closed and is refused when the target
+  changed after the import.
 - Diagnostics use a two-column definition grid with hairline dividers and a
   single-column fallback below 640px.
-- One bottom notice carries the live-import limitation; installation status
-  labels and the enabled Steam-writes value are data, not repeated banners.
+- One bottom notice carries the live and offline import limits; installation
+  status labels and the enabled Steam-writes value are data, not repeated
+  banners.
 
 ### Empty States and Errors
 

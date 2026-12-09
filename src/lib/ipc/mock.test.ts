@@ -72,6 +72,34 @@ describe("mock IPC", () => {
     });
   });
 
+  it("plans, applies and restores a preview offline import", async () => {
+    const api = createMockApi();
+    const plan = await api.planOfflineImport([
+      {
+        name: "Preview Offline Game",
+        executable: "/home/deck/Games/Preview Offline/game",
+        startDir: "/home/deck/Games/Preview Offline",
+        launchOptions: "",
+        compatibilityTool: "",
+      },
+    ]);
+
+    expect(plan.shortcuts).toHaveLength(1);
+    const outcome = await api.applyOfflineImport(plan, true);
+    expect(outcome.added).toHaveLength(1);
+    expect(outcome.backupId).not.toBeNull();
+
+    const backups = await api.listImportBackups();
+    expect(backups).toHaveLength(1);
+    expect(backups[0]?.status).toBe("committed");
+
+    const restored = await api.restoreImportBackup(
+      outcome.backupId ?? "",
+      true,
+    );
+    expect(restored.status).toBe("restored");
+  });
+
   it("lists preview compatibility tools", async () => {
     const tools = await createMockApi().listCompatibilityTools();
 
