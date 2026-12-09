@@ -21,37 +21,34 @@ export function isSelectable(candidate: Candidate): boolean {
   return candidate.status === "discovered";
 }
 
-export function filterCandidates(
-  candidates: readonly Candidate[],
-  query: string,
+export function matchesLibraryFilter(
+  candidate: Candidate,
   filter: LibraryFilter,
-): Candidate[] {
-  const needle = query.trim().toLocaleLowerCase();
-
-  return candidates.filter((candidate) => {
-    if (filter === "new" && candidate.status !== "discovered") {
-      return false;
-    }
-    if (filter === "in-steam" && candidate.status !== "in-steam") {
-      return false;
-    }
-    if (
-      filter === "attention" &&
-      candidate.status !== "conflict" &&
-      candidate.status !== "unavailable"
-    ) {
-      return false;
-    }
-    if (needle.length === 0) {
+): boolean {
+  switch (filter) {
+    case "all":
       return true;
-    }
+    case "new":
+      return isSelectable(candidate);
+    case "in-steam":
+      return candidate.status === "in-steam";
+    case "attention":
+      return (
+        candidate.status === "conflict" || candidate.status === "unavailable"
+      );
+  }
+}
 
-    return (
-      candidate.title.toLocaleLowerCase().includes(needle) ||
-      candidate.executable.toLocaleLowerCase().includes(needle) ||
-      candidate.workingDirectory.toLocaleLowerCase().includes(needle)
-    );
-  });
+/** `needle` must already be trimmed and lower-cased. */
+export function matchesCandidateQuery(
+  candidate: Candidate,
+  needle: string,
+): boolean {
+  return (
+    candidate.title.toLocaleLowerCase().includes(needle) ||
+    candidate.executable.toLocaleLowerCase().includes(needle) ||
+    candidate.workingDirectory.toLocaleLowerCase().includes(needle)
+  );
 }
 
 export function toggleSelection(

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "../../types/library";
+import { buildLibraryGroups, filterGroups } from "./libraryGroups";
 import {
-  filterCandidates,
   isSelectable,
+  matchesCandidateQuery,
+  matchesLibraryFilter,
   toggleSelection,
 } from "./libraryFilters";
 
@@ -51,23 +53,37 @@ const candidates: Candidate[] = [
   },
 ];
 
-describe("filterCandidates", () => {
+describe("library filtering", () => {
   it("matches titles and paths case-insensitively, including Unicode", () => {
-    expect(filterCandidates(candidates, "ünïcode", "all")).toHaveLength(1);
-    expect(filterCandidates(candidates, "GAME.EXE", "all")).toHaveLength(1);
-    expect(filterCandidates(candidates, "/games/installed", "all")).toHaveLength(
-      1,
-    );
+    expect(matchesCandidateQuery(candidates[0]!, "ünïcode")).toBe(true);
+    expect(matchesCandidateQuery(candidates[2]!, "game.exe")).toBe(true);
+    expect(matchesCandidateQuery(candidates[1]!, "/games/installed")).toBe(true);
+    expect(matchesCandidateQuery(candidates[0]!, "installed")).toBe(false);
   });
 
-  it("filters by library status", () => {
-    expect(filterCandidates(candidates, "", "new")).toEqual([candidates[0]]);
-    expect(filterCandidates(candidates, "", "in-steam")).toEqual([
-      candidates[1],
+  it("classifies library status", () => {
+    expect(matchesLibraryFilter(candidates[0]!, "new")).toBe(true);
+    expect(matchesLibraryFilter(candidates[1]!, "in-steam")).toBe(true);
+    expect(matchesLibraryFilter(candidates[2]!, "attention")).toBe(true);
+    expect(matchesLibraryFilter(candidates[0]!, "attention")).toBe(false);
+  });
+
+  it("filters the production group view by status and query", () => {
+    const groups = buildLibraryGroups([], candidates, {}, false);
+
+    expect(filterGroups(groups, "", "new").map((group) => group.title)).toEqual([
+      "Ünïcode Quest",
     ]);
-    expect(filterCandidates(candidates, "", "attention")).toEqual([
-      candidates[2],
-    ]);
+    expect(
+      filterGroups(groups, "", "in-steam").map((group) => group.title),
+    ).toEqual(["Already Installed"]);
+    expect(
+      filterGroups(groups, "", "attention").map((group) => group.title),
+    ).toEqual(["Needs Review"]);
+    expect(
+      filterGroups(groups, "installed", "all").map((group) => group.title),
+    ).toEqual(["Already Installed"]);
+    expect(filterGroups(groups, "ünïcode", "all")).toHaveLength(1);
   });
 });
 

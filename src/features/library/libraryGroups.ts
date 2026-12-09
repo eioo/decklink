@@ -1,5 +1,10 @@
 import type { Candidate, Installation } from "../../types/library";
-import { isSelectable, type LibraryFilter } from "./libraryFilters";
+import {
+  isSelectable,
+  matchesCandidateQuery,
+  matchesLibraryFilter,
+  type LibraryFilter,
+} from "./libraryFilters";
 
 export type LibraryGroup = {
   id: string;
@@ -92,23 +97,8 @@ export function filterGroups(
 
   return groups.filter((group) => {
     if (
-      filter === "new" &&
-      !group.targets.some((candidate) => isSelectable(candidate))
-    ) {
-      return false;
-    }
-    if (
-      filter === "in-steam" &&
-      !group.targets.some((candidate) => candidate.status === "in-steam")
-    ) {
-      return false;
-    }
-    if (
-      filter === "attention" &&
-      !group.targets.some(
-        (candidate) =>
-          candidate.status === "conflict" || candidate.status === "unavailable",
-      )
+      filter !== "all" &&
+      !group.targets.some((candidate) => matchesLibraryFilter(candidate, filter))
     ) {
       return false;
     }
@@ -119,12 +109,7 @@ export function filterGroups(
     return (
       group.title.toLocaleLowerCase().includes(needle) ||
       group.root.toLocaleLowerCase().includes(needle) ||
-      group.targets.some(
-        (candidate) =>
-          candidate.title.toLocaleLowerCase().includes(needle) ||
-          candidate.executable.toLocaleLowerCase().includes(needle) ||
-          candidate.workingDirectory.toLocaleLowerCase().includes(needle),
-      )
+      group.targets.some((candidate) => matchesCandidateQuery(candidate, needle))
     );
   });
 }

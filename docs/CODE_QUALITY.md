@@ -97,7 +97,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q9 — stop rebuilding the library for id checks
 - [ ] Q10 — cheap target-path resolution
 - [ ] Q11 — typed import statuses and skip reasons
-- [ ] Q12 — remove or wire `filterCandidates`
+- [x] Q12 — remove or wire `filterCandidates`
 - [ ] Q13 — reuse `ErrorBanner`
 - [ ] Q14 — consolidate text/path normalisers
 - [ ] Q15 — schema-checked prepared catalog cache
