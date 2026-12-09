@@ -5,7 +5,7 @@ import { StatusBadge } from "../../components/StatusBadge";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
 import { CandidateSelect } from "./CandidateSelect";
-import { kindLabel } from "./libraryFilters";
+import { engineLabel, kindLabel } from "./libraryFilters";
 
 type LibraryRowProps = {
   candidate: Candidate;
@@ -40,9 +40,15 @@ export function LibraryRow({
         <h2 className="truncate text-[13px] font-semibold text-fg">
           {candidate.title}
         </h2>
-        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-fg-muted">
+        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
           <span>{kindLabel[candidate.kind]}</span>
+          {candidate.engine && candidate.engine !== "unknown" ? (
+            <span>{engineLabel[candidate.engine]}</span>
+          ) : null}
           <StatusBadge status={candidate.status} />
+          {candidate.recommended ? (
+            <span className="text-accent">Recommended</span>
+          ) : null}
         </p>
       </div>
       <Button

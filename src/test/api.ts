@@ -179,6 +179,17 @@ export function createTestApi(
     cancelScan: async () => {},
     addManualExecutable: async () => mockLibrary,
     updateCandidate: async (edit) => libraryWithEditedCandidate(edit),
+    updateInstallation: async () => mockLibrary,
+    validateSteamIdentities: async (requests) =>
+      requests.map((request) => ({
+        installationId: request.installationId,
+        appId: request.appId,
+        validated: true,
+        name: "Test PICS product",
+        appType: "Game",
+        launchOptions: [],
+        evidence: ["Test validation"],
+      })),
     removeManualCandidate: async () => mockLibrary,
     getArtworkPreferences: async () => ({ officialSource: "steam" }),
     setOfficialArtworkSource: async (source) => ({ officialSource: source }),

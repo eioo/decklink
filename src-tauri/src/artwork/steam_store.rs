@@ -13,10 +13,13 @@ use url::Url;
 mod assets;
 mod official;
 mod pics;
+mod product;
+pub use pics::SteamPicsClient;
 
 use assets::parse_artwork_assets;
 pub use assets::{SteamArtworkAssets, official_artwork};
 pub use official::OfficialArtworkClient;
+pub use product::{SteamLaunchOption, SteamProductInfo, normalize_launch_path, parse_pics_product};
 
 const SEARCH_BASE: &str = "https://store.steampowered.com/api/storesearch/";
 const BROWSE_BASE: &str = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";

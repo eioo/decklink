@@ -6,6 +6,7 @@ use std::path::Path;
 use super::candidate::{CandidateDraft, CandidateStatus, FinalizedDiscovery, ScanCandidate};
 use super::executable::ExecutableKind;
 use super::grouping;
+use super::identity;
 use super::layout::{self, LayoutIndex};
 use super::model::{Confidence, Engine, Evidence, ExecutableRole, Installation};
 use super::roles::{
@@ -29,7 +30,7 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> Fin
 
     for (installation_root, drafts) in groups {
         let installation_id = grouping::installation_id(&installation_root);
-        let title = grouping::root_title(&installation_root, clean_title);
+        let root_title = grouping::root_title(&installation_root, clean_title);
         let paths: Vec<String> = drafts
             .iter()
             .map(|draft| draft.relative_path.clone())
@@ -38,6 +39,20 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> Fin
             drafts.iter().map(|draft| &draft.metadata).collect();
         let (engine, engine_evidence) =
             layout::detect_engine(layout, &installation_root, &paths, &metadata_refs);
+        let identity = identity::inspect_installation(
+            Path::new(&drafts[0].root_path),
+            &installation_root,
+            &root_title,
+            &paths,
+            &metadata_refs,
+        );
+        let identity_confidence = identity.confidence;
+        let identity_evidence: Vec<String> = identity
+            .evidence
+            .iter()
+            .map(|evidence| evidence.detail.clone())
+            .collect();
+        let title = identity.title.clone().unwrap_or(root_title);
         let root_confidence = if installation_root.contains("steamapps/common/")
             || !installation_root.contains('/')
         {
@@ -185,10 +200,11 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> Fin
                 engine,
                 recommended,
                 auxiliary,
+                ignored: false,
                 confidence: legacy_confidence,
                 root_confidence,
                 selection_confidence,
-                identity_confidence: Confidence::Unknown,
+                identity_confidence,
                 launch_confidence,
                 evidence: analyzed.evidence,
                 metadata: analyzed.draft.metadata,
@@ -227,13 +243,15 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> Fin
             title,
             engine,
             root_confidence,
-            identity_confidence: Confidence::Unknown,
+            identity_confidence,
+            identity,
             launch_confidence,
             recommended_target,
             targets,
             evidence: std::iter::once(format!("{} executable(s)", group_candidates.len()))
                 .chain(std::iter::once(engine.label().to_owned()))
                 .chain(engine_evidence)
+                .chain(identity_evidence)
                 .collect(),
             provisional: true,
         });

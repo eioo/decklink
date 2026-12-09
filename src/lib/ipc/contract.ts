@@ -1,4 +1,11 @@
-import type { AppInfo, CandidateEdit, LibrarySnapshot } from "../../types/library";
+import type {
+  AppInfo,
+  CandidateEdit,
+  InstallationEdit,
+  LibrarySnapshot,
+  SteamIdentityRequest,
+  SteamIdentityValidation,
+} from "../../types/library";
 import type {
   ArtworkAsset,
   ArtworkCategory,
@@ -59,7 +66,11 @@ export type DeckLinkApi = {
   cancelScan(jobId: string): Promise<void>;
   addManualExecutable(path: string): Promise<LibrarySnapshot>;
   updateCandidate(edit: CandidateEdit): Promise<LibrarySnapshot>;
+  updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot>;
   removeManualCandidate(id: string): Promise<LibrarySnapshot>;
+  validateSteamIdentities(
+    requests: SteamIdentityRequest[],
+  ): Promise<SteamIdentityValidation[]>;
   getArtworkPreferences(): Promise<ArtworkPreferences>;
   setOfficialArtworkSource(
     source: OfficialArtworkSource,

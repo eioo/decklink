@@ -3,7 +3,13 @@ import { useScanRoots } from "../discovery/useScanRoots";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { DiscoverySnapshot, ScanJob } from "../../types/discovery";
-import type { CandidateEdit, LibrarySnapshot } from "../../types/library";
+import type {
+  CandidateEdit,
+  InstallationEdit,
+  LibrarySnapshot,
+  SteamIdentityRequest,
+  SteamIdentityValidation,
+} from "../../types/library";
 
 type LibraryState = {
   library: LibrarySnapshot | null;
@@ -25,6 +31,7 @@ function libraryFromSnapshot(snapshot: DiscoverySnapshot): LibrarySnapshot {
       label: "Local folders",
     },
     candidates: snapshot.candidates,
+    installations: snapshot.installations,
     scannedAt: snapshot.scannedAt,
     warnings: snapshot.warnings,
   };
@@ -139,6 +146,29 @@ export function useLibrary(api: DeckLinkApi) {
   const [scanError, setScanError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const libraryRef = useRef<LibrarySnapshot | null>(null);
+
+  const saveInstallation = useCallback(
+    async (edit: InstallationEdit) => {
+      const library = await api.updateInstallation(edit);
+      setState({ library, loading: false, error: null });
+      setNotice("Installation decisions saved.");
+      return library;
+    },
+    [api],
+  );
+
+  const validateInstallations = useCallback(
+    async (
+      requests: SteamIdentityRequest[],
+    ): Promise<SteamIdentityValidation[]> => {
+      const validations = await api.validateSteamIdentities(requests);
+      const library = await api.listLibrary();
+      setState({ library, loading: false, error: null });
+      setNotice("Steam PICS validation finished.");
+      return validations;
+    },
+    [api],
+  );
 
   useEffect(() => {
     libraryRef.current = state.library;
@@ -380,6 +410,8 @@ export function useLibrary(api: DeckLinkApi) {
     cancelScan,
     addExecutable,
     saveCandidate,
+    saveInstallation,
+    validateInstallations,
     removeManualCandidate,
     markImported,
     scanning,

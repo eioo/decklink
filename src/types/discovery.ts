@@ -1,4 +1,4 @@
-import type { Candidate } from "./library";
+import type { Candidate, Installation } from "./library";
 
 export type ScanRoot = {
   id: string;
@@ -11,6 +11,8 @@ export type ScanProgress = {
   filesInspected: number;
   candidatesFound: number;
   elapsedMs: number;
+  directoriesSkipped?: number;
+  metadataBytesRead?: number;
 };
 
 export type ScanStats = ScanProgress;
@@ -25,6 +27,7 @@ export type DiscoverySnapshot = {
   scannedAt: string;
   rootIds: string[];
   candidates: Candidate[];
+  installations?: Installation[];
   warnings: string[];
   truncated: boolean;
   cancelled: boolean;

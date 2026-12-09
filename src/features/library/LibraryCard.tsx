@@ -4,7 +4,7 @@ import { StatusBadge } from "../../components/StatusBadge";
 import type { Candidate } from "../../types/library";
 import type { CandidateArtwork } from "../../types/artwork";
 import { CandidateSelect } from "./CandidateSelect";
-import { isSelectable, kindLabel } from "./libraryFilters";
+import { engineLabel, isSelectable, kindLabel } from "./libraryFilters";
 
 type LibraryCardProps = {
   candidate: Candidate;
@@ -64,8 +64,14 @@ export function LibraryCard({
         <h2 className="truncate text-[13px] font-semibold text-fg">
           {candidate.title}
         </h2>
-        <p className="mt-0.5 flex min-w-0 items-center text-[11px] text-fg-muted">
+        <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-fg-muted">
           <StatusBadge status={candidate.status} />
+          {candidate.engine && candidate.engine !== "unknown" ? (
+            <span>{engineLabel[candidate.engine]}</span>
+          ) : null}
+          {candidate.recommended ? (
+            <span className="text-accent">Recommended</span>
+          ) : null}
         </p>
         <p className="sr-only">
           {kindLabel[candidate.kind]}

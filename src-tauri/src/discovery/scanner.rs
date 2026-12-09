@@ -76,6 +76,7 @@ pub struct DiscoverySnapshot {
     pub scanned_at: String,
     pub root_ids: Vec<String>,
     pub candidates: Vec<ScanCandidate>,
+    #[serde(default)]
     pub installations: Vec<Installation>,
     pub warnings: Vec<String>,
     pub truncated: bool,

@@ -19,6 +19,7 @@ use crate::storage::steam_pics::{
 
 use super::StoreError;
 use super::assets::{SteamArtworkAssets, validate_library_path, validated_icon_hash};
+use super::product::{SteamProductInfo, parse_pics_product};
 
 static CONNECTION: OnceLock<Mutex<Option<SteamClient>>> = OnceLock::new();
 
@@ -66,6 +67,33 @@ impl SteamPicsClient {
         Ok(result)
     }
 
+    /// Fetches product identity and launch options without caching or applying
+    /// launch arguments. This is optional enrichment, not part of a scan.
+    pub async fn fetch_product_info(
+        &self,
+        app_ids: &[u64],
+    ) -> Result<BTreeMap<u64, SteamProductInfo>, StoreError> {
+        let mut unique = Vec::new();
+        for app_id in app_ids.iter().copied() {
+            let Ok(app_id) = u32::try_from(app_id) else {
+                continue;
+            };
+            if !unique.contains(&app_id) {
+                unique.push(app_id);
+            }
+        }
+        let apps = fetch_apps(&unique).await?;
+        Ok(apps
+            .into_iter()
+            .map(|(app_id, info)| {
+                (
+                    u64::from(app_id),
+                    parse_pics_product(app_id, &info.key_values),
+                )
+            })
+            .collect())
+    }
+
     pub fn invalidate(&self, app_id: u64) -> Result<(), StoreError> {
         let app_id = u32::try_from(app_id).map_err(|_| StoreError::InvalidResponse)?;
         let mut cache = load_cache(&self.cache_path);
@@ -80,7 +108,9 @@ fn load_cache(path: &Path) -> BTreeMap<u32, CachedSteamArtwork> {
     load_steam_pics_cache(path).unwrap_or_default()
 }
 
-async fn fetch_metadata(app_ids: &[u32]) -> Result<BTreeMap<u32, SteamArtworkAssets>, StoreError> {
+async fn fetch_apps(
+    app_ids: &[u32],
+) -> Result<BTreeMap<u32, steamwire::handlers::apps::PicsProductInfo>, StoreError> {
     let client = connection().await?;
     let requests: Vec<PicsRequest> = app_ids.iter().copied().map(PicsRequest::from).collect();
     let result = client.pics_get_product_info(&requests, &[]).await;
@@ -92,11 +122,17 @@ async fn fetch_metadata(app_ids: &[u32]) -> Result<BTreeMap<u32, SteamArtworkAss
         }
     };
 
+    Ok(result
+        .apps
+        .into_iter()
+        .filter(|(_, info)| !info.missing_token)
+        .collect())
+}
+
+async fn fetch_metadata(app_ids: &[u32]) -> Result<BTreeMap<u32, SteamArtworkAssets>, StoreError> {
+    let apps = fetch_apps(app_ids).await?;
     let mut assets = BTreeMap::new();
-    for (app_id, info) in result.apps {
-        if info.missing_token {
-            continue;
-        }
+    for (app_id, info) in apps {
         let value = parse_pics_assets(&info.key_values);
         if !value.is_empty() {
             assets.insert(app_id, value);

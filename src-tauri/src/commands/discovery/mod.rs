@@ -3,6 +3,7 @@
 //! The command surface is split by responsibility: roots, scan jobs and the
 //! merged library/edit view. Shared state and local settings paths live here.
 
+pub mod identity;
 pub mod library;
 pub mod roots;
 pub mod scan;
@@ -17,6 +18,10 @@ use crate::discovery::scanner::DiscoverySnapshot;
 use crate::storage::candidate_overrides::{
     CANDIDATE_OVERRIDES_FILE_NAME, CandidateOverride, load_candidate_overrides,
     save_candidate_overrides,
+};
+use crate::storage::installation_overrides::{
+    INSTALLATION_OVERRIDES_FILE_NAME, InstallationOverride, load_installation_overrides,
+    save_installation_overrides,
 };
 use crate::storage::library_snapshot::{
     LIBRARY_SNAPSHOT_FILE_NAME, load_library_snapshot, save_library_snapshot,
@@ -42,6 +47,10 @@ fn library_snapshot_path(app: &AppHandle) -> Result<PathBuf, String> {
     config_path(app, LIBRARY_SNAPSHOT_FILE_NAME)
 }
 
+fn installation_overrides_path(app: &AppHandle) -> Result<PathBuf, String> {
+    config_path(app, INSTALLATION_OVERRIDES_FILE_NAME)
+}
+
 fn config_path(app: &AppHandle, file_name: &str) -> Result<PathBuf, String> {
     let directory = app
         .path()
@@ -63,6 +72,19 @@ fn load_overrides(app: &AppHandle) -> Result<Vec<CandidateOverride>, String> {
 fn save_overrides(app: &AppHandle, overrides: &[CandidateOverride]) -> Result<(), String> {
     let path = overrides_path(app)?;
     save_candidate_overrides(&path, overrides).map_err(|error| format!("{error}"))
+}
+
+fn load_installation_decisions(app: &AppHandle) -> Result<Vec<InstallationOverride>, String> {
+    let path = installation_overrides_path(app)?;
+    load_installation_overrides(&path).map_err(|error| format!("{error}"))
+}
+
+fn save_installation_decisions(
+    app: &AppHandle,
+    installations: &[InstallationOverride],
+) -> Result<(), String> {
+    let path = installation_overrides_path(app)?;
+    save_installation_overrides(&path, installations).map_err(|error| format!("{error}"))
 }
 
 fn load_cached_snapshot(app: &AppHandle) -> Result<Option<DiscoverySnapshot>, String> {

@@ -1,6 +1,13 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { AppInfo, CandidateEdit, LibrarySnapshot } from "../../types/library";
+import type {
+  AppInfo,
+  CandidateEdit,
+  InstallationEdit,
+  LibrarySnapshot,
+  SteamIdentityRequest,
+  SteamIdentityValidation,
+} from "../../types/library";
 import type {
   ArtworkAsset,
   ArtworkCategory,
@@ -218,6 +225,24 @@ export const api: DeckLinkApi = {
       return mockApi.updateCandidate(edit);
     }
     return invoke<LibrarySnapshot>("update_candidate", { edit });
+  },
+
+  async updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot> {
+    if (!isTauri()) {
+      return mockApi.updateInstallation(edit);
+    }
+    return invoke<LibrarySnapshot>("update_installation", { edit });
+  },
+
+  async validateSteamIdentities(
+    requests: SteamIdentityRequest[],
+  ): Promise<SteamIdentityValidation[]> {
+    if (!isTauri()) {
+      return mockApi.validateSteamIdentities(requests);
+    }
+    return invoke<SteamIdentityValidation[]>("validate_steam_identities", {
+      requests,
+    });
   },
 
   async removeManualCandidate(id: string): Promise<LibrarySnapshot> {

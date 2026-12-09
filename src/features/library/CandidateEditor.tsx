@@ -286,7 +286,9 @@ export function CandidateEditor({
       ? "Windows executable"
       : candidate.kind === "linux-elf"
         ? "Linux executable"
-        : "Script";
+        : candidate.kind === "appimage"
+          ? "Linux AppImage"
+          : "Script";
   const compatibilityOptions =
     compatibilityTool &&
     !compatibilityTools.some((tool) => tool.id === compatibilityTool)

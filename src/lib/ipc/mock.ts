@@ -2,7 +2,10 @@ import type {
   AppInfo,
   Candidate,
   CandidateEdit,
+  InstallationEdit,
   LibrarySnapshot,
+  SteamIdentityRequest,
+  SteamIdentityValidation,
 } from "../../types/library";
 import type {
   ArtworkAsset,
@@ -461,6 +464,81 @@ export function createMockApi(): DeckLinkApi {
         ),
       };
       return structuredClone(library);
+    },
+
+    async updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot> {
+      await delay(MOCK_LATENCY_MS);
+      const installation = (library.installations ?? []).find(
+        (value) => value.id === edit.id,
+      );
+      if (!installation) {
+        throw new Error("The installation is no longer in the library.");
+      }
+      const preferredId = edit.preferredTarget?.id ?? null;
+      library = {
+        ...library,
+        installations: (library.installations ?? []).map((value) =>
+          value.id === edit.id
+            ? {
+                ...value,
+                title: edit.title?.trim() || value.title,
+                recommendedTarget: preferredId,
+                identity: {
+                  ...value.identity,
+                  appId: edit.appId,
+                  appIdSource: edit.appId ? "user-confirmed" : null,
+                  sgdbGameId: edit.sgdbGameId,
+                  sgdbName: edit.sgdbName,
+                  confidence: edit.appId ? "high" : value.identity.confidence,
+                },
+                identityConfidence: edit.appId
+                  ? "high"
+                  : value.identityConfidence,
+                provisional: !edit.confirmed,
+              }
+            : value,
+        ),
+        candidates: library.candidates.map((candidate) =>
+          candidate.installationId === edit.id
+            ? {
+                ...candidate,
+                recommended: candidate.id === preferredId,
+                ignored: edit.ignoredTargetIds.includes(candidate.id),
+                auxiliary:
+                  edit.ignoredTargetIds.includes(candidate.id) ||
+                  candidate.auxiliary,
+              }
+            : candidate,
+        ),
+      };
+      return structuredClone(library);
+    },
+
+    async validateSteamIdentities(
+      requests: SteamIdentityRequest[],
+    ): Promise<SteamIdentityValidation[]> {
+      await delay(MOCK_LATENCY_MS);
+      return requests.map((request) => ({
+        installationId: request.installationId,
+        appId: request.appId,
+        validated: true,
+        name: "Preview PICS product",
+        appType: "Game",
+        launchOptions: request.targets.map((target, index) => ({
+          key: String(index),
+          executable: target.relativePath.split("/").pop() ?? null,
+          arguments: null,
+          description: index === 0 ? "Play" : null,
+          optionType: index === 0 ? "default" : null,
+          default: index === 0,
+          matchedTargetId: target.id,
+          matchedRelativePath: target.relativePath,
+        })),
+        evidence: [
+          "Preview PICS validation: no network request was made.",
+          "PICS launch executable matched a local target.",
+        ],
+      }));
     },
 
     async removeManualCandidate(id: string): Promise<LibrarySnapshot> {

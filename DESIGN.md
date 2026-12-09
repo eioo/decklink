@@ -653,6 +653,24 @@ secondary actions.
   client check runs, importing is in progress or nothing new is ready. Updating
   artwork never creates a second shortcut.
 
+### Discovery Report
+
+- **When:** the user opens `Discovery report` from the Library toolbar. It is a
+  flat, full-width section above the grid, separated by a 1px hairline. It is
+  not a dialog and does not block the library.
+- **Content:** one row per installation with its title, root path, engine,
+  independent root/identity/launch confidence, recommended target, alternatives,
+  auxiliary and ignored targets, identity source, PICS launch evidence and a
+  disclosure containing the debug JSON.
+- **Controls:** 40px inputs for title, local App ID and SteamGridDB identity;
+  a preferred-target radio, `Alternative` and `Ignore` checkboxes; `Save
+  decisions` and `Validate with PICS`. PICS arguments are never applied.
+- **Geometry:** two columns at `lg` with a 300px decision column; one column
+  below `lg`. Inputs are `min-w-0` and full width. Confidence is a status dot
+  plus text, never colour-only.
+- **Forbidden:** nested cards, fake scores, calibrated-probability wording and
+  hover-only actions. Evidence is text, not decoration.
+
 ### Catalog Status
 
 - **When:** while the cached catalog opens, updates, downloads, prepares or

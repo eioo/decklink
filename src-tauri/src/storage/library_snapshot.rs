@@ -137,6 +137,7 @@ mod tests {
                 engine: Engine::Unknown,
                 recommended: true,
                 auxiliary: false,
+                ignored: false,
                 confidence: Confidence::High,
                 root_confidence: Confidence::High,
                 selection_confidence: Confidence::High,

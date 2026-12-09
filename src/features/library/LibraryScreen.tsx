@@ -12,6 +12,7 @@ import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
 import type { SteamCatalogStatus } from "../../types/steam";
 import { CandidateEditor } from "./CandidateEditor";
+import { InstallationReport } from "./InstallationReport";
 import { LibraryCard } from "./LibraryCard";
 import { LibraryRow } from "./LibraryRow";
 import { LibraryStatusBar } from "./LibraryStatusBar";
@@ -101,6 +102,8 @@ export function LibraryScreen({
     cancelScan,
     addExecutable,
     saveCandidate,
+    saveInstallation,
+    validateInstallations,
     removeManualCandidate,
     markImported,
     scanning,
@@ -126,13 +129,25 @@ export function LibraryScreen({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [importCandidates, setImportCandidates] = useState<Candidate[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [showAuxiliary, setShowAuxiliary] = useState(false);
 
   const candidates = library?.candidates ?? noCandidates;
+  const installations = library?.installations ?? [];
   const editing = candidates.find((candidate) => candidate.id === editingId);
   const scannedAt = formatScannedAt(library?.scannedAt);
+  const displayCandidates = useMemo(
+    () =>
+      showAuxiliary
+        ? candidates
+        : candidates.filter(
+            (candidate) => !candidate.auxiliary && !candidate.ignored,
+          ),
+    [candidates, showAuxiliary],
+  );
   const visible = useMemo(
-    () => filterCandidates(candidates, query, filter),
-    [candidates, query, filter],
+    () => filterCandidates(displayCandidates, query, filter),
+    [displayCandidates, query, filter],
   );
   const visibleSelectable = useMemo(
     () => visible.filter(isSelectable),
@@ -354,9 +369,22 @@ export function LibraryScreen({
                 ·
               </span>
               <span>
-                {candidates.length}{" "}
-                {candidates.length === 1 ? "game" : "games"}
+                {displayCandidates.length}{" "}
+                {displayCandidates.length === 1 ? "game" : "games"}
               </span>
+              {installations.length > 0 ? (
+                <>
+                  <span aria-hidden="true" className="text-fg-faint">
+                    ·
+                  </span>
+                  <span>
+                    {installations.length}{" "}
+                    {installations.length === 1
+                      ? "installation"
+                      : "installations"}
+                  </span>
+                </>
+              ) : null}
               <span aria-hidden="true" className="text-fg-faint">
                 ·
               </span>
@@ -447,6 +475,21 @@ export function LibraryScreen({
             {filtersActive ? (
               <p className="text-[11px] text-fg-faint">{visible.length} shown</p>
             ) : null}
+            <Button
+              variant="ghost"
+              aria-pressed={showAuxiliary}
+              onClick={() => setShowAuxiliary((value) => !value)}
+            >
+              {showAuxiliary ? "Hide helpers" : "Show helpers"}
+            </Button>
+            <Button
+              variant="ghost"
+              aria-pressed={reportOpen}
+              onClick={() => setReportOpen((value) => !value)}
+            >
+              <Icon name="list" className="size-4" />
+              Discovery report
+            </Button>
             {visibleSelectable.length > 0 ? (
               <Button variant="ghost" onClick={toggleAllVisible}>
                 {allVisibleSelected ? "Deselect all" : "Select all new"}
@@ -492,6 +535,15 @@ export function LibraryScreen({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1500px] px-4 py-4 md:px-6">
+          {reportOpen ? (
+            <InstallationReport
+              installations={installations}
+              candidates={candidates}
+              onSave={saveInstallation}
+              onValidate={validateInstallations}
+              onClose={() => setReportOpen(false)}
+            />
+          ) : null}
           {hasErrors ? (
             <div className="mb-3 space-y-2">
               {error ? (

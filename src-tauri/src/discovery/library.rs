@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+pub use super::merge::merge_library;
+
 use crate::storage::candidate_overrides::CandidateOverride;
 
 use super::candidate::{CandidateStatus, ScanCandidate};
@@ -15,7 +17,10 @@ pub fn merge_candidates(
     let mut candidates = scan_candidates.to_vec();
 
     for candidate in &mut candidates {
-        if let Some(edit) = overrides.iter().find(|edit| edit.id == candidate.id) {
+        if let Some(edit) = overrides
+            .iter()
+            .find(|edit| edit.id == candidate.id || edit.executable == candidate.executable)
+        {
             apply_override(candidate, edit);
         }
     }
@@ -86,6 +91,7 @@ fn manual_candidate(edit: &CandidateOverride) -> ScanCandidate {
         engine: Engine::Unknown,
         recommended: true,
         auxiliary: false,
+        ignored: false,
         confidence: Confidence::High,
         root_confidence: Confidence::High,
         selection_confidence: Confidence::High,
@@ -132,6 +138,7 @@ mod tests {
             engine: Engine::Unknown,
             recommended: true,
             auxiliary: false,
+            ignored: false,
             confidence: Confidence::High,
             root_confidence: Confidence::High,
             selection_confidence: Confidence::High,

@@ -605,6 +605,37 @@ describe("LibraryScreen", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the discovery report and saves installation decisions", async () => {
+    const user = userEvent.setup();
+    const updateInstallation = vi.fn(async () => mockLibrary);
+    render(<LibraryScreen api={createTestApi({ updateInstallation })} />);
+
+    await screen.findByText("Aster");
+    await user.click(
+      screen.getByRole("button", { name: "Discovery report" }),
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Discovery report" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Aster" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Lanternfall" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Save decisions" })[0]);
+    await waitFor(() => expect(updateInstallation).toHaveBeenCalledTimes(1));
+    expect(updateInstallation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "aster",
+        appId: 1145360,
+        confirmed: false,
+      }),
+    );
+  });
+
   it("shows a loading state while the library is pending", () => {
     render(
       <LibraryScreen api={apiWith(() => new Promise<LibrarySnapshot>(() => {}))} />,

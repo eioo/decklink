@@ -66,6 +66,8 @@ pub struct ScanCandidate {
     pub engine: Engine,
     pub recommended: bool,
     pub auxiliary: bool,
+    #[serde(default)]
+    pub ignored: bool,
     pub confidence: Confidence,
     pub root_confidence: Confidence,
     pub selection_confidence: Confidence,
@@ -90,6 +92,7 @@ pub(crate) struct CandidateDraft {
     pub relative_path: String,
     pub kind: ExecutableKind,
     pub context: String,
+    pub root_path: String,
     pub metadata: ExecutableMetadata,
 }
 
@@ -136,6 +139,7 @@ pub(crate) fn build_draft(
         relative_path: relative_path.to_owned(),
         kind,
         context,
+        root_path: root.to_str()?.to_owned(),
         metadata,
     })
 }

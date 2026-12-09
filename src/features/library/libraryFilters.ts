@@ -1,4 +1,9 @@
-import type { Candidate, CandidateStatus } from "../../types/library";
+import type {
+  Candidate,
+  CandidateStatus,
+  Engine,
+  ExecutableRole,
+} from "../../types/library";
 
 export type LibraryFilter = "all" | "new" | "in-steam" | "attention";
 
@@ -94,5 +99,37 @@ export const statusMeta: Record<
 export const kindLabel: Record<Candidate["kind"], string> = {
   "windows-pe": "Windows",
   "linux-elf": "Linux",
+  appimage: "AppImage",
   script: "Script",
+};
+
+export const engineLabel: Record<Engine, string> = {
+  unity: "Unity",
+  unreal: "Unreal",
+  godot: "Godot",
+  "game-maker": "GameMaker",
+  "rpg-maker": "RPG Maker",
+  "ren-py": "Ren'Py",
+  source: "Source",
+  "mono-game": "MonoGame",
+  java: "Java",
+  native: "Native",
+  unknown: "Unknown engine",
+};
+
+export const roleLabel: Record<ExecutableRole, string> = {
+  "game-binary": "Game binary",
+  "bootstrap-launcher": "Bootstrap",
+  "game-launcher": "Launcher",
+  "alternative-edition": "Alternative",
+  "configuration-tool": "Configuration",
+  editor: "Editor",
+  "modding-tool": "Modding tool",
+  runtime: "Runtime",
+  installer: "Installer",
+  uninstaller: "Uninstaller",
+  "crash-reporter": "Crash reporter",
+  updater: "Updater",
+  "dedicated-server": "Server",
+  unknown: "Unknown role",
 };
