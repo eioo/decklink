@@ -26,6 +26,7 @@ export type CompatibilityTool = {
 
 export type SteamCatalogPhase =
   | "idle"
+  | "loading"
   | "checking"
   | "downloading"
   | "preparing"

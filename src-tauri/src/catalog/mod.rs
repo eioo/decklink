@@ -27,6 +27,7 @@ const REFRESH_INTERVAL_SECONDS: u64 = 24 * 60 * 60;
 enum CatalogPhase {
     #[default]
     Idle,
+    Loading,
     Checking,
     Downloading,
     Preparing,
@@ -38,6 +39,7 @@ impl CatalogPhase {
     fn as_str(self) -> &'static str {
         match self {
             Self::Idle => "idle",
+            Self::Loading => "loading",
             Self::Checking => "checking",
             Self::Downloading => "downloading",
             Self::Preparing => "preparing",
@@ -131,8 +133,8 @@ impl CatalogState {
             .store(total.unwrap_or(0), Ordering::Release);
     }
 
-    fn install(&self, manifest: download::Manifest, games: Vec<format::CatalogGame>) {
-        let index = Arc::new(CatalogIndex::new(games));
+    fn install(&self, manifest: download::Manifest, index: CatalogIndex) {
+        let index = Arc::new(index);
         if let Ok(mut value) = self.index.write() {
             *value = Some(index);
         }
@@ -174,10 +176,12 @@ pub fn ensure_loaded(app: &AppHandle, state: &CatalogState) -> Result<(), String
         return Ok(());
     }
 
+    state.set_error(None);
+    state.set_phase(CatalogPhase::Loading);
     let root = cache_root(app).map_err(|error| error.to_string())?;
     match cache::load_current(&root) {
         Ok(Some(cached)) => {
-            state.install(cached.manifest, cached.games);
+            state.install(cached.manifest, cached.index);
             state
                 .last_check_epoch
                 .store(cached.checked_at, Ordering::Release);
@@ -261,22 +265,24 @@ async fn refresh_inner(app: &AppHandle, state: &CatalogState) -> Result<(), Stri
     let root = cache_root(app).map_err(|error| error.to_string())?;
     let checked_at = unix_now();
     let verified_manifest = manifest.clone();
-    let games = tauri::async_runtime::spawn_blocking(move || {
+    let index = tauri::async_runtime::spawn_blocking(move || {
         let games = download::verify_snapshot(&verified_manifest, &compressed)?;
+        let index = CatalogIndex::new(games);
         cache::store(
             &root,
             &manifest_bytes,
             &verified_manifest,
             &compressed,
+            &index,
             checked_at,
         )?;
-        Ok::<_, CatalogError>(games)
+        Ok::<_, CatalogError>(index)
     })
     .await
     .map_err(|error| format!("The catalog preparation task failed: {error}"))?
     .map_err(|error| error.to_string())?;
 
-    state.install(manifest, games);
+    state.install(manifest, index);
     Ok(())
 }
 

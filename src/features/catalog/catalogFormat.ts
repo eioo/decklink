@@ -16,6 +16,8 @@ export function formatBytes(bytes: number): string {
 
 export function catalogPhaseLabel(phase: SteamCatalogStatus["phase"]): string {
   switch (phase) {
+    case "loading":
+      return "Reading the cached catalog";
     case "checking":
       return "Checking for catalog updates";
     case "downloading":

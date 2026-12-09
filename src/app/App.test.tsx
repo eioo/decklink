@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTestApi } from "../test/api";
+import type { SteamCatalogStatus } from "../types/steam";
 import { App } from "./App";
 
 const api = createTestApi({
@@ -37,9 +38,55 @@ const downloadingStatus = {
   lastError: null,
 };
 
+const readyStatus: SteamCatalogStatus = {
+  ready: true,
+  count: 204_809,
+  hash: "test",
+  checkedAt: new Date().toISOString(),
+  refreshing: false,
+  phase: "ready",
+  downloadedBytes: 1_605_149,
+  totalBytes: 1_605_149,
+  lastError: null,
+};
+
 describe("App", () => {
-  it("shows real Steam catalog download progress before the shell is usable", async () => {
-    const user = userEvent.setup();
+  it("shows the library immediately while cached catalog status is pending", async () => {
+    let resolveStatus: (status: SteamCatalogStatus) => void = () => {};
+    const pending = new Promise<SteamCatalogStatus>((resolve) => {
+      resolveStatus = resolve;
+    });
+
+    render(
+      <App
+        api={createTestApi({
+          steamCatalogStatus: () => pending,
+        })}
+      />,
+    );
+
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(
+      screen.getByText("Reading the cached catalog"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Continue without catalog"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: /Steam catalog/ }),
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveStatus(readyStatus);
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Reading the cached catalog"),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("shows real Steam catalog download progress in the footer while the library is usable", async () => {
     render(
       <App
         api={createTestApi({
@@ -49,22 +96,43 @@ describe("App", () => {
       />,
     );
 
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
     expect(
-      await screen.findByText("Preparing Steam catalog"),
+      await screen.findByText("Downloading Steam catalog"),
     ).toBeInTheDocument();
-    const progress = screen.getByRole("progressbar", {
-      name: "Steam catalog download progress",
-    });
-    expect(progress).toHaveAttribute("aria-valuenow", "50");
-    expect(progress).toHaveAttribute(
-      "aria-valuetext",
-      "512 KB of 1 MB downloaded",
-    );
-    expect(screen.getByText("512 KB of 1 MB")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Skip download" }));
+    expect(await screen.findByText("50%")).toBeInTheDocument();
     expect(
-      screen.queryByText("Preparing Steam catalog"),
+      screen.queryByText("Continue without catalog"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the library usable and offers Retry when the catalog update fails", async () => {
+    const steamCatalogRefresh = vi.fn(async () => {
+      throw new Error("offline");
+    });
+
+    render(
+      <App
+        api={createTestApi({
+          steamCatalogStatus: async () => ({
+            ...downloadingStatus,
+            refreshing: false,
+            phase: "idle" as const,
+            downloadedBytes: 0,
+            totalBytes: null,
+          }),
+          steamCatalogRefresh,
+        })}
+      />,
+    );
+
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByText("Catalog update failed")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Retry" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Continue without catalog"),
     ).not.toBeInTheDocument();
   });
 

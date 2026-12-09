@@ -239,7 +239,12 @@ pub async fn apply_official_artwork(
                 },
             };
 
-            let artwork = official_artwork(&candidate_id, &matched);
+            let client = SteamStoreClient::production().map_err(|error| error.to_string())?;
+            let assets = client
+                .fetch_artwork_assets(matched.app_id)
+                .await
+                .map_err(|error| error.to_string())?;
+            let artwork = official_artwork(&candidate_id, &matched, &assets);
             validate_candidate_artwork(&artwork)?;
             let artworks = persist_artwork(&app, state.inner(), artwork)?;
             Ok(OfficialArtworkOutcome::Applied { artworks })

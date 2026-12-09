@@ -10,6 +10,8 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use super::format::CatalogGame;
 
+pub(crate) mod prepared;
+
 const MAX_CANDIDATES: usize = 5;
 const FUZZY_AUTO_SCORE: f64 = 0.92;
 const FUZZY_REVIEW_SCORE: f64 = 0.75;

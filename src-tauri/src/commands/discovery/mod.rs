@@ -13,9 +13,13 @@ use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager};
 
+use crate::discovery::scanner::DiscoverySnapshot;
 use crate::storage::candidate_overrides::{
     CANDIDATE_OVERRIDES_FILE_NAME, CandidateOverride, load_candidate_overrides,
     save_candidate_overrides,
+};
+use crate::storage::library_snapshot::{
+    LIBRARY_SNAPSHOT_FILE_NAME, load_library_snapshot, save_library_snapshot,
 };
 use crate::storage::scan_roots::{SCAN_ROOTS_FILE_NAME, ScanRoot, load_scan_roots};
 
@@ -32,6 +36,10 @@ fn roots_path(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn overrides_path(app: &AppHandle) -> Result<PathBuf, String> {
     config_path(app, CANDIDATE_OVERRIDES_FILE_NAME)
+}
+
+fn library_snapshot_path(app: &AppHandle) -> Result<PathBuf, String> {
+    config_path(app, LIBRARY_SNAPSHOT_FILE_NAME)
 }
 
 fn config_path(app: &AppHandle, file_name: &str) -> Result<PathBuf, String> {
@@ -55,6 +63,16 @@ fn load_overrides(app: &AppHandle) -> Result<Vec<CandidateOverride>, String> {
 fn save_overrides(app: &AppHandle, overrides: &[CandidateOverride]) -> Result<(), String> {
     let path = overrides_path(app)?;
     save_candidate_overrides(&path, overrides).map_err(|error| format!("{error}"))
+}
+
+fn load_cached_snapshot(app: &AppHandle) -> Result<Option<DiscoverySnapshot>, String> {
+    let path = library_snapshot_path(app)?;
+    load_library_snapshot(&path).map_err(|error| format!("{error}"))
+}
+
+fn save_cached_snapshot(app: &AppHandle, snapshot: &DiscoverySnapshot) -> Result<(), String> {
+    let path = library_snapshot_path(app)?;
+    save_library_snapshot(&path, snapshot).map_err(|error| format!("{error}"))
 }
 
 fn home_directory() -> Option<PathBuf> {

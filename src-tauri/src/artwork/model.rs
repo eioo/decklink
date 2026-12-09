@@ -321,20 +321,46 @@ pub fn validate_steam_store_url(input: &str) -> Result<(), String> {
         .path_segments()
         .map(|segments| segments.collect())
         .unwrap_or_default();
-    let valid_file = segments.len() == 5
-        && segments[0] == "store_item_assets"
-        && segments[1] == "steam"
-        && segments[2] == "apps"
-        && segments[3].bytes().all(|byte| byte.is_ascii_digit())
-        && matches!(
-            segments[4],
-            "library_600x900.jpg"
-                | "header.jpg"
-                | "library_hero.jpg"
-                | "logo.png"
-                | "capsule_616x353.jpg"
-        );
-    if !valid_file {
+    let file = match segments.as_slice() {
+        ["store_item_assets", "steam", "apps", app_id, file] => {
+            if !app_id.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(
+                    "The official artwork path is not a supported Steam Store image.".to_owned(),
+                );
+            }
+            *file
+        }
+        ["store_item_assets", "steam", "apps", app_id, hash, file] => {
+            if !app_id.bytes().all(|byte| byte.is_ascii_digit())
+                || hash.len() != 40
+                || !hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+            {
+                return Err(
+                    "The official artwork path is not a supported Steam Store image.".to_owned(),
+                );
+            }
+            *file
+        }
+        _ => {
+            return Err(
+                "The official artwork path is not a supported Steam Store image.".to_owned(),
+            );
+        }
+    };
+    if !matches!(
+        file,
+        "library_600x900.jpg"
+            | "library_600x900_2x.jpg"
+            | "library_capsule.jpg"
+            | "library_capsule_2x.jpg"
+            | "header.jpg"
+            | "header_2x.jpg"
+            | "library_hero.jpg"
+            | "library_hero_2x.jpg"
+            | "hero_capsule.jpg"
+            | "logo.png"
+            | "capsule_616x353.jpg"
+    ) {
         return Err("The official artwork path is not a supported Steam Store image.".to_owned());
     }
 
@@ -382,12 +408,20 @@ mod tests {
             )
             .is_ok()
         );
+        assert!(
+            validate_steam_store_url(
+                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/5275590/6ce1124c96cfa948c053162ce696a2e89cb3a71d/library_capsule.jpg"
+            )
+            .is_ok()
+        );
         for url in [
             "http://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/header.jpg",
             "https://example.com/store_item_assets/steam/apps/1/header.jpg",
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/abc/header.jpg",
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/other.jpg",
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/../header.jpg",
+            "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/not-a-hash/header.jpg",
+            "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/0000000000000000000000000000000000000000/other.jpg",
         ] {
             assert!(
                 validate_steam_store_url(url).is_err(),

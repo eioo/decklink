@@ -72,6 +72,7 @@ export function CandidateEditor({
   const [saving, setSaving] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [officialBusy, setOfficialBusy] = useState(false);
+  const [deletingArtwork, setDeletingArtwork] = useState(false);
   const [steamMatches, setSteamMatches] = useState<SteamCandidate[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
@@ -173,6 +174,22 @@ export function CandidateEditor({
       );
     } finally {
       setOfficialBusy(false);
+    }
+  }
+
+  async function deleteArtwork() {
+    setArtworkError(null);
+    setDeletingArtwork(true);
+    try {
+      const artworks = await api.clearCandidateArtwork(candidate.id);
+      onArtworkSaved(artworks);
+      setSteamMatches([]);
+    } catch (caught) {
+      setArtworkError(
+        errorMessage(caught, "Could not delete the artwork selection."),
+      );
+    } finally {
+      setDeletingArtwork(false);
     }
   }
 
@@ -458,10 +475,12 @@ export function CandidateEditor({
               artwork={artwork}
               disabled={saving}
               busy={officialBusy}
+              deleting={deletingArtwork}
               titleReady={title.trim().length > 0}
               error={artworkError}
               onChoose={openArtwork}
               onUseOfficial={() => void applyOfficialArtwork()}
+              onDelete={() => void deleteArtwork()}
             />
           </div>
 

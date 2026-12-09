@@ -27,9 +27,12 @@ M0 is complete and M1 is in progress:
   in the library; nothing is written to Steam.
 - A verified daily Steam catalog is published from this repository to GitHub
   Pages at <https://eioo.github.io/decklink/manifest.json>. Rust downloads,
-  verifies, caches and indexes it locally, then resolves titles before loading
-  official Steam artwork. The first-run loading screen reports real download
-  progress and can be skipped when offline.
+  verifies and caches it locally, then resolves titles before loading official
+  Steam artwork. After the first build, a prepared binary index is cached so
+  startup skips decompression, delta parsing and title normalization. The last
+  library snapshot is cached too: DeckLink opens the library immediately, scans
+  in the background, and reports cached-index opening, real download progress
+  and failures in the status rail.
 - The editor can save an installed Proton compatibility choice for Windows games.
   It is stored locally with the game for a future import and is not written to
   Steam yet.

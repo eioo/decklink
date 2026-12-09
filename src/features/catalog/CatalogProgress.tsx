@@ -7,11 +7,11 @@ type CatalogProgressProps = {
 
 export function CatalogProgress({ status }: CatalogProgressProps) {
   const total = status.totalBytes ?? 0;
-  const determinate = total > 0;
+  const downloading = status.phase === "downloading";
+  const determinate = downloading && total > 0;
   const percent = determinate
     ? Math.min(100, Math.round((status.downloadedBytes / total) * 100))
     : null;
-  const downloading = status.phase === "downloading";
   const valueText = downloading
     ? determinate
       ? `${formatBytes(status.downloadedBytes)} of ${formatBytes(total)} downloaded`
@@ -34,7 +34,7 @@ export function CatalogProgress({ status }: CatalogProgressProps) {
       {status.phase === "error" ? null : (
         <div
           role="progressbar"
-          aria-label="Steam catalog download progress"
+          aria-label="Steam catalog progress"
           aria-valuemin={0}
           aria-valuemax={determinate ? 100 : undefined}
           aria-valuenow={determinate ? percent ?? 0 : undefined}

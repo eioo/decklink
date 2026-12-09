@@ -198,11 +198,13 @@ This document is the usage contract; it does not introduce a second palette.
 - Flat graphite surfaces, 1px separators and modest 6px corners.
 - Portrait 2:3 covers, a neutral cover slot and one status line per card.
 - A persistent, non-overlapping 44px status rail.
-- Flat settings sections, a compact modal editor and a catalog bootstrap overlay.
+- Flat settings sections, a compact modal editor and a persistent status rail.
 - Portrait cover art from a confirmed SteamGridDB or Steam Store selection, with
   a neutral fallback when no image is chosen or loading fails.
 - A verified local Steam catalog that resolves titles before official artwork,
-  with real download progress rather than a simulated percentage.
+  with real download progress rather than a simulated percentage. The cached
+  library is visible immediately; catalog work and startup scanning stay in the
+  background and report in the status rail.
 - Sentence case throughout; no tracked uppercase labels.
 - 40px controls and visible 40×40 targets; no hover-only actions.
 
@@ -349,7 +351,7 @@ share the same raised surface, 8px radius and dialog shadow.
   36px. Selection and edit targets are 40×40px. The status rail is at least
   44px. The sidebar is 200px.
 - Library content caps at 1500px, Settings at 768px, the editor at 720px, the
-  artwork picker at 672px and the catalog loading panel at 440px.
+  artwork picker at 672px and the Steam match chooser at 480px.
 - Settings sections are separated by 24px of vertical rhythm and a 1px divider,
   not by nesting.
 
@@ -409,8 +411,8 @@ notice is warning at 5%. There is no backdrop blur.
 ### Shadow Vocabulary
 
 - **Dialog** (`0 18px 48px rgba(0, 0, 0, 0.5)`): The only shadow in the system,
-  used to lift the editor, artwork picker, Steam match chooser and catalog
-  loading panel above the page.
+  used to lift the editor, artwork picker and Steam match chooser above the
+  page.
 
 ### Named Rules
 
@@ -421,8 +423,8 @@ modal, where it communicates elevation rather than decoration.
 
 Corners are modest and functional: 4px for checkboxes, active filter segments and
 the selected-count chip; 6px for buttons, inputs, cards, navigation items, list
-surfaces and panels; 8px for the editor, artwork picker, Steam match chooser
-and catalog loading panel, and the empty-state icon well.
+surfaces and panels; 8px for the editor, artwork picker, Steam match chooser and
+the empty-state icon well.
 Borders are always 1px. Pills are not part of the system; no fully rounded
 buttons or navigation items.
 
@@ -450,8 +452,8 @@ secondary actions.
 - **Primary:** Steam blue fill, accent-ink text, 16px horizontal padding. One per
   region: `Scan games`, `Add folder` in an empty state, or `Save changes`.
 - **Secondary:** transparent with a 1px hairline border and muted text; hover
-  raises the surface. Used for `Add folder`, `Add executable` and
-  `Review import`.
+  raises the surface. Used for `Add folder`, `Add executable`, `Apply official
+  artwork`, `Delete artwork` and `Review import`.
 - **Ghost:** transparent with muted text; hover raises the surface. Used for
   `Select all new`, `Clear`, `Cancel` and `Remove manual selection`.
 - **Danger:** transparent with red text; hover adds a danger tint. Used for
@@ -545,10 +547,16 @@ secondary actions.
 - **Middle:** scan counts, the latest notice, warnings or the last scan time.
   Warnings are amber and may sit beside the notice without replacing it. Scan
   progress reports folder, file and candidate counts, never a fake percentage.
+  A compact `Catalog` status reports the cached-catalog opening, update check,
+  download percentage or received bytes, and preparation. A failed update offers
+  `Retry`; it never blocks the library or shortcut-only use.
 - **Right:** a raised selected-count chip with tabular numerals, a compact
-  `Clear` ghost button when nonzero, and a disabled compact `Review import`
-  secondary button with a title explaining that import is not implemented.
-- **Live regions:** the message and selection count use `aria-live="polite"`.
+  `Clear` ghost button when nonzero, `Apply official artwork` for the current
+  selection, and a disabled compact `Review import` secondary button with a
+  title explaining that import is not implemented. Bulk artwork reports how many
+  games were applied, which titles were ambiguous and which failed.
+- **Live regions:** the message, catalog status and selection count use
+  `aria-live="polite"`.
 
 ### Editor Dialog
 
@@ -571,6 +579,7 @@ secondary actions.
   the default and resolves the title through the local Steam catalog before
   loading its portrait, wide, hero and logo images; SteamGridDB chooses one
   official-style asset per category. Both replace the saved local selection.
+  `Delete artwork` removes the saved local selection without touching Steam.
   The panel notes that artwork is saved locally and not written to Steam.
 - **Footer:** `Remove manual selection` on the left for manual candidates;
   `Cancel` and primary `Save changes` on the right. Removal requires a second
@@ -611,23 +620,24 @@ secondary actions.
 - **Focus:** the search field receives focus when the key is available; Tab is
   trapped; Escape closes only the picker, and focus returns to `Choose artwork`.
 
-### Catalog Loading Screen
+### Catalog Status
 
-- **When:** shown only when no cached catalog exists while the first verified
-  download runs, or when that download fails. A ready cache never blocks the
-  shell; its daily refresh runs quietly in the background.
-- **Shape:** full-window `window` overlay at 95%, with a 440px raised panel,
-  8px radius, 1px border and the dialog shadow. The brand mark, title and short
-  explanation sit above a 6px-tall progress track.
-- **Progress:** the percentage and byte amounts come from the actual compressed
-  download and its declared total. If the total is unknown, the bar is
-  indeterminate and only received bytes are shown. The preparing phase reports
-  its own label. No fake scan or download percentage is used.
-- **Actions:** `Skip download` is always available; on failure it becomes
-  `Continue without catalog` beside `Retry`. Skipping leaves exact-title Steam
-  Store fallback available and never blocks shortcut-only use.
-- **Focus:** the primary recovery control receives focus; Escape skips the
-  catalog for the current session.
+- **When:** while the cached catalog opens, updates, downloads, prepares or
+  fails. Once it is ready, the status rail drops the catalog entry and Settings
+  keeps the verified count and last-check time. The cached library is rendered
+  immediately on launch while the prepared catalog index opens and a background
+  scan refreshes discovered games. No modal blocks the library, and there is no
+  `Continue without catalog` or `Skip download` action.
+- **Progress:** opening the prepared cache reads `Reading the cached catalog`.
+  The download percentage and byte amounts come from the actual compressed
+  download and its declared total. If the total is unknown, only received bytes
+  are shown. The preparing phase reports its own label. No fake percentage is
+  used.
+- **Actions:** a failed catalog update offers `Retry` beside the status. The
+  library remains usable; exact-title Steam Store search still covers official
+  artwork while the catalog is unavailable.
+- **Space:** the catalog status hides below `md` to keep the 960px status rail
+  legible. Scan progress and selected-game actions remain available.
 
 ### Settings Rows
 
@@ -639,7 +649,7 @@ secondary actions.
 - Scan roots use one divided surface with a destructive `Remove` action per row.
 - The Steam catalog row shows the cached game count and last-check time with a
   `Refresh now` action. While refreshing it shows the same real progress track
-  as the loading screen. It never presents an unverified count as ready.
+  as the status rail. It never presents an unverified count as ready.
 - Official artwork source uses a 40px select with `Steam Store (default)` and
   `SteamGridDB`. The helper text explains the source and that Steam Store needs
   no key.

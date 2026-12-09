@@ -14,8 +14,15 @@ use crate::storage::steam_matches::{
 };
 
 #[tauri::command]
-pub fn steam_catalog_status(app: AppHandle, state: State<'_, CatalogState>) -> CatalogStatus {
-    let _ = ensure_loaded(&app, state.inner());
+pub async fn steam_catalog_status(app: AppHandle) -> CatalogStatus {
+    let loading_app = app.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let state = loading_app.state::<CatalogState>();
+        let _ = ensure_loaded(&loading_app, state.inner());
+    })
+    .await;
+
+    let state = app.state::<CatalogState>();
     state.status()
 }
 

@@ -17,7 +17,7 @@ use crate::storage::candidate_overrides::{
     CandidateOverride, remove_candidate_override, upsert_candidate_override,
 };
 
-use super::{DiscoveryState, load_overrides, save_overrides};
+use super::{DiscoveryState, load_cached_snapshot, load_overrides, load_roots, save_overrides};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,7 +61,7 @@ pub fn add_manual_executable(
 
     let manual = inspect_manual_executable(Path::new(&path))?;
     let overrides = load_overrides(&app)?;
-    let latest = latest_snapshot(&state)?;
+    let latest = current_snapshot(&app, &state)?;
 
     let already_present = overrides.iter().any(|edit| edit.id == manual.id)
         || latest.as_ref().is_some_and(|snapshot| {
@@ -116,7 +116,7 @@ pub fn update_candidate(
     };
 
     let overrides = load_overrides(&app)?;
-    let latest = latest_snapshot(&state)?;
+    let latest = current_snapshot(&app, &state)?;
     let scan_candidates = latest
         .as_ref()
         .map(|snapshot| snapshot.candidates.as_slice())
@@ -183,7 +183,7 @@ pub(crate) fn build_library(
     app: &AppHandle,
     state: &DiscoveryState,
 ) -> Result<LibrarySnapshot, String> {
-    let latest = latest_snapshot(state)?;
+    let latest = current_snapshot(app, state)?;
     let overrides = load_overrides(app)?;
     let scan_candidates = latest
         .as_ref()
@@ -219,7 +219,32 @@ pub(crate) fn build_library(
     })
 }
 
-fn latest_snapshot(state: &DiscoveryState) -> Result<Option<DiscoverySnapshot>, String> {
+fn current_snapshot(
+    app: &AppHandle,
+    state: &DiscoveryState,
+) -> Result<Option<DiscoverySnapshot>, String> {
+    let snapshot = match latest_memory_snapshot(state)? {
+        Some(snapshot) => Some(snapshot),
+        // The cache is only a startup convenience. A missing or damaged cache
+        // must never block the library; the next background scan replaces it.
+        None => load_cached_snapshot(app).unwrap_or(None),
+    };
+    let Some(snapshot) = snapshot else {
+        return Ok(None);
+    };
+    let roots = load_roots(app).unwrap_or_default();
+    if roots.is_empty()
+        || !snapshot
+            .root_ids
+            .iter()
+            .all(|id| roots.iter().any(|root| root.id == *id))
+    {
+        return Ok(None);
+    }
+    Ok(Some(snapshot))
+}
+
+fn latest_memory_snapshot(state: &DiscoveryState) -> Result<Option<DiscoverySnapshot>, String> {
     let jobs = state
         .jobs
         .lock()

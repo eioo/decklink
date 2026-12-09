@@ -11,7 +11,7 @@ use tauri::{AppHandle, State};
 use crate::discovery::scanner::{DiscoverySnapshot, ScanProgress, scan_roots};
 use crate::storage::scan_roots::{ScanRoot, validate_scan_root};
 
-use super::{DiscoveryState, home_directory, load_roots};
+use super::{DiscoveryState, home_directory, load_roots, save_cached_snapshot};
 
 static NEXT_SCAN_SEQUENCE: AtomicU64 = AtomicU64::new(1);
 
@@ -116,6 +116,7 @@ pub fn start_scan(
         .map(|job| job.view(&job_id))
         .ok_or_else(|| "Could not register the scan job.".to_owned())?;
     let registry = Arc::clone(&state.jobs);
+    let cache_app = app.clone();
     drop(jobs);
 
     std::thread::spawn(move || {
@@ -158,6 +159,12 @@ pub fn start_scan(
                 )),
             ),
         };
+
+        if let Some(snapshot) = snapshot.as_ref() {
+            // Cache failures must not fail the scan; the in-memory snapshot is
+            // still returned and the next scan retries the write.
+            let _ = save_cached_snapshot(&cache_app, snapshot);
+        }
 
         if let Ok(mut jobs) = registry.lock()
             && let Some(job) = jobs.get_mut(&job_id)

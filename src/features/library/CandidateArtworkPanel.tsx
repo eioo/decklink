@@ -6,20 +6,24 @@ type CandidateArtworkPanelProps = {
   artwork: CandidateArtwork | null;
   disabled: boolean;
   busy: boolean;
+  deleting: boolean;
   titleReady: boolean;
   error: string | null;
   onChoose: () => void;
   onUseOfficial: () => void;
+  onDelete: () => void;
 };
 
 export function CandidateArtworkPanel({
   artwork,
   disabled,
   busy,
+  deleting,
   titleReady,
   error,
   onChoose,
   onUseOfficial,
+  onDelete,
 }: CandidateArtworkPanelProps) {
   const portrait = artwork?.choices.find(
     (choice) => choice.category === "portrait",
@@ -56,7 +60,7 @@ export function CandidateArtworkPanel({
           variant="secondary"
           className="w-full"
           onClick={onChoose}
-          disabled={disabled || busy}
+          disabled={disabled || busy || deleting}
         >
           Choose artwork
         </Button>
@@ -64,10 +68,21 @@ export function CandidateArtworkPanel({
           variant="secondary"
           className="w-full"
           onClick={onUseOfficial}
-          disabled={disabled || busy || !titleReady}
+          disabled={disabled || busy || deleting || !titleReady}
         >
           {busy ? "Finding artwork…" : "Use official artwork"}
         </Button>
+        {artwork ? (
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={onDelete}
+            disabled={disabled || busy || deleting}
+          >
+            <Icon name="trash" className="size-4" />
+            {deleting ? "Deleting…" : "Delete artwork"}
+          </Button>
+        ) : null}
       </div>
 
       {error ? (

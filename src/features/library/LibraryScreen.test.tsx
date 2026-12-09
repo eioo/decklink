@@ -5,6 +5,7 @@ import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
+import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate, CandidateEdit, LibrarySnapshot } from "../../types/library";
 import { LibraryScreen } from "./LibraryScreen";
 
@@ -95,6 +96,25 @@ describe("LibraryScreen", () => {
     expect(
       await screen.findByText("Scan finished: 9 candidates."),
     ).toBeInTheDocument();
+  });
+
+  it("starts one background scan on startup when requested", async () => {
+    const base = createTestApi();
+    const startScan = vi.fn(base.startScan);
+
+    render(
+      <LibraryScreen
+        api={createTestApi({ startScan })}
+        autoScan
+        onAutoScanStarted={() => {}}
+      />,
+    );
+
+    await screen.findByText("Aster");
+    await waitFor(() =>
+      expect(startScan).toHaveBeenCalledWith(["/home/deck/Games"]),
+    );
+    expect(startScan).toHaveBeenCalledTimes(1);
   });
 
   it("adds a manually selected executable", async () => {
@@ -262,6 +282,110 @@ describe("LibraryScreen", () => {
     expect(
       await screen.findByText("Steam Store · 4 images selected"),
     ).toBeInTheDocument();
+  });
+
+  it("applies official artwork to selected games and reports the rest", async () => {
+    const user = userEvent.setup();
+    const aster = mockOfficialArtwork("candidate-aster", "Aster");
+    const lanternfall = mockOfficialArtwork("candidate-lanternfall", "Lanternfall");
+    const applied: CandidateArtwork[] = [];
+    const applyOfficialArtwork = vi.fn(async (candidateId: string) => {
+      if (candidateId === "candidate-aster") {
+        applied.push(aster);
+      } else {
+        applied.push(lanternfall);
+      }
+      return { kind: "applied" as const, artworks: [...applied] };
+    });
+
+    render(
+      <LibraryScreen api={createTestApi({ applyOfficialArtwork })} />,
+    );
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Lanternfall" }));
+    await user.click(
+      screen.getByRole("button", { name: "Apply official artwork" }),
+    );
+
+    await waitFor(() =>
+      expect(applyOfficialArtwork).toHaveBeenCalledTimes(2),
+    );
+    expect(applyOfficialArtwork).toHaveBeenNthCalledWith(
+      1,
+      "candidate-aster",
+      "Aster",
+    );
+    expect(applyOfficialArtwork).toHaveBeenNthCalledWith(
+      2,
+      "candidate-lanternfall",
+      "Lanternfall",
+    );
+    expect(
+      await screen.findByText("Applied official artwork to 2 games."),
+    ).toBeInTheDocument();
+  });
+
+  it("reports ambiguous games after a bulk official artwork pass", async () => {
+    const user = userEvent.setup();
+    const applyOfficialArtwork = vi.fn(async () => ({
+      kind: "needsMatch" as const,
+      candidates: [
+        {
+          appId: 1145360,
+          name: "Aster",
+          score: 1,
+          reason: "Exact title",
+        },
+      ],
+    }));
+
+    render(
+      <LibraryScreen api={createTestApi({ applyOfficialArtwork })} />,
+    );
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
+    await user.click(
+      screen.getByRole("button", { name: "Apply official artwork" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "No official artwork was applied. Needs a Steam match: Aster.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("deletes artwork from the game editor", async () => {
+    const user = userEvent.setup();
+    const existing = mockOfficialArtwork("candidate-aster", "Aster");
+    const clearCandidateArtwork = vi.fn(async () => []);
+
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          listCandidateArtwork: async () => [existing],
+          clearCandidateArtwork,
+        })}
+      />,
+    );
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+    expect(
+      await screen.findByText("Steam Store · 4 images selected"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete artwork" }));
+
+    await waitFor(() =>
+      expect(clearCandidateArtwork).toHaveBeenCalledWith("candidate-aster"),
+    );
+    expect(await screen.findByText("No artwork selected.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete artwork" }),
+    ).not.toBeInTheDocument();
   });
 
   it("asks before using an ambiguous Steam catalog match", async () => {

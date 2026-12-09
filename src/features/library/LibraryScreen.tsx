@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBanner } from "../../components/ErrorBanner";
@@ -7,7 +7,9 @@ import { SearchField } from "../../components/SearchField";
 import { useCandidateArtwork } from "../artwork/useCandidateArtwork";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
+import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
+import type { SteamCatalogStatus } from "../../types/steam";
 import { CandidateEditor } from "./CandidateEditor";
 import { LibraryCard } from "./LibraryCard";
 import { LibraryRow } from "./LibraryRow";
@@ -38,8 +40,24 @@ function formatScannedAt(value: string | null | undefined): string | null {
 
 type LibraryView = "grid" | "list";
 
+const defaultCatalogStatus: SteamCatalogStatus = {
+  ready: true,
+  count: 0,
+  hash: null,
+  checkedAt: null,
+  refreshing: false,
+  phase: "ready",
+  downloadedBytes: 0,
+  totalBytes: null,
+  lastError: null,
+};
+
 type LibraryScreenProps = {
   api: DeckLinkApi;
+  autoScan?: boolean;
+  onAutoScanStarted?: () => void;
+  catalogStatus?: SteamCatalogStatus;
+  onRetryCatalog?: () => void;
 };
 
 function LibrarySkeleton() {
@@ -61,13 +79,20 @@ function LibrarySkeleton() {
   );
 }
 
-export function LibraryScreen({ api }: LibraryScreenProps) {
+export function LibraryScreen({
+  api,
+  autoScan = false,
+  onAutoScanStarted,
+  catalogStatus = defaultCatalogStatus,
+  onRetryCatalog = () => {},
+}: LibraryScreenProps) {
   const {
     library,
     loading,
     error,
     reload,
     roots,
+    rootsLoading,
     rootsBusy,
     rootsError,
     addRoot,
@@ -82,6 +107,13 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
     notice,
   } = useLibrary(api);
   const candidateArtwork = useCandidateArtwork(api);
+  const autoScanRequested = useRef(false);
+  const [applyingArtwork, setApplyingArtwork] = useState(false);
+  const [artworkProgress, setArtworkProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
+  const [artworkMessage, setArtworkMessage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [view, setView] = useState<LibraryView>("grid");
@@ -121,6 +153,95 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
           ? "Choose a games folder to begin"
           : "Ready to scan";
   const secondaryWarning = notice && warningMessage ? warningMessage : null;
+
+  useEffect(() => {
+    if (!autoScan || autoScanRequested.current || loading || rootsLoading) {
+      return;
+    }
+
+    autoScanRequested.current = true;
+    onAutoScanStarted?.();
+    if (roots.length > 0) {
+      void startScan();
+    }
+  }, [
+    autoScan,
+    loading,
+    onAutoScanStarted,
+    roots.length,
+    rootsLoading,
+    startScan,
+  ]);
+
+  async function applyOfficialArtworkToSelected() {
+    const targets = candidates.filter(
+      (candidate) => selected.has(candidate.id) && isSelectable(candidate),
+    );
+    if (targets.length === 0) {
+      return;
+    }
+
+    setApplyingArtwork(true);
+    setArtworkMessage(null);
+    setArtworkProgress({ completed: 0, total: targets.length });
+    let applied = 0;
+    let latest: CandidateArtwork[] | null = null;
+    const ambiguous: string[] = [];
+    const failed: string[] = [];
+
+    for (let index = 0; index < targets.length; index += 1) {
+      const candidate = targets[index];
+      try {
+        const outcome = await api.applyOfficialArtwork(
+          candidate.id,
+          candidate.title,
+        );
+        if (outcome.kind === "applied") {
+          applied += 1;
+          latest = outcome.artworks;
+        } else {
+          ambiguous.push(candidate.title);
+        }
+      } catch {
+        failed.push(candidate.title);
+      }
+      setArtworkProgress({
+        completed: index + 1,
+        total: targets.length,
+      });
+    }
+
+    if (latest) {
+      candidateArtwork.replace(latest);
+    }
+
+    const parts = [
+      applied === 0
+        ? "No official artwork was applied."
+        : applied === targets.length
+          ? `Applied official artwork to ${applied} ${
+              applied === 1 ? "game" : "games"
+            }.`
+          : `Applied official artwork to ${applied} of ${targets.length} games.`,
+    ];
+    if (ambiguous.length > 0) {
+      parts.push(
+        `Needs a Steam match: ${ambiguous.slice(0, 3).join(", ")}${
+          ambiguous.length > 3 ? ` and ${ambiguous.length - 3} more` : ""
+        }.`,
+      );
+    }
+    if (failed.length > 0) {
+      parts.push(
+        `Failed: ${failed.slice(0, 3).join(", ")}${
+          failed.length > 3 ? ` and ${failed.length - 3} more` : ""
+        }.`,
+      );
+    }
+    setArtworkMessage(parts.join(" "));
+    setApplyingArtwork(false);
+    setArtworkProgress(null);
+  }
 
   function toggle(candidate: Candidate) {
     setSelected((previous) => toggleSelection(previous, candidate));
@@ -488,11 +609,19 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
 
       <LibraryStatusBar
         selectedCount={selected.size}
-        onClear={() => setSelected(new Set())}
-        message={baseMessage}
+        onClear={() => {
+          setSelected(new Set());
+          setArtworkMessage(null);
+        }}
+        message={artworkMessage ?? baseMessage}
         warning={secondaryWarning}
         scanning={scanning}
         progress={progress}
+        catalogStatus={catalogStatus}
+        onRetryCatalog={onRetryCatalog}
+        onApplyOfficialArtwork={() => void applyOfficialArtworkToSelected()}
+        applyingArtwork={applyingArtwork}
+        artworkProgress={artworkProgress}
       />
 
       {editing ? (

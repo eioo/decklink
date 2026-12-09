@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { MobileNav, NavRail } from "../components/NavRail";
-import { CatalogLoadingScreen } from "../features/catalog/CatalogLoadingScreen";
 import { useCatalogBootstrap } from "../features/catalog/useCatalogBootstrap";
 import { LibraryScreen } from "../features/library/LibraryScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
@@ -16,6 +15,7 @@ type AppProps = {
 export function App({ api = defaultApi }: AppProps) {
   const [screen, setScreen] = useState<AppScreen>("library");
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [startupScanStarted, setStartupScanStarted] = useState(false);
   const catalog = useCatalogBootstrap(api);
 
   useEffect(() => {
@@ -52,20 +52,18 @@ export function App({ api = defaultApi }: AppProps) {
         <MobileNav active={screen} onChange={setScreen} />
         <main id="main-content" className="min-h-0 flex-1 overflow-hidden">
           {screen === "library" ? (
-            <LibraryScreen api={api} />
+            <LibraryScreen
+              api={api}
+              autoScan={!startupScanStarted}
+              onAutoScanStarted={() => setStartupScanStarted(true)}
+              catalogStatus={catalog.status}
+              onRetryCatalog={catalog.retry}
+            />
           ) : (
             <SettingsScreen appInfo={appInfo} api={api} />
           )}
         </main>
       </div>
-
-      {catalog.visible && catalog.status ? (
-        <CatalogLoadingScreen
-          status={catalog.status}
-          onRetry={catalog.retry}
-          onSkip={catalog.skip}
-        />
-      ) : null}
     </div>
   );
 }

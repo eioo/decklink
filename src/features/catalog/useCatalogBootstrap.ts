@@ -3,13 +3,47 @@ import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { SteamCatalogStatus } from "../../types/steam";
 
+const loadingStatus: SteamCatalogStatus = {
+  ready: false,
+  count: 0,
+  hash: null,
+  checkedAt: null,
+  refreshing: true,
+  phase: "loading",
+  downloadedBytes: 0,
+  totalBytes: null,
+  lastError: null,
+};
+
 export function useCatalogBootstrap(api: DeckLinkApi) {
   const [status, setStatus] = useState<SteamCatalogStatus | null>(null);
-  const [dismissed, setDismissed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
+
+    function failUpdate(caught: unknown) {
+      if (!active) {
+        return;
+      }
+      setStatus((previous) => ({
+        ...(previous ?? loadingStatus),
+        refreshing: false,
+        phase: "error",
+        lastError: errorMessage(caught, "Could not update the Steam catalog."),
+      }));
+    }
+
+    function refreshCatalog() {
+      void api
+        .steamCatalogRefresh(false)
+        .then((next) => {
+          if (active) {
+            setStatus(next);
+          }
+        })
+        .catch(failUpdate);
+    }
 
     void api
       .steamCatalogStatus()
@@ -21,24 +55,18 @@ export function useCatalogBootstrap(api: DeckLinkApi) {
         if (initial.ready && !initial.refreshing) {
           // Keep the shell usable and check the daily snapshot in the
           // background. A cached catalog never waits on the network.
-          void api.steamCatalogRefresh(false).then((next) => {
-            if (active) {
-              setStatus(next);
-            }
-          });
+          refreshCatalog();
           return;
         }
 
         setStatus({
           ...initial,
+          // The cache could not be used, so show the updater immediately
+          // instead of flashing an error before the refresh starts.
+          phase: "checking",
           refreshing: true,
-          phase: initial.phase === "idle" ? "checking" : initial.phase,
         });
-        void api.steamCatalogRefresh(false).then((next) => {
-          if (active) {
-            setStatus(next);
-          }
-        });
+        refreshCatalog();
       })
       .catch((caught: unknown) => {
         if (active) {
@@ -83,16 +111,13 @@ export function useCatalogBootstrap(api: DeckLinkApi) {
     return () => window.clearInterval(timer);
   }, [api, polling]);
 
-  const skip = useCallback(() => setDismissed(true), []);
   const retry = useCallback(() => {
-    setDismissed(false);
+    setStatus(null);
     setAttempt((value) => value + 1);
   }, []);
 
   return {
-    status,
-    visible: Boolean(status && !status.ready && !dismissed),
-    skip,
+    status: status ?? loadingStatus,
     retry,
   };
 }

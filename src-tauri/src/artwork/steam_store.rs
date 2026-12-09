@@ -1,7 +1,7 @@
 //! Keyless Steam Store search and official artwork URLs.
 //!
-//! Only the Steam Store search host is contacted. Image URLs are constructed
-//! from a validated numeric App ID and a fixed set of Steam CDN filenames; the
+//! Only Steam Store search and store-browse hosts are contacted. Image URLs are
+//! built from a validated numeric App ID and asset paths returned by Steam; the
 //! webview never supplies an arbitrary URL or App ID.
 
 use std::time::Duration;
@@ -10,23 +10,27 @@ use reqwest::{StatusCode, redirect};
 use serde::Deserialize;
 use url::Url;
 
-use super::model::{
-    ArtworkAsset, ArtworkCategory, ArtworkChoice, ArtworkGame, ArtworkProvider, CandidateArtwork,
-};
+mod assets;
+
+use assets::parse_artwork_assets;
+pub use assets::{SteamArtworkAssets, official_artwork};
 
 const SEARCH_BASE: &str = "https://store.steampowered.com/api/storesearch/";
+const BROWSE_BASE: &str = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
 const IMAGE_BASE: &str = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_QUERY_LENGTH: usize = 120;
 const MAX_MATCHES: usize = 20;
+const MAX_ASSET_PATH_LENGTH: usize = 512;
 
 #[derive(Debug)]
 pub enum StoreError {
     Network,
     InvalidResponse,
     NoExactMatch,
+    NoOfficialArtwork,
     RateLimited,
     Unavailable,
 }
@@ -47,6 +51,10 @@ impl std::fmt::Display for StoreError {
             Self::NoExactMatch => write!(
                 formatter,
                 "The Steam Store did not find an exact match for this title. Use Choose artwork to search manually."
+            ),
+            Self::NoOfficialArtwork => write!(
+                formatter,
+                "Steam did not provide official artwork for this game. Use Choose artwork to search manually."
             ),
             Self::RateLimited => write!(
                 formatter,
@@ -70,20 +78,22 @@ pub struct SteamStoreMatch {
 pub struct SteamStoreClient {
     http: reqwest::Client,
     search_base: Url,
+    browse_base: Url,
 }
 
 impl SteamStoreClient {
     pub fn production() -> Result<Self, StoreError> {
         let search_base = Url::parse(SEARCH_BASE).map_err(|_| StoreError::InvalidResponse)?;
-        Self::build(search_base, true)
+        let browse_base = Url::parse(BROWSE_BASE).map_err(|_| StoreError::InvalidResponse)?;
+        Self::build(search_base, browse_base, true)
     }
 
     #[cfg(test)]
-    fn for_test(search_base: Url) -> Self {
-        Self::build(search_base, false).expect("test HTTP client")
+    fn for_test(search_base: Url, browse_base: Url) -> Self {
+        Self::build(search_base, browse_base, false).expect("test HTTP client")
     }
 
-    fn build(search_base: Url, https_only: bool) -> Result<Self, StoreError> {
+    fn build(search_base: Url, browse_base: Url, https_only: bool) -> Result<Self, StoreError> {
         let http = reqwest::Client::builder()
             .user_agent(format!("DeckLink/{}", env!("CARGO_PKG_VERSION")))
             .connect_timeout(CONNECT_TIMEOUT)
@@ -93,7 +103,11 @@ impl SteamStoreClient {
             .build()
             .map_err(|_| StoreError::Network)?;
 
-        Ok(Self { http, search_base })
+        Ok(Self {
+            http,
+            search_base,
+            browse_base,
+        })
     }
 
     pub async fn find_exact_match(&self, query: &str) -> Result<SteamStoreMatch, StoreError> {
@@ -123,72 +137,46 @@ impl SteamStoreClient {
             _ => Err(StoreError::InvalidResponse),
         }
     }
-}
 
-pub fn official_artwork(candidate_id: &str, matched: &SteamStoreMatch) -> CandidateArtwork {
-    CandidateArtwork {
-        candidate_id: candidate_id.to_owned(),
-        provider: ArtworkProvider::SteamStore,
-        game: ArtworkGame {
-            id: matched.app_id,
-            name: matched.name.clone(),
-            release_date: None,
-            types: vec!["steam-store".to_owned()],
-            verified: true,
-        },
-        choices: official_choices(matched.app_id),
-    }
-}
-
-fn official_choices(app_id: u64) -> Vec<ArtworkChoice> {
-    [
-        (
-            ArtworkCategory::Portrait,
-            "library_600x900.jpg",
-            600,
-            900,
-            "image/jpeg",
-        ),
-        (
-            ArtworkCategory::Landscape,
-            "header.jpg",
-            460,
-            215,
-            "image/jpeg",
-        ),
-        (
-            ArtworkCategory::Hero,
-            "library_hero.jpg",
-            1920,
-            620,
-            "image/jpeg",
-        ),
-        (ArtworkCategory::Logo, "logo.png", 640, 360, "image/png"),
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(index, (category, file, width, height, mime))| {
-        let url = asset_url(app_id, file);
-        ArtworkChoice {
-            category,
-            asset: ArtworkAsset {
-                id: app_id.saturating_mul(10).saturating_add(index as u64 + 1),
-                score: 100,
-                style: "official".to_owned(),
-                width,
-                height,
-                mime: mime.to_owned(),
-                url: url.clone(),
-                thumb_url: url,
-                author: None,
-            },
+    pub async fn fetch_artwork_assets(
+        &self,
+        app_id: u64,
+    ) -> Result<SteamArtworkAssets, StoreError> {
+        if app_id == 0 {
+            return Err(StoreError::InvalidResponse);
         }
-    })
-    .collect()
-}
 
-fn asset_url(app_id: u64, file: &str) -> String {
-    format!("{IMAGE_BASE}{app_id}/{file}")
+        let input = serde_json::json!({
+            "ids": [{ "appid": app_id }],
+            "context": {
+                "language": "english",
+                "country_code": "US",
+            },
+            "data_request": {
+                "include_assets": true,
+            },
+        });
+        let response = self
+            .http
+            .get(self.browse_base.clone())
+            .header(reqwest::header::ACCEPT, "application/json")
+            .query(&[("input_json", input.to_string())])
+            .send()
+            .await
+            .map_err(|_| StoreError::Network)?;
+
+        let status = response.status();
+        let body = read_limited_body(response).await?;
+        match status {
+            StatusCode::OK => parse_artwork_assets(app_id, &body),
+            StatusCode::TOO_MANY_REQUESTS => Err(StoreError::RateLimited),
+            StatusCode::INTERNAL_SERVER_ERROR
+            | StatusCode::BAD_GATEWAY
+            | StatusCode::SERVICE_UNAVAILABLE
+            | StatusCode::GATEWAY_TIMEOUT => Err(StoreError::Unavailable),
+            _ => Err(StoreError::InvalidResponse),
+        }
+    }
 }
 
 fn validate_query(value: &str) -> Result<&str, StoreError> {
@@ -283,112 +271,4 @@ async fn read_limited_body(mut response: reqwest::Response) -> Result<Vec<u8>, S
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-    use wiremock::matchers::{method, path, query_param};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
-
-    fn test_client(server: &MockServer) -> SteamStoreClient {
-        SteamStoreClient::for_test(
-            Url::parse(&format!("{}/api/storesearch/", server.uri())).expect("base URL"),
-        )
-    }
-
-    #[tokio::test]
-    async fn finds_only_an_exact_app_match() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/api/storesearch/"))
-            .and(query_param("term", "Aster"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "total": 3,
-                "items": [
-                    {"type": "app", "id": 1145350, "name": "Aster II"},
-                    {"type": "app", "id": 1145360, "name": "Aster"},
-                    {"type": "app", "id": 1206340, "name": "Aster Original Soundtrack"}
-                ]
-            })))
-            .mount(&server)
-            .await;
-
-        let matched = test_client(&server)
-            .find_exact_match(" Aster ")
-            .await
-            .expect("exact match");
-
-        assert_eq!(matched.app_id, 1145360);
-        assert_eq!(matched.name, "Aster");
-    }
-
-    #[tokio::test]
-    async fn rejects_a_search_without_an_exact_title() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/api/storesearch/"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "items": [{"type": "app", "id": 1, "name": "Aster II"}]
-            })))
-            .mount(&server)
-            .await;
-
-        let error = test_client(&server)
-            .find_exact_match("Aster")
-            .await
-            .expect_err("no exact match");
-        assert!(matches!(error, StoreError::NoExactMatch));
-    }
-
-    #[tokio::test]
-    async fn maps_rate_limits_and_malformed_responses() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/api/storesearch/"))
-            .respond_with(ResponseTemplate::new(429))
-            .mount(&server)
-            .await;
-        let error = test_client(&server)
-            .find_exact_match("Aster")
-            .await
-            .expect_err("rate limited");
-        assert!(matches!(error, StoreError::RateLimited));
-
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/api/storesearch/"))
-            .respond_with(ResponseTemplate::new(200).set_body_string("not json"))
-            .mount(&server)
-            .await;
-        let error = test_client(&server)
-            .find_exact_match("Aster")
-            .await
-            .expect_err("malformed");
-        assert!(matches!(error, StoreError::InvalidResponse));
-    }
-
-    #[test]
-    fn builds_the_standard_official_artwork_set() {
-        let artwork = official_artwork(
-            "/games/Aster/Aster.exe",
-            &SteamStoreMatch {
-                app_id: 1145360,
-                name: "Aster".to_owned(),
-            },
-        );
-
-        assert_eq!(artwork.provider, ArtworkProvider::SteamStore);
-        assert_eq!(artwork.game.id, 1145360);
-        assert_eq!(artwork.choices.len(), 4);
-        assert!(artwork.choices.iter().any(|choice| {
-            choice.category == ArtworkCategory::Portrait
-                && choice.asset.url
-                    == "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1145360/library_600x900.jpg"
-        }));
-        assert!(
-            artwork
-                .choices
-                .iter()
-                .all(|choice| choice.asset.style == "official")
-        );
-    }
-}
+mod tests;
