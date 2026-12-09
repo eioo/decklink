@@ -29,9 +29,12 @@ Implemented and live-verified:
   retry, and artwork-only updates for an existing executable match.
 - Typed Tauri commands and mocked CDP tests.
 
-Offline VDF import and backup/restore are not implemented yet. Write commands
-require an explicit `confirm: true`; the import dialog sends that confirmation
-after the user presses `Add N games to Steam`.
+The offline VDF backend now has a preserving serializer, validated plan,
+duplicate policy, stale-fingerprint checks, backup, transaction journal,
+rollback and restore. It refuses to write while Steam is running. The offline
+import and recovery UI are not implemented yet. Live write commands require an
+explicit `confirm: true`; the import dialog sends that confirmation after the
+user presses `Add N games to Steam`.
 
 ## Architecture
 

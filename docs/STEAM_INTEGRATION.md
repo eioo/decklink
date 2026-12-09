@@ -19,7 +19,13 @@ compatibility set/reset and artwork apply, with explicit confirmation and
 read-back verification where Steam exposes it. These operations are verified on
 a live Linux Steam client with CEF debugging for shortcut and compatibility
 lifecycle; artwork application still needs a disposable live verification.
-Offline VDF writes remain planned. See [LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md).
+
+The offline fallback backend is implemented: preserving binary VDF serializer,
+validated plan, duplicate policy, SHA-256 stale-plan checks, backup, transaction
+journal, rollback and restore. It refuses to write while Steam is running.
+Offline import and recovery UI, and end-to-end verification against disposable
+Steam data, remain. See [LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md)
+and [M2_SAFE_IMPORT_PLAN.md](M2_SAFE_IMPORT_PLAN.md).
 
 ## Locate targets
 

@@ -14,6 +14,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(DiscoveryState::default())
+        .manage(commands::offline_import::OfflineImportState::default())
         .manage(ArtworkState::default())
         .manage(CatalogState::default())
         .invoke_handler(tauri::generate_handler![
@@ -46,6 +47,10 @@ pub fn run() {
             commands::discovery::library::update_candidate,
             commands::discovery::library::update_installation,
             commands::discovery::library::remove_manual_candidate,
+            commands::offline_import::plan_offline_import,
+            commands::offline_import::apply_offline_import,
+            commands::offline_import::list_import_backups,
+            commands::offline_import::restore_import_backup,
             commands::artwork::get_artwork_preferences,
             commands::artwork::set_official_artwork_source,
             commands::artwork::get_artwork_key_status,

@@ -106,6 +106,7 @@ pub enum VdfError {
     UnexpectedEof { offset: usize },
     InvalidUtf8 { offset: usize },
     StringTooLong { offset: usize },
+    NulInString { offset: usize },
     UnsupportedType { offset: usize, token: u8 },
     DepthLimit { offset: usize },
     EntryLimit { offset: usize },
@@ -124,6 +125,9 @@ impl fmt::Display for VdfError {
             }
             Self::StringTooLong { offset } => {
                 write!(formatter, "VDF string at byte {offset} is too long")
+            }
+            Self::NulInString { offset } => {
+                write!(formatter, "VDF string at byte {offset} contains a NUL byte")
             }
             Self::UnsupportedType { offset, token } => write!(
                 formatter,
@@ -167,6 +171,74 @@ pub fn parse_document(bytes: &[u8]) -> Result<VdfDocument, VdfError> {
     parser.skip_end_padding()?;
 
     Ok(VdfDocument { root_key, root })
+}
+
+/// Serialises a complete binary KeyValues document. Existing field order and
+/// duplicate keys are preserved. One extra end marker is appended after the
+/// root, matching the padding observed in Steam-generated shortcut files.
+pub fn serialize_document(document: &VdfDocument) -> Result<Vec<u8>, VdfError> {
+    let mut bytes = Vec::new();
+    bytes.push(OBJECT_BEGIN);
+    write_cstring(&mut bytes, &document.root_key)?;
+    write_object_body(&mut bytes, &document.root, 1)?;
+    bytes.push(OBJECT_END);
+    bytes.push(OBJECT_END);
+    Ok(bytes)
+}
+
+fn write_object_body(
+    bytes: &mut Vec<u8>,
+    object: &VdfObject,
+    depth: usize,
+) -> Result<(), VdfError> {
+    if depth > MAX_DEPTH {
+        return Err(VdfError::DepthLimit {
+            offset: bytes.len(),
+        });
+    }
+    if object.entries.len() > MAX_ENTRIES {
+        return Err(VdfError::EntryLimit {
+            offset: bytes.len(),
+        });
+    }
+
+    for (key, value) in &object.entries {
+        match value {
+            VdfValue::Object(child) => {
+                bytes.push(OBJECT_BEGIN);
+                write_cstring(bytes, key)?;
+                write_object_body(bytes, child, depth + 1)?;
+                bytes.push(OBJECT_END);
+            }
+            VdfValue::String(text) => {
+                bytes.push(STRING);
+                write_cstring(bytes, key)?;
+                write_cstring(bytes, text)?;
+            }
+            VdfValue::Integer(number) => {
+                bytes.push(INT32);
+                write_cstring(bytes, key)?;
+                bytes.extend_from_slice(&number.to_le_bytes());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn write_cstring(bytes: &mut Vec<u8>, value: &str) -> Result<(), VdfError> {
+    if value.len() > MAX_STRING_BYTES {
+        return Err(VdfError::StringTooLong {
+            offset: bytes.len(),
+        });
+    }
+    if value.as_bytes().contains(&0) {
+        return Err(VdfError::NulInString {
+            offset: bytes.len(),
+        });
+    }
+    bytes.extend_from_slice(value.as_bytes());
+    bytes.push(0);
+    Ok(())
 }
 
 struct Parser<'a> {
@@ -288,6 +360,35 @@ mod tests {
                 .and_then(|shortcut| shortcut.get_string("AppName")),
             Some("Synthetic Linux Game")
         );
+    }
+
+    #[test]
+    fn serialises_the_fixture_byte_for_byte() {
+        let document = parse_document(FIXTURE).expect("fixture should parse");
+        assert_eq!(serialize_document(&document).expect("serialize"), FIXTURE);
+    }
+
+    #[test]
+    fn round_trips_duplicate_keys_and_unknown_fields() {
+        let bytes = b"\x00root\x00\x00object\x00\x01key\x00one\x00\x01key\x00two\x00\x08\x08\x08";
+        let document = parse_document(bytes).expect("duplicates should parse");
+        assert_eq!(serialize_document(&document).expect("serialize"), bytes);
+    }
+
+    #[test]
+    fn rejects_nul_bytes_when_serialising() {
+        let mut document = VdfDocument {
+            root_key: "root".to_owned(),
+            root: VdfObject::default(),
+        };
+        document
+            .root
+            .push("key", VdfValue::String("bad\0value".to_owned()));
+
+        assert!(matches!(
+            serialize_document(&document),
+            Err(VdfError::NulInString { .. })
+        ));
     }
 
     #[test]

@@ -44,14 +44,18 @@ M0 is complete and M1 is in progress:
 - BoilR findings recorded in [`docs/REFERENCE.md`](docs/REFERENCE.md).
 
 Steam, discovery and artwork operations validate their inputs; live writes go
-only through the running Steam client after explicit confirmation. Offline VDF
-writing and backup/restore are not implemented. A confirmed Steam account is
+only through the running Steam client after explicit confirmation. The offline
+`shortcuts.vdf` backend now has a preserving serializer, validated plan,
+duplicate policy, SHA-256 stale-plan checks, backup, transaction journal,
+rollback and restore; it refuses to write while Steam is running. The offline
+import and recovery UI are not implemented yet. A confirmed Steam account is
 persisted as the Library target, and its existing shortcuts are matched offline
 for duplicate and `In Steam` indicators; the running client refreshes the same
 state. The Library groups executables into one card per installation with a
 launch-target selector. Official Steam ownership is not inferred from local
 AppIDs. The Deck WebKit smoke test is still pending. See
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+[`docs/ROADMAP.md`](docs/ROADMAP.md) and
+[`docs/M2_SAFE_IMPORT_PLAN.md`](docs/M2_SAFE_IMPORT_PLAN.md).
 
 ## Steam catalog publishing
 

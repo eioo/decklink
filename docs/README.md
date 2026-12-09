@@ -25,6 +25,7 @@ DeckLink is a lightweight, unofficial Steam Deck-first desktop utility that disc
 | [PACKAGING.md](PACKAGING.md) | SteamOS and Flatpak distribution |
 | [ROADMAP.md](ROADMAP.md) | Ordered implementation tasks |
 | [M1_STEAM_TARGET_DUPLICATES.md](M1_STEAM_TARGET_DUPLICATES.md) | Steam target confirmation, offline duplicate matching and grouped Library cards |
+| [M2_SAFE_IMPORT_PLAN.md](M2_SAFE_IMPORT_PLAN.md) | Offline `shortcuts.vdf` serializer, planning, backup, journal, rollback and restore |
 | [REFERENCE.md](REFERENCE.md) | How to investigate BoilR |
 | [AGENTS.md](AGENTS.md) | Instructions for coding agents |
 

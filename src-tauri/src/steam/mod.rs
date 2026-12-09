@@ -11,6 +11,8 @@ pub mod compatibility;
 pub mod files;
 pub mod live;
 pub mod login_users;
+pub mod offline_import;
+pub mod shortcut_document;
 pub mod shortcuts;
 pub mod targets;
 pub mod text_vdf;

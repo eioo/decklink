@@ -147,10 +147,10 @@ impl SteamOverview {
 /// Reads the selected account's `shortcuts.vdf` after re-checking that both
 /// identifiers still exist in the detected Steam layout. The path is never
 /// accepted directly from the webview.
-pub fn read_shortcuts_for_target(
+pub fn shortcuts_path_for_target(
     home: &Path,
     selection: &SteamTargetSelection,
-) -> Result<Vec<SteamShortcut>, String> {
+) -> Result<std::path::PathBuf, String> {
     let overview = detect_overview(home);
     let installation = overview
         .installations
@@ -166,11 +166,18 @@ pub fn read_shortcuts_for_target(
         return Err(error.clone());
     }
 
-    let path = Path::new(&installation.path)
+    Ok(Path::new(&installation.path)
         .join("userdata")
         .join(&selection.account_id)
         .join("config")
-        .join("shortcuts.vdf");
+        .join("shortcuts.vdf"))
+}
+
+pub fn read_shortcuts_for_target(
+    home: &Path,
+    selection: &SteamTargetSelection,
+) -> Result<Vec<SteamShortcut>, String> {
+    let path = shortcuts_path_for_target(home, selection)?;
     let bytes = match read_bounded(&path, MAX_SHORTCUTS_BYTES) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
