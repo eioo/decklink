@@ -91,3 +91,40 @@ rg -n 'shortcuts\.vdf|loginusers|calculate_app_id|crc32|steamgriddb|_hero|_logo|
 
 Additional references: <https://www.steamgriddb.com/api/v2>;
 <https://v2.tauri.app/distribute/flatpak/>.
+
+## Discovery reference research
+
+Inspected for the evidence-based discovery design. These findings are from the
+repositories at the revisions below; DeckLink does not copy source code or the
+full rule corpus.
+
+| Project | Revision | Licence | Relevant finding | DeckLink decision |
+| --- | --- | --- | --- | --- |
+| [SteamDatabase/FileDetectionRuleSets](https://github.com/SteamDatabase/FileDetectionRuleSets) | `243cf741921d2c8fd6b844f83831edf4692cf788` | MIT (SteamDB, 2021) | `rules.ini` matches filenames and directory paths. Engine rules are strong single-file signals; `Evidence` rules are combined in `tests/FileDetector.php::TryDeduceEngine`. Godot PCK detection pairs executable stems with PCK files and handles a single `data.pck`. | Implement a reviewed subset of engine signatures locally. Do not copy the full regex corpus. Use combined evidence where a single filename is weak. |
+| [m4b/goblin](https://github.com/m4b/goblin) | `53f7fbbec00a1571492d51c6ec5a1dc244f53672` | MIT (m4b, 2016–2024) | Version `0.10.6`, MSRV 1.85. Parses PE resources including `RT_VERSION` / `StringFileInfo` (`ProductName`, `FileDescription`, `OriginalFilename`, etc.) and ELF `interpreter`, class and machine. | Preferred dependency for bounded PE version-resource and ELF metadata inspection. Disable unused Mach-O/archive features and cap file reads. |
+| [CasualX/pelite](https://github.com/CasualX/pelite) | `0405493d08fd0ed5d637d61646545ae74811574b` | MIT | Version `0.10.0`, MSRV 1.93. `resources.version_info()` exposes fixed info, translations and string tables; the `pelite-cli version-info` command is the reference example. | Viable alternative for PE-only metadata. Do not add both goblin and pelite for the same job. |
+| [xPaw/SteamAppInfo](https://github.com/xPaw/SteamAppInfo) | `7858626dc082a646cd6a5ffa7e3f132618845648` | MIT (SteamDB, 2020) | Documents and reads `appinfo.vdf` versions 39–42, including the v42 shard format, PICS token, SHA-1 fields and binary VDF data. | Useful reference for optional local `appinfo.vdf` identity evidence. Live PICS through `steamwire` remains the primary launch-configuration source. |
+| [PhilipK/BoilR](https://github.com/PhilipK/BoilR) | `ae7fb45e11637cbd390d56fd276cb477bf4af030` | MIT OR Apache-2.0 (repository has both licence files) | Standalone scanner (`src/platforms/standalone/scanner.rs`) skips `steamapps`, hidden and `compatdata` directories, ignores 17 helper-name patterns, matches executables to an ancestor directory whose normalized name equals the executable stem, and keeps only the best executable per matched directory. It has no engine, PICS or wrapper model. | Do not copy the scanner. Its ancestor matching and helper list are useful negative evidence, but DeckLink must retain alternatives, handle nested `steamapps/common`, and not discard valid executables. |
+
+### PICS and appinfo consequences
+
+- `steamwire` already provides anonymous PICS product info and parses the
+  `config.launch` tree into `KeyValue`. Use that path for launch evidence.
+- Local `appinfo.vdf` parsing is optional identity evidence, not a requirement
+  for launch-target detection. It must not be trusted as proof of ownership.
+- Steam PICS launch paths are relative to the app's installation and may differ
+  from a locally modified distribution. Match them as evidence, not truth.
+- PICS launch arguments and executable commands are never executed or copied
+  automatically into a shortcut.
+
+### Engine rule consequences
+
+- Unity: prefer the executable with a matching `<stem>_Data` directory and
+  nearby `UnityPlayer.dll`; `UnityCrashHandler*.exe` is always helper evidence.
+- Unreal: detect shipping executables and root bootstrap executables, retain
+  both, and prefer the verified entry point from PICS/manifest/user evidence
+  over file size.
+- Godot: pair executable stems with PCK files; handle a single `data.pck`;
+  investigate embedded PCK markers as bounded read-only evidence.
+- GameMaker/RPG Maker/Ren'Py/Source/MonoGame: use combined layout evidence and
+  retain runtime/editor/tool executables as auxiliary targets.
