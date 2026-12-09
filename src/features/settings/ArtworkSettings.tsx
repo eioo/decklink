@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "../../components/Button";
+import { Select } from "../../components/Select";
 import { Icon } from "../../components/Icon";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
@@ -181,18 +182,21 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
         <label htmlFor={sourceId} className="text-xs font-medium text-fg-muted">
           Official artwork source
         </label>
-        <select
-          id={sourceId}
-          value={source}
-          onChange={(event) =>
-            void changeSource(event.currentTarget.value as OfficialArtworkSource)
-          }
-          disabled={sourceBusy}
-          className="mt-1 h-10 w-full rounded-md border border-line bg-window px-3 text-[13px] text-fg hover:border-line-hover focus:border-accent"
-        >
-          <option value="steam">Steam Store (default)</option>
-          <option value="steamgriddb">SteamGridDB</option>
-        </select>
+        <div className="mt-1">
+          <Select
+            id={sourceId}
+            value={source}
+            onChange={(event) =>
+              void changeSource(
+                event.currentTarget.value as OfficialArtworkSource,
+              )
+            }
+            disabled={sourceBusy}
+          >
+            <option value="steam">Steam Store (default)</option>
+            <option value="steamgriddb">SteamGridDB</option>
+          </Select>
+        </div>
         <p className="mt-1.5 text-[11px] leading-relaxed text-fg-faint">
           {source === "steam"
             ? "Uses the local Steam catalog and official Steam Store images. No API key is required."

@@ -1,8 +1,8 @@
 # DeckLink
 
 DeckLink is a lightweight, Steam Deck-first desktop app for discovering local
-games and adding them to Steam as non-Steam shortcuts, with optional
-SteamGridDB artwork.
+games and adding them to Steam as non-Steam shortcuts, with official artwork
+from Steam or SteamGridDB.
 
 DeckLink is not affiliated with Valve. It is a manager, not a launcher,
 storefront or compatibility layer.
@@ -22,9 +22,14 @@ M0 is complete and M1 is in progress:
 - Persisted candidate edits and manual selections with missing-file states.
 - Persisted SteamGridDB key (system keyring, with a disclosed owner-only file
   fallback), debounced search, match confirmation and portrait/wide/hero/logo/icon
-  selection persisted locally. A keyless `Use official artwork` action loads the
-  Steam Store's default set for an exact title match. Selected portrait artwork
-  renders in the library; nothing is written to Steam.
+  selection persisted locally. Settings chooses the official-artwork source;
+  Steam Store is the default and needs no key. Selected portrait artwork renders
+  in the library; nothing is written to Steam.
+- A verified daily Steam catalog is published from this repository to GitHub
+  Pages at <https://eioo.github.io/decklink/manifest.json>. Rust downloads,
+  verifies, caches and indexes it locally, then resolves titles before loading
+  official Steam artwork. The first-run loading screen reports real download
+  progress and can be skipped when offline.
 - The editor can save an installed Proton compatibility choice for Windows games.
   It is stored locally with the game for a future import and is not written to
   Steam yet.
@@ -38,6 +43,25 @@ implemented.
 Steam target confirmation and duplicate/in-Steam indicators are next. The Deck
 WebKit smoke test is still pending. See
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Steam catalog publishing
+
+`.github/workflows/publish-catalog.yml` runs daily and on manual dispatch. It
+fetches the Steam app list with the `STEAM_API_KEY` Actions secret, rejects
+suspiciously small snapshots or control characters, delta-encodes and Brotli
+compresses the list, publishes SHA-256 checksums, and deploys `catalog-dist/` to
+GitHub Pages. The app has no API key and reads only the fixed Pages manifest and
+snapshot.
+
+The first publication requires a manual run with `bootstrap=true` because no
+previous manifest exists:
+
+```sh
+gh workflow run publish-catalog.yml -f bootstrap=true
+```
+
+After that, the scheduled run compares against the last manifest and refuses to
+publish a catalog that drops by more than 10%.
 
 ## Development
 
@@ -61,6 +85,7 @@ bun run build
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml downloads_the_published_catalog -- --ignored
 bun tauri build --no-bundle
 ```
 

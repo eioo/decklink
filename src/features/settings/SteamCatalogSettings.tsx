@@ -52,7 +52,7 @@ export function SteamCatalogSettings({ api }: SteamCatalogSettingsProps) {
   }, [api]);
 
   useEffect(() => {
-    if (!status?.refreshing && status?.phase !== "downloading") {
+    if (!busy && !status?.refreshing && status?.phase !== "downloading") {
       return;
     }
     const timer = window.setInterval(() => {
@@ -67,7 +67,7 @@ export function SteamCatalogSettings({ api }: SteamCatalogSettingsProps) {
         });
     }, 400);
     return () => window.clearInterval(timer);
-  }, [api, status?.phase, status?.refreshing]);
+  }, [api, busy, status?.phase, status?.refreshing]);
 
   async function refresh() {
     setBusy(true);

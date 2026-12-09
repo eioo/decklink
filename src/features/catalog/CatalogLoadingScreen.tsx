@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef, type KeyboardEvent } from "react";
 import { BrandMark } from "../../components/NavRail";
 import { Button } from "../../components/Button";
 import type { SteamCatalogStatus } from "../../types/steam";
@@ -16,20 +16,45 @@ export function CatalogLoadingScreen({
   onSkip,
 }: CatalogLoadingScreenProps) {
   const headingId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const failed = status.phase === "error";
+
+  function trapFocus(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onSkip();
+      return;
+    }
+    if (event.key !== "Tab") {
+      return;
+    }
+    const focusable = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>(
+        "button:not(:disabled)",
+      ) ?? [],
+    );
+    if (focusable.length === 0) {
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[80] flex items-center justify-center bg-window/95 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={headingId}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onSkip();
-        }
-      }}
+      onKeyDown={trapFocus}
     >
       <div className="w-full max-w-[440px] rounded-lg border border-line bg-raised p-6 shadow-[0_18px_48px_rgba(0,0,0,0.5)]">
         <div className="flex items-center gap-3">
@@ -70,11 +95,11 @@ export function CatalogLoadingScreen({
 
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           {failed ? (
-            <Button variant="primary" onClick={onRetry}>
+            <Button autoFocus variant="primary" onClick={onRetry}>
               Retry
             </Button>
           ) : null}
-          <Button autoFocus variant="secondary" onClick={onSkip}>
+          <Button autoFocus={!failed} variant="secondary" onClick={onSkip}>
             {failed ? "Continue without catalog" : "Skip download"}
           </Button>
         </div>

@@ -17,7 +17,8 @@ export type IconName =
   | "controller"
   | "warning"
   | "hard-drive"
-  | "trash";
+  | "trash"
+  | "chevron-down";
 
 const paths: Record<IconName, ReactNode> = {
   library: (
@@ -114,6 +115,7 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M3.5 13.5h17M7 16.2h.01M10 16.2h.01" />
     </>
   ),
+  "chevron-down": <path d="m6 9 6 6 6-6" />,
   trash: (
     <>
       <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7" />

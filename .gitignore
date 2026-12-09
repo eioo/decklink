@@ -8,3 +8,5 @@ boilr-reference/
 catalog-dist/
 games.txt
 previous.json
+__pycache__/
+*.pyc

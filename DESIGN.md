@@ -198,9 +198,11 @@ This document is the usage contract; it does not introduce a second palette.
 - Flat graphite surfaces, 1px separators and modest 6px corners.
 - Portrait 2:3 covers, a neutral cover slot and one status line per card.
 - A persistent, non-overlapping 44px status rail.
-- Flat settings sections and a compact modal editor.
+- Flat settings sections, a compact modal editor and a catalog bootstrap overlay.
 - Portrait cover art from a confirmed SteamGridDB or Steam Store selection, with
   a neutral fallback when no image is chosen or loading fails.
+- A verified local Steam catalog that resolves titles before official artwork,
+  with real download progress rather than a simulated percentage.
 - Sentence case throughout; no tracked uppercase labels.
 - 40px controls and visible 40×40 targets; no hover-only actions.
 
@@ -346,8 +348,8 @@ share the same raised surface, 8px radius and dialog shadow.
 - Controls are 40px high by default; compact rail and segmented controls are
   36px. Selection and edit targets are 40×40px. The status rail is at least
   44px. The sidebar is 200px.
-- Library content caps at 1500px, Settings at 768px, the editor at 720px and the
-  artwork picker at 672px.
+- Library content caps at 1500px, Settings at 768px, the editor at 720px, the
+  artwork picker at 672px and the catalog loading panel at 440px.
 - Settings sections are separated by 24px of vertical rhythm and a 1px divider,
   not by nesting.
 
@@ -407,7 +409,8 @@ notice is warning at 5%. There is no backdrop blur.
 ### Shadow Vocabulary
 
 - **Dialog** (`0 18px 48px rgba(0, 0, 0, 0.5)`): The only shadow in the system,
-  used to lift the modal editor and artwork picker above the page.
+  used to lift the editor, artwork picker, Steam match chooser and catalog
+  loading panel above the page.
 
 ### Named Rules
 
@@ -418,8 +421,8 @@ modal, where it communicates elevation rather than decoration.
 
 Corners are modest and functional: 4px for checkboxes, active filter segments and
 the selected-count chip; 6px for buttons, inputs, cards, navigation items, list
-surfaces and panels; 8px for the editor and artwork picker dialogs and the
-empty-state icon well.
+surfaces and panels; 8px for the editor, artwork picker, Steam match chooser
+and catalog loading panel, and the empty-state icon well.
 Borders are always 1px. Pills are not part of the system; no fully rounded
 buttons or navigation items.
 
@@ -563,16 +566,32 @@ secondary actions.
   Proton builds and custom tools; `Steam default` keeps the current Steam
   behaviour.
 - **Artwork panel:** the 132×198px portrait preview is the dominant element, with
-  source and selected-count metadata above it. `Choose artwork` opens SteamGridDB;
-  `Use official artwork` loads the Steam Store's default portrait, wide, hero and
-  logo images for the exact title match. Both replace the saved local selection.
+  source and selected-count metadata above it. `Choose artwork` opens SteamGridDB.
+  `Use official artwork` follows the source chosen in Settings: Steam Store is
+  the default and resolves the title through the local Steam catalog before
+  loading its portrait, wide, hero and logo images; SteamGridDB chooses one
+  official-style asset per category. Both replace the saved local selection.
   The panel notes that artwork is saved locally and not written to Steam.
 - **Footer:** `Remove manual selection` on the left for manual candidates;
   `Cancel` and primary `Save changes` on the right. Removal requires a second
   confirmation.
 - **Focus:** the title field receives focus; Tab is trapped; Escape closes;
   focus returns to the invoking control. Loading an official match disables the
-  artwork actions and reports `Finding artwork…`.
+  artwork actions and reports `Finding artwork…`. An ambiguous Steam catalog
+  result opens the Steam match chooser instead of silently picking a game.
+
+### Steam Match Dialog
+
+- **Shape:** 480px maximum width, raised graphite, 8px radius, 1px border and the
+  same dialog shadow. It opens above the editor and reuses the editor overlay.
+- **Purpose:** when the Steam catalog finds more than one credible match, the
+  user confirms the exact store entry. Nothing is saved until a candidate is
+  chosen.
+- **Rows:** each candidate is a 40px-minimum full-width button with the game
+  name, the reason it matched and its App ID. Up to five candidates are shown.
+  `Cancel` closes the chooser without changing the saved artwork.
+- **Focus:** the first candidate receives focus; Tab is trapped; Escape cancels.
+  Confirming sets the saved Steam match and retries official artwork once.
 
 ### Artwork Picker Dialog
 
@@ -592,6 +611,24 @@ secondary actions.
 - **Focus:** the search field receives focus when the key is available; Tab is
   trapped; Escape closes only the picker, and focus returns to `Choose artwork`.
 
+### Catalog Loading Screen
+
+- **When:** shown only when no cached catalog exists while the first verified
+  download runs, or when that download fails. A ready cache never blocks the
+  shell; its daily refresh runs quietly in the background.
+- **Shape:** full-window `window` overlay at 95%, with a 440px raised panel,
+  8px radius, 1px border and the dialog shadow. The brand mark, title and short
+  explanation sit above a 6px-tall progress track.
+- **Progress:** the percentage and byte amounts come from the actual compressed
+  download and its declared total. If the total is unknown, the bar is
+  indeterminate and only received bytes are shown. The preparing phase reports
+  its own label. No fake scan or download percentage is used.
+- **Actions:** `Skip download` is always available; on failure it becomes
+  `Continue without catalog` beside `Retry`. Skipping leaves exact-title Steam
+  Store fallback available and never blocks shortcut-only use.
+- **Focus:** the primary recovery control receives focus; Escape skips the
+  catalog for the current session.
+
 ### Settings Rows
 
 - Settings sections are flat and separated by 1px hairlines and whitespace, not
@@ -600,6 +637,12 @@ secondary actions.
   header row for `Native Steam` or `Flatpak Steam`, the path and a quiet
   `Read only` label. Accounts sit in divided rows.
 - Scan roots use one divided surface with a destructive `Remove` action per row.
+- The Steam catalog row shows the cached game count and last-check time with a
+  `Refresh now` action. While refreshing it shows the same real progress track
+  as the loading screen. It never presents an unverified count as ready.
+- Official artwork source uses a 40px select with `Steam Store (default)` and
+  `SteamGridDB`. The helper text explains the source and that Steam Store needs
+  no key.
 - SteamGridDB credentials use one status row with a storage-aware shield badge
   (`System keyring`, `Local file` or `Session only`), one password-style key
   field, and `Save`, `Test`, `Replace` and `Clear` actions. The saved key is

@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Button } from "../../components/Button";
+import { Select } from "../../components/Select";
 import { Icon } from "../../components/Icon";
 import { ArtworkPicker } from "../artwork/ArtworkPicker";
 import { SteamMatchDialog } from "../artwork/SteamMatchDialog";
@@ -426,22 +427,23 @@ export function CandidateEditor({
                     >
                       Steam compatibility
                     </label>
-                    <select
-                      id={compatibilityId}
-                      value={compatibilityTool}
-                      onChange={(event) =>
-                        setCompatibilityTool(event.currentTarget.value)
-                      }
-                      title="Saved with this game. This build does not write compatibility settings to Steam."
-                      className={`mt-0.5 ${fieldClass}`}
-                    >
-                      <option value="">Steam default</option>
-                      {compatibilityOptions.map((tool) => (
-                        <option key={tool.id} value={tool.id}>
-                          {tool.label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="mt-0.5">
+                      <Select
+                        id={compatibilityId}
+                        value={compatibilityTool}
+                        onChange={(event) =>
+                          setCompatibilityTool(event.currentTarget.value)
+                        }
+                        title="Saved with this game. This build does not write compatibility settings to Steam."
+                      >
+                        <option value="">Steam default</option>
+                        {compatibilityOptions.map((tool) => (
+                          <option key={tool.id} value={tool.id}>
+                            {tool.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
                     {compatibilityError ? (
                       <p className="mt-1 text-[11px] leading-relaxed text-danger">
                         {compatibilityError}
