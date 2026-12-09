@@ -5,6 +5,7 @@
 
 pub mod app_id;
 pub mod binary_vdf;
+pub mod compatibility;
 pub mod files;
 pub mod login_users;
 pub mod shortcuts;

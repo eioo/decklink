@@ -32,6 +32,48 @@ describe("mock IPC", () => {
     expect(overview.warnings.length).toBeGreaterThan(0);
   });
 
+  it("applies preview official artwork without an API key", async () => {
+    const api = createMockApi();
+    const outcome = await api.applyOfficialArtwork("candidate-aster", "Aster");
+    expect(outcome.kind).toBe("applied");
+    if (outcome.kind !== "applied") {
+      return;
+    }
+    const aster = outcome.artworks.find(
+      (value) => value.candidateId === "candidate-aster",
+    );
+
+    expect(aster?.provider).toBe("steam-store");
+    expect(aster?.choices).toHaveLength(4);
+    expect(aster?.choices.map((choice) => choice.category)).toEqual([
+      "portrait",
+      "landscape",
+      "hero",
+      "logo",
+    ]);
+  });
+
+  it("defaults to Steam artwork and persists a preview source change", async () => {
+    const api = createMockApi();
+    expect(await api.getArtworkPreferences()).toEqual({
+      officialSource: "steam",
+    });
+
+    expect(await api.setOfficialArtworkSource("steamgriddb")).toEqual({
+      officialSource: "steamgriddb",
+    });
+    expect(await api.getArtworkPreferences()).toEqual({
+      officialSource: "steamgriddb",
+    });
+  });
+
+  it("lists preview compatibility tools", async () => {
+    const tools = await createMockApi().listCompatibilityTools();
+
+    expect(tools.some((tool) => tool.id === "proton_9")).toBe(true);
+    expect(tools.some((tool) => tool.label === "Proton 9.0")).toBe(true);
+  });
+
   it("adds, edits and removes a manual executable in the preview", async () => {
     const api = createMockApi();
     const path = "/home/deck/Games/Manual/Manual.exe";
@@ -47,6 +89,7 @@ describe("mock IPC", () => {
       executable: path,
       workingDirectory: "/home/deck/Games/Manual",
       launchOptions: "-windowed",
+      compatibilityTool: "proton_9",
     });
     expect(
       edited.candidates.find((candidate) => candidate.id === path),

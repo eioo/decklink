@@ -4,3 +4,7 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 boilr-reference/
+
+catalog-dist/
+games.txt
+previous.json

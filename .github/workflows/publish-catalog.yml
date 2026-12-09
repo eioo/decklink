@@ -1,0 +1,60 @@
+name: Publish Steam catalog
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: "Allow first deployment without a previous manifest"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: decklink-steam-catalog-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y brotli jq
+      - name: Read previous manifest
+        env:
+          MANIFEST_URL: https://eioo.github.io/decklink/manifest.json
+          BOOTSTRAP: ${{ inputs.bootstrap || false }}
+        run: |
+          set -euo pipefail
+          status=$(curl -sS --retry 3 --max-time 60 -o previous.json -w '%{http_code}' "$MANIFEST_URL")
+          if [[ "$status" == 200 ]]; then
+            count=$(jq -er '.count | select(type == "number" and . > 0 and floor == .)' previous.json)
+          elif [[ "$status" == 404 && "$BOOTSTRAP" == true ]]; then
+            count=0
+          else
+            echo "Previous manifest unavailable (HTTP $status)" >&2
+            exit 1
+          fi
+          echo "PREVIOUS_COUNT=$count" >> "$GITHUB_ENV"
+      - name: Fetch catalog
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+        run: bash scripts/fetch-steam-games.sh games.txt
+      - name: Build and verify snapshot
+        run: python3 scripts/build-catalog.py games.txt catalog-dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: catalog-dist
+      - uses: actions/deploy-pages@v4
+        id: deployment

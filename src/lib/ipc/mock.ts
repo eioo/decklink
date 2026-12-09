@@ -5,15 +5,35 @@ import type {
   LibrarySnapshot,
 } from "../../types/library";
 import type {
+  ArtworkAsset,
+  ArtworkCategory,
+  ArtworkGame,
+  ArtworkKeyStatus,
+  ArtworkPreferences,
+  CandidateArtwork,
+  OfficialArtworkOutcome,
+  OfficialArtworkSource,
+} from "../../types/artwork";
+import type {
   DiscoverySnapshot,
   ScanJob,
   ScanProgress,
   ScanRoot,
 } from "../../types/discovery";
-import type { SteamOverview } from "../../types/steam";
+import type {
+  CompatibilityTool,
+  SteamCatalogStatus,
+  SteamOverview,
+  SteamResolution,
+} from "../../types/steam";
 import type { DeckLinkApi } from "./contract";
+import {
+  mockArtworkAssets,
+  mockArtworkGames,
+  mockOfficialArtwork,
+} from "./mockArtwork";
 import { mockLibrary } from "./mockLibrary";
-import { mockSteamOverview } from "./mockSteam";
+import { mockCompatibilityTools, mockSteamOverview } from "./mockSteam";
 
 const MOCK_LATENCY_MS = 220;
 const MOCK_SCAN_DURATION_MS = 900;
@@ -88,6 +108,7 @@ function manualCandidate(path: string): Candidate {
     reasons: ["Manually selected executable"],
     status: "discovered",
     launchOptions: "",
+    compatibilityTool: null,
     manual: true,
   };
 }
@@ -97,6 +118,21 @@ export function createMockApi(): DeckLinkApi {
   let library = structuredClone(mockLibrary);
   let scan: MockScan | null = null;
   let sequence = 1;
+  let artworkKeyConfigured = false;
+  let artworkSelections: CandidateArtwork[] = [];
+  let artworkPreferences: ArtworkPreferences = { officialSource: "steam" };
+  const confirmedSteamMatches = new Map<string, number>();
+  const catalogStatus: SteamCatalogStatus = {
+    ready: true,
+    count: 250_000,
+    hash: "preview",
+    checkedAt: new Date().toISOString(),
+    refreshing: false,
+    phase: "ready",
+    downloadedBytes: 1_600_000,
+    totalBytes: 1_600_000,
+    lastError: null,
+  };
 
   function scanJob(cancelled: boolean): ScanJob {
     const elapsed = scan ? Date.now() - scan.startedAt : 0;
@@ -139,6 +175,64 @@ export function createMockApi(): DeckLinkApi {
     async listSteamTargets(): Promise<SteamOverview> {
       await delay(MOCK_LATENCY_MS);
       return structuredClone(mockSteamOverview);
+    },
+
+    async listCompatibilityTools(): Promise<CompatibilityTool[]> {
+      await delay(MOCK_LATENCY_MS);
+      return structuredClone(mockCompatibilityTools);
+    },
+
+    async steamCatalogStatus(): Promise<SteamCatalogStatus> {
+      await delay(60);
+      return structuredClone(catalogStatus);
+    },
+
+    async steamCatalogRefresh(): Promise<SteamCatalogStatus> {
+      await delay(MOCK_LATENCY_MS);
+      return structuredClone(catalogStatus);
+    },
+
+    async steamResolveGame(
+      title: string,
+      gameKey?: string,
+    ): Promise<SteamResolution> {
+      await delay(MOCK_LATENCY_MS);
+      const confirmed = gameKey ? confirmedSteamMatches.get(gameKey) : undefined;
+      if (confirmed) {
+        return {
+          kind: "matched",
+          method: "override",
+          candidate: {
+            appId: confirmed,
+            name: title,
+            score: 1,
+            reason: "Saved match",
+          },
+        };
+      }
+      const candidate = mockLibrary.candidates.find(
+        (value) => value.title.toLocaleLowerCase() === title.trim().toLocaleLowerCase(),
+      );
+      return {
+        kind: "matched",
+        method: "normalized",
+        candidate: {
+          appId: candidate?.title === "Aster" ? 1145360 : 400,
+          name: title.trim(),
+          score: 1,
+          reason: "Preview exact match",
+        },
+      };
+    },
+
+    async steamConfirmMatch(gameKey: string, appId: number): Promise<void> {
+      await delay(60);
+      confirmedSteamMatches.set(gameKey, appId);
+    },
+
+    async steamClearMatch(gameKey: string): Promise<void> {
+      await delay(60);
+      confirmedSteamMatches.delete(gameKey);
     },
 
     async chooseScanFolder(): Promise<string | null> {
@@ -235,6 +329,11 @@ export function createMockApi(): DeckLinkApi {
                 executable: edit.executable.trim(),
                 workingDirectory: edit.workingDirectory.trim(),
                 launchOptions: edit.launchOptions.trim(),
+                compatibilityTool:
+                  kindForPath(edit.executable.trim()) === "windows-pe" &&
+                  edit.compatibilityTool.trim()
+                    ? edit.compatibilityTool.trim()
+                    : null,
                 kind: kindForPath(edit.executable.trim()),
               }
             : value,
@@ -253,7 +352,126 @@ export function createMockApi(): DeckLinkApi {
         ...library,
         candidates: library.candidates.filter((value) => value.id !== id),
       };
+      artworkSelections = artworkSelections.filter(
+        (value) => value.candidateId !== id,
+      );
       return structuredClone(library);
+    },
+
+    async getArtworkPreferences(): Promise<ArtworkPreferences> {
+      await delay(60);
+      return structuredClone(artworkPreferences);
+    },
+
+    async setOfficialArtworkSource(
+      source: OfficialArtworkSource,
+    ): Promise<ArtworkPreferences> {
+      await delay(MOCK_LATENCY_MS);
+      artworkPreferences = { officialSource: source };
+      return structuredClone(artworkPreferences);
+    },
+
+    async getArtworkKeyStatus(): Promise<ArtworkKeyStatus> {
+      await delay(MOCK_LATENCY_MS);
+      return { configured: artworkKeyConfigured, storage: "session" };
+    },
+
+    async setArtworkKey(key: string): Promise<ArtworkKeyStatus> {
+      await delay(MOCK_LATENCY_MS);
+      if (key.trim().length < 16) {
+        throw new Error("Enter a longer SteamGridDB API key.");
+      }
+      artworkKeyConfigured = true;
+      return { configured: true, storage: "session" };
+    },
+
+    async clearArtworkKey(): Promise<ArtworkKeyStatus> {
+      await delay(MOCK_LATENCY_MS);
+      artworkKeyConfigured = false;
+      return { configured: false, storage: "session" };
+    },
+
+    async testArtworkKey(): Promise<void> {
+      await delay(MOCK_LATENCY_MS);
+      if (!artworkKeyConfigured) {
+        throw new Error("Add a SteamGridDB API key in Settings first.");
+      }
+    },
+
+    async searchArtworkGames(query: string): Promise<ArtworkGame[]> {
+      await delay(MOCK_LATENCY_MS);
+      if (!artworkKeyConfigured) {
+        throw new Error("Add a SteamGridDB API key in Settings first.");
+      }
+      const term = query.trim().toLocaleLowerCase();
+      if (term.length < 2) {
+        return [];
+      }
+      return structuredClone(
+        mockArtworkGames.filter((game) =>
+          game.name.toLocaleLowerCase().includes(term),
+        ),
+      );
+    },
+
+    async listArtwork(
+      gameId: number,
+      category: ArtworkCategory,
+    ): Promise<ArtworkAsset[]> {
+      await delay(MOCK_LATENCY_MS);
+      if (!artworkKeyConfigured) {
+        throw new Error("Add a SteamGridDB API key in Settings first.");
+      }
+      return structuredClone(mockArtworkAssets(gameId, category));
+    },
+
+    async applyOfficialArtwork(
+      candidateId: string,
+      title: string,
+    ): Promise<OfficialArtworkOutcome> {
+      await delay(MOCK_LATENCY_MS);
+      if (!library.candidates.some((value) => value.id === candidateId)) {
+        throw new Error("The candidate is no longer in the library.");
+      }
+      const artwork = mockOfficialArtwork(candidateId, title.trim());
+      artworkSelections = [
+        ...artworkSelections.filter(
+          (value) => value.candidateId !== candidateId,
+        ),
+        artwork,
+      ].sort((left, right) => left.candidateId.localeCompare(right.candidateId));
+      return { kind: "applied", artworks: structuredClone(artworkSelections) };
+    },
+
+    async listCandidateArtwork(): Promise<CandidateArtwork[]> {
+      await delay(MOCK_LATENCY_MS);
+      return structuredClone(artworkSelections);
+    },
+
+    async saveCandidateArtwork(
+      artwork: CandidateArtwork,
+    ): Promise<CandidateArtwork[]> {
+      await delay(MOCK_LATENCY_MS);
+      if (!library.candidates.some((value) => value.id === artwork.candidateId)) {
+        throw new Error("The candidate is no longer in the library.");
+      }
+      artworkSelections = [
+        ...artworkSelections.filter(
+          (value) => value.candidateId !== artwork.candidateId,
+        ),
+        structuredClone(artwork),
+      ].sort((left, right) => left.candidateId.localeCompare(right.candidateId));
+      return structuredClone(artworkSelections);
+    },
+
+    async clearCandidateArtwork(
+      candidateId: string,
+    ): Promise<CandidateArtwork[]> {
+      await delay(MOCK_LATENCY_MS);
+      artworkSelections = artworkSelections.filter(
+        (value) => value.candidateId !== candidateId,
+      );
+      return structuredClone(artworkSelections);
     },
   };
 }

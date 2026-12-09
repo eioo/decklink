@@ -25,7 +25,49 @@ const api = createTestApi({
   }),
 });
 
+const downloadingStatus = {
+  ready: false,
+  count: 0,
+  hash: null,
+  checkedAt: null,
+  refreshing: true,
+  phase: "downloading" as const,
+  downloadedBytes: 524_288,
+  totalBytes: 1_048_576,
+  lastError: null,
+};
+
 describe("App", () => {
+  it("shows real Steam catalog download progress before the shell is usable", async () => {
+    const user = userEvent.setup();
+    render(
+      <App
+        api={createTestApi({
+          steamCatalogStatus: async () => downloadingStatus,
+          steamCatalogRefresh: async () => downloadingStatus,
+        })}
+      />,
+    );
+
+    expect(
+      await screen.findByText("Preparing Steam catalog"),
+    ).toBeInTheDocument();
+    const progress = screen.getByRole("progressbar", {
+      name: "Steam catalog download progress",
+    });
+    expect(progress).toHaveAttribute("aria-valuenow", "50");
+    expect(progress).toHaveAttribute(
+      "aria-valuetext",
+      "512 KB of 1 MB downloaded",
+    );
+    expect(screen.getByText("512 KB of 1 MB")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Skip download" }));
+    expect(
+      screen.queryByText("Preparing Steam catalog"),
+    ).not.toBeInTheDocument();
+  });
+
   it("navigates between the library and settings", async () => {
     const user = userEvent.setup();
     render(<App api={api} />);

@@ -1,4 +1,11 @@
-import type { SteamOverview } from "../../types/steam";
+import type { CompatibilityTool, SteamOverview } from "../../types/steam";
+
+export const mockCompatibilityTools: CompatibilityTool[] = [
+  { id: "proton_experimental", label: "Proton Experimental" },
+  { id: "proton_hotfix", label: "Proton Hotfix" },
+  { id: "proton_9", label: "Proton 9.0" },
+  { id: "proton_8", label: "Proton 8.0" },
+];
 
 export const mockSteamOverview: SteamOverview = {
   installations: [

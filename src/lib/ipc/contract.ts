@@ -1,6 +1,21 @@
 import type { AppInfo, CandidateEdit, LibrarySnapshot } from "../../types/library";
+import type {
+  ArtworkAsset,
+  ArtworkCategory,
+  ArtworkGame,
+  ArtworkKeyStatus,
+  ArtworkPreferences,
+  CandidateArtwork,
+  OfficialArtworkOutcome,
+  OfficialArtworkSource,
+} from "../../types/artwork";
 import type { ScanJob, ScanRoot } from "../../types/discovery";
-import type { SteamOverview } from "../../types/steam";
+import type {
+  CompatibilityTool,
+  SteamCatalogStatus,
+  SteamOverview,
+  SteamResolution,
+} from "../../types/steam";
 
 /**
  * The webview only talks to Rust through this narrow contract. Folder and
@@ -11,6 +26,15 @@ export type DeckLinkApi = {
   getAppInfo(): Promise<AppInfo>;
   listLibrary(): Promise<LibrarySnapshot>;
   listSteamTargets(): Promise<SteamOverview>;
+  listCompatibilityTools(): Promise<CompatibilityTool[]>;
+  steamCatalogStatus(): Promise<SteamCatalogStatus>;
+  steamCatalogRefresh(force?: boolean): Promise<SteamCatalogStatus>;
+  steamResolveGame(
+    title: string,
+    gameKey?: string,
+  ): Promise<SteamResolution>;
+  steamConfirmMatch(gameKey: string, appId: number): Promise<void>;
+  steamClearMatch(gameKey: string): Promise<void>;
   chooseScanFolder(): Promise<string | null>;
   chooseExecutable(): Promise<string | null>;
   listScanRoots(): Promise<ScanRoot[]>;
@@ -22,4 +46,24 @@ export type DeckLinkApi = {
   addManualExecutable(path: string): Promise<LibrarySnapshot>;
   updateCandidate(edit: CandidateEdit): Promise<LibrarySnapshot>;
   removeManualCandidate(id: string): Promise<LibrarySnapshot>;
+  getArtworkPreferences(): Promise<ArtworkPreferences>;
+  setOfficialArtworkSource(
+    source: OfficialArtworkSource,
+  ): Promise<ArtworkPreferences>;
+  getArtworkKeyStatus(): Promise<ArtworkKeyStatus>;
+  setArtworkKey(key: string): Promise<ArtworkKeyStatus>;
+  clearArtworkKey(): Promise<ArtworkKeyStatus>;
+  testArtworkKey(): Promise<void>;
+  searchArtworkGames(query: string): Promise<ArtworkGame[]>;
+  listArtwork(
+    gameId: number,
+    category: ArtworkCategory,
+  ): Promise<ArtworkAsset[]>;
+  applyOfficialArtwork(
+    candidateId: string,
+    title: string,
+  ): Promise<OfficialArtworkOutcome>;
+  listCandidateArtwork(): Promise<CandidateArtwork[]>;
+  saveCandidateArtwork(artwork: CandidateArtwork): Promise<CandidateArtwork[]>;
+  clearCandidateArtwork(candidateId: string): Promise<CandidateArtwork[]>;
 };

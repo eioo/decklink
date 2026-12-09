@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useScanRoots } from "../discovery/useScanRoots";
+import { ArtworkSettings } from "./ArtworkSettings";
+import { SteamCatalogSettings } from "./SteamCatalogSettings";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { AppInfo } from "../../types/library";
@@ -255,15 +257,17 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
           </SettingsSection>
 
           <SettingsSection
-            title="SteamGridDB artwork"
-            description="Artwork is optional. Missing keys or offline operation never block a shortcut-only import."
+            title="Steam catalog"
+            description="A local, verified snapshot resolves game titles to Steam App IDs before official artwork is loaded."
           >
-            <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-surface px-3.5 py-2.5">
-              <p className="text-[13px] text-fg-muted">API key</p>
-              <p className="text-[13px] font-medium text-fg-faint">
-                Not configured
-              </p>
-            </div>
+            <SteamCatalogSettings api={api} />
+          </SettingsSection>
+
+          <SettingsSection
+            title="Artwork"
+            description="Choose the default official-artwork provider. Artwork is optional; missing keys or offline operation never block a shortcut-only import."
+          >
+            <ArtworkSettings api={api} />
           </SettingsSection>
 
           <SettingsSection
@@ -305,8 +309,9 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
         <div className="mt-6 rounded-md border border-warning/25 bg-warning/5 px-3.5 py-2.5 text-xs text-fg-muted">
           <p className="font-medium text-warning">Not available yet</p>
           <p className="mt-1 leading-relaxed">
-            Folder scanning and candidate review are read-only. Artwork, import
-            and backup are planned. This build cannot change your Steam library.
+            Folder scanning, candidate review and artwork selection never
+            change Steam. Import, Steam artwork writes and backups are planned.
+            This build cannot change your Steam library.
           </p>
         </div>
       </div>

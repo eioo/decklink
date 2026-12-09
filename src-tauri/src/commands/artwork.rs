@@ -1,0 +1,579 @@
+//! SteamGridDB credential, search and local artwork-selection commands.
+//!
+//! The key is persisted through the system keyring when available, with a
+//! disclosed owner-only file fallback. It is cached in process memory, never
+//! returned to the webview and never attached to image requests.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, RwLock};
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager, State};
+
+use crate::artwork::client::SteamGridDbClient;
+use crate::artwork::credentials::{CREDENTIALS_FILE_NAME, CredentialStorage, CredentialStore};
+use crate::artwork::model::{
+    ArtworkAsset, ArtworkCategory, ArtworkGame, ArtworkPreferences, ArtworkProvider,
+    CandidateArtwork, OfficialArtworkSource, validate_candidate_artwork, validate_candidate_id,
+    validate_query,
+};
+use crate::artwork::steam_store::{SteamStoreClient, SteamStoreMatch, official_artwork};
+use crate::catalog::CatalogState;
+use crate::catalog::ensure_loaded;
+use crate::catalog::matcher::{SteamCandidate, strict_key};
+use crate::discovery::manual::validate_title;
+use crate::storage::artwork_preferences::{
+    ARTWORK_PREFERENCES_FILE_NAME, load_artwork_preferences, save_artwork_preferences,
+};
+use crate::storage::artwork_selections::{
+    ARTWORK_SELECTIONS_FILE_NAME, load_candidate_artwork, remove_candidate_artwork,
+    save_candidate_artwork as save_selections, upsert_candidate_artwork,
+};
+
+use super::catalog::confirmed_match;
+use super::discovery::DiscoveryState;
+use super::discovery::library::build_library;
+
+const KEY_MIN_LENGTH: usize = 16;
+const KEY_MAX_LENGTH: usize = 256;
+
+#[derive(Default)]
+pub struct ArtworkState {
+    key: RwLock<Option<String>>,
+    storage: RwLock<CredentialStorage>,
+    credentials_lock: Mutex<()>,
+    credentials_loaded: AtomicBool,
+    selections_lock: Mutex<()>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtworkKeyStatus {
+    pub configured: bool,
+    /// Where a persistent key was found, or `session` when none is persisted.
+    pub storage: &'static str,
+}
+
+impl ArtworkKeyStatus {
+    fn new(configured: bool, storage: CredentialStorage) -> Self {
+        Self {
+            configured,
+            storage: storage.as_str(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum OfficialArtworkOutcome {
+    Applied { artworks: Vec<CandidateArtwork> },
+    NeedsMatch { candidates: Vec<SteamCandidate> },
+}
+
+#[tauri::command]
+pub fn get_artwork_preferences(app: AppHandle) -> Result<ArtworkPreferences, String> {
+    load_artwork_preferences(&preferences_path(&app)?)
+}
+
+#[tauri::command]
+pub fn set_official_artwork_source(
+    app: AppHandle,
+    source: OfficialArtworkSource,
+) -> Result<ArtworkPreferences, String> {
+    let preferences = ArtworkPreferences {
+        official_source: source,
+    };
+    save_artwork_preferences(&preferences_path(&app)?, preferences)?;
+    Ok(preferences)
+}
+
+#[tauri::command]
+pub fn get_artwork_key_status(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+) -> Result<ArtworkKeyStatus, String> {
+    ensure_credentials_loaded(&app, state.inner())?;
+    status(state.inner())
+}
+
+#[tauri::command]
+pub fn set_artwork_key(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+    key: String,
+) -> Result<ArtworkKeyStatus, String> {
+    let key = validate_key(&key)?;
+    let _guard = state
+        .credentials_lock
+        .lock()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    let store = CredentialStore::new(credentials_path(&app)?);
+    let storage = store.save(&key)?;
+
+    let mut current = state
+        .key
+        .write()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    *current = Some(key);
+    *state
+        .storage
+        .write()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())? = storage;
+    state.credentials_loaded.store(true, Ordering::Release);
+    Ok(ArtworkKeyStatus::new(true, storage))
+}
+
+#[tauri::command]
+pub fn clear_artwork_key(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+) -> Result<ArtworkKeyStatus, String> {
+    let _guard = state
+        .credentials_lock
+        .lock()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    let storage = *state
+        .storage
+        .read()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    let store = CredentialStore::new(credentials_path(&app)?);
+    store.clear(storage)?;
+
+    let mut key = state
+        .key
+        .write()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    *key = None;
+    *state
+        .storage
+        .write()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())? =
+        CredentialStorage::Session;
+    state.credentials_loaded.store(true, Ordering::Release);
+    Ok(ArtworkKeyStatus::new(false, CredentialStorage::Session))
+}
+
+#[tauri::command]
+pub async fn test_artwork_key(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+) -> Result<(), String> {
+    let key = require_key(&app, state.inner())?;
+    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    client
+        .search_games(&key, "Aster")
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn search_artwork_games(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+    query: String,
+) -> Result<Vec<ArtworkGame>, String> {
+    let query = validate_query(&query)?;
+    let key = require_key(&app, state.inner())?;
+    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    client
+        .search_games(&key, query)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn list_artwork(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+    game_id: u64,
+    category: ArtworkCategory,
+) -> Result<Vec<ArtworkAsset>, String> {
+    let key = require_key(&app, state.inner())?;
+    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    client
+        .list_artwork(&key, game_id, category)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn apply_official_artwork(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+    discovery: State<'_, DiscoveryState>,
+    catalog: State<'_, CatalogState>,
+    candidate_id: String,
+    title: String,
+) -> Result<OfficialArtworkOutcome, String> {
+    validate_candidate_id(&candidate_id)?;
+    let query = validate_title(&title)?;
+
+    let library = build_library(&app, discovery.inner())?;
+    if !library
+        .candidates
+        .iter()
+        .any(|candidate| candidate.id == candidate_id)
+    {
+        return Err("The candidate is no longer in the library.".to_owned());
+    }
+
+    let source = load_artwork_preferences(&preferences_path(&app)?)?.official_source;
+    match source {
+        OfficialArtworkSource::Steam => {
+            let matched = match confirmed_match(&app, &candidate_id) {
+                Some(app_id) => SteamStoreMatch {
+                    app_id: u64::from(app_id),
+                    name: query.clone(),
+                },
+                None => match resolve_steam_match(&app, catalog.inner(), &query).await? {
+                    ResolvedSteam::Match(value) => value,
+                    ResolvedSteam::NeedsMatch(candidates) => {
+                        return Ok(OfficialArtworkOutcome::NeedsMatch { candidates });
+                    }
+                },
+            };
+
+            let artwork = official_artwork(&candidate_id, &matched);
+            validate_candidate_artwork(&artwork)?;
+            let artworks = persist_artwork(&app, state.inner(), artwork)?;
+            Ok(OfficialArtworkOutcome::Applied { artworks })
+        }
+        OfficialArtworkSource::SteamGridDb => {
+            let artwork =
+                steamgriddb_official_artwork(&app, state.inner(), &candidate_id, &query).await?;
+            let artworks = persist_artwork(&app, state.inner(), artwork)?;
+            Ok(OfficialArtworkOutcome::Applied { artworks })
+        }
+    }
+}
+
+enum ResolvedSteam {
+    Match(SteamStoreMatch),
+    NeedsMatch(Vec<SteamCandidate>),
+}
+
+async fn resolve_steam_match(
+    app: &AppHandle,
+    catalog: &CatalogState,
+    query: &str,
+) -> Result<ResolvedSteam, String> {
+    let _ = ensure_loaded(app, catalog);
+    if let Some(index) = catalog.index() {
+        match index.resolve(query) {
+            crate::catalog::matcher::SteamResolution::Matched { candidate, .. } => {
+                return Ok(ResolvedSteam::Match(SteamStoreMatch {
+                    app_id: u64::from(candidate.app_id),
+                    name: candidate.name,
+                }));
+            }
+            crate::catalog::matcher::SteamResolution::Ambiguous { candidates } => {
+                return Ok(ResolvedSteam::NeedsMatch(candidates));
+            }
+            crate::catalog::matcher::SteamResolution::NotFound { candidates } => {
+                match find_store_match(query).await {
+                    Ok(value) => return Ok(ResolvedSteam::Match(value)),
+                    Err(error) => {
+                        if !candidates.is_empty() {
+                            return Ok(ResolvedSteam::NeedsMatch(candidates));
+                        }
+                        return Err(error);
+                    }
+                }
+            }
+            crate::catalog::matcher::SteamResolution::CatalogUnavailable => {}
+        }
+    }
+    find_store_match(query).await.map(ResolvedSteam::Match)
+}
+
+async fn find_store_match(query: &str) -> Result<SteamStoreMatch, String> {
+    let client = SteamStoreClient::production().map_err(|error| error.to_string())?;
+    client
+        .find_exact_match(query)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+async fn steamgriddb_official_artwork(
+    app: &AppHandle,
+    state: &ArtworkState,
+    candidate_id: &str,
+    query: &str,
+) -> Result<CandidateArtwork, String> {
+    let key = require_key(app, state)?;
+    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    let games = client
+        .search_games(&key, query)
+        .await
+        .map_err(|error| error.to_string())?;
+    let normalized = strict_key(query);
+    let mut matches: Vec<ArtworkGame> = games
+        .into_iter()
+        .filter(|game| strict_key(&game.name) == normalized)
+        .collect();
+    matches.sort_by_key(|game| game.id);
+
+    let game = match matches.len() {
+        1 => matches.remove(0),
+        0 => {
+            return Err(
+                "SteamGridDB has no exact match for this title. Use Choose artwork to search manually."
+                    .to_owned(),
+            );
+        }
+        _ => {
+            return Err(
+                "SteamGridDB returned multiple exact matches. Use Choose artwork to confirm one."
+                    .to_owned(),
+            );
+        }
+    };
+
+    let mut choices = Vec::new();
+    for category in ArtworkCategory::ALL {
+        let assets = client
+            .list_artwork(&key, game.id, category)
+            .await
+            .map_err(|error| error.to_string())?;
+        if let Some(asset) = assets
+            .into_iter()
+            .find(|asset| asset.style.eq_ignore_ascii_case("official"))
+        {
+            choices.push(crate::artwork::model::ArtworkChoice { category, asset });
+        }
+    }
+
+    if choices.is_empty() {
+        return Err(
+            "SteamGridDB has no official-style artwork for this title. Switch to Steam Store in Settings or use Choose artwork."
+                .to_owned(),
+        );
+    }
+
+    Ok(CandidateArtwork {
+        candidate_id: candidate_id.to_owned(),
+        provider: ArtworkProvider::SteamGridDb,
+        game,
+        choices,
+    })
+}
+
+fn persist_artwork(
+    app: &AppHandle,
+    state: &ArtworkState,
+    artwork: CandidateArtwork,
+) -> Result<Vec<CandidateArtwork>, String> {
+    let _guard = state
+        .selections_lock
+        .lock()
+        .map_err(|_| "The artwork selection lock is unavailable.".to_owned())?;
+    let path = artwork_path(app)?;
+    let mut values = load_candidate_artwork(&path).map_err(|error| format!("{error}"))?;
+    upsert_candidate_artwork(&mut values, artwork);
+    save_selections(&path, &values).map_err(|error| format!("{error}"))?;
+    Ok(values)
+}
+
+#[tauri::command]
+pub fn list_candidate_artwork(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+) -> Result<Vec<CandidateArtwork>, String> {
+    let _guard = state
+        .selections_lock
+        .lock()
+        .map_err(|_| "The artwork selection lock is unavailable.".to_owned())?;
+    load_artwork(&app)
+}
+
+#[tauri::command]
+pub fn save_candidate_artwork(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+    discovery: State<'_, DiscoveryState>,
+    artwork: CandidateArtwork,
+) -> Result<Vec<CandidateArtwork>, String> {
+    let _guard = state
+        .selections_lock
+        .lock()
+        .map_err(|_| "The artwork selection lock is unavailable.".to_owned())?;
+    validate_candidate_artwork(&artwork)?;
+
+    let library = build_library(&app, discovery.inner())?;
+    if !library
+        .candidates
+        .iter()
+        .any(|candidate| candidate.id == artwork.candidate_id)
+    {
+        return Err("The candidate is no longer in the library.".to_owned());
+    }
+
+    let path = artwork_path(&app)?;
+    let mut values = load_candidate_artwork(&path).map_err(|error| format!("{error}"))?;
+    upsert_candidate_artwork(&mut values, artwork);
+    save_selections(&path, &values).map_err(|error| format!("{error}"))?;
+    Ok(values)
+}
+
+#[tauri::command]
+pub fn clear_candidate_artwork(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+    candidate_id: String,
+) -> Result<Vec<CandidateArtwork>, String> {
+    let _guard = state
+        .selections_lock
+        .lock()
+        .map_err(|_| "The artwork selection lock is unavailable.".to_owned())?;
+    validate_candidate_id(&candidate_id)?;
+
+    let path = artwork_path(&app)?;
+    let mut values = load_candidate_artwork(&path).map_err(|error| format!("{error}"))?;
+    if remove_candidate_artwork(&mut values, &candidate_id) {
+        save_selections(&path, &values).map_err(|error| format!("{error}"))?;
+    }
+    Ok(values)
+}
+
+fn require_key(app: &AppHandle, state: &ArtworkState) -> Result<String, String> {
+    ensure_credentials_loaded(app, state)?;
+    state
+        .key
+        .read()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+        .clone()
+        .ok_or_else(|| "Add a SteamGridDB API key in Settings first.".to_owned())
+}
+
+fn ensure_credentials_loaded(app: &AppHandle, state: &ArtworkState) -> Result<(), String> {
+    if state.credentials_loaded.load(Ordering::Acquire) {
+        return Ok(());
+    }
+
+    let _guard = state
+        .credentials_lock
+        .lock()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    if state.credentials_loaded.load(Ordering::Acquire) {
+        return Ok(());
+    }
+
+    let store = CredentialStore::new(credentials_path(app)?);
+    let loaded = store
+        .load()
+        .map_err(|error| format!("Could not load the saved SteamGridDB key: {error}"))?;
+
+    let mut key = state
+        .key
+        .write()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    let mut storage = state
+        .storage
+        .write()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+
+    match loaded {
+        Some((value, source)) => {
+            let value = validate_key(&value).map_err(|_| {
+                "The saved SteamGridDB key is invalid. Replace or clear it in Settings.".to_owned()
+            })?;
+            *key = Some(value);
+            *storage = source;
+        }
+        None => {
+            *key = None;
+            *storage = CredentialStorage::Session;
+        }
+    }
+
+    drop(storage);
+    drop(key);
+    state.credentials_loaded.store(true, Ordering::Release);
+    Ok(())
+}
+
+fn status(state: &ArtworkState) -> Result<ArtworkKeyStatus, String> {
+    let configured = state
+        .key
+        .read()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+        .is_some();
+    let storage = if configured {
+        *state
+            .storage
+            .read()
+            .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+    } else {
+        CredentialStorage::Session
+    };
+    Ok(ArtworkKeyStatus::new(configured, storage))
+}
+
+fn validate_key(value: &str) -> Result<String, String> {
+    let key = value.trim();
+    if !(KEY_MIN_LENGTH..=KEY_MAX_LENGTH).contains(&key.len()) {
+        return Err(format!(
+            "Enter the API key from your SteamGridDB profile ({KEY_MIN_LENGTH}-{KEY_MAX_LENGTH} characters)."
+        ));
+    }
+    if !key.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return Err("The API key contains unsupported characters.".to_owned());
+    }
+    Ok(key.to_owned())
+}
+
+fn preferences_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| format!("Could not resolve the app config directory: {error}"))?;
+    Ok(directory.join(ARTWORK_PREFERENCES_FILE_NAME))
+}
+
+fn artwork_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| format!("Could not resolve the app config directory: {error}"))?;
+    Ok(directory.join(ARTWORK_SELECTIONS_FILE_NAME))
+}
+
+fn credentials_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| format!("Could not resolve the app config directory: {error}"))?;
+    Ok(directory.join(CREDENTIALS_FILE_NAME))
+}
+
+fn load_artwork(app: &AppHandle) -> Result<Vec<CandidateArtwork>, String> {
+    let path = artwork_path(app)?;
+    load_candidate_artwork(&path).map_err(|error| format!("{error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_graphic_keys_within_bounds_and_trims_whitespace() {
+        let key = "  0123456789abcdef0123456789abcdef  ";
+        assert_eq!(
+            validate_key(key).expect("valid key"),
+            "0123456789abcdef0123456789abcdef"
+        );
+    }
+
+    #[test]
+    fn rejects_short_or_control_character_keys() {
+        assert!(validate_key("short").is_err());
+        assert!(validate_key("0123456789abcdef\n0123456789abcdef").is_err());
+        assert!(validate_key(&"a".repeat(KEY_MAX_LENGTH + 1)).is_err());
+    }
+}

@@ -199,6 +199,8 @@ This document is the usage contract; it does not introduce a second palette.
 - Portrait 2:3 covers, a neutral cover slot and one status line per card.
 - A persistent, non-overlapping 44px status rail.
 - Flat settings sections and a compact modal editor.
+- Portrait cover art from a confirmed SteamGridDB or Steam Store selection, with
+  a neutral fallback when no image is chosen or loading fails.
 - Sentence case throughout; no tracked uppercase labels.
 - 40px controls and visible 40×40 targets; no hover-only actions.
 
@@ -292,7 +294,7 @@ controls never do.
 
 - **Page title** (600, 20px, 1.4, -0.025em): Library and Settings. Tight
   tracking, no uppercase.
-- **Dialog title** (600, 18px, 1.556): The edit dialog only.
+- **Dialog title** (600, 18px, 1.556): The edit and artwork picker dialogs.
 - **Section title** (600, 16px, 1.5): Settings sections, empty-state headings and
   the DeckLink wordmark.
 - **Compact text** (400, 14px, 1.625): Empty-state descriptions and the compact
@@ -332,7 +334,10 @@ gaps and 20px row gaps. At 1280px this yields five covers; at the 960px window
 minimum, four. Covers keep a 2:3 aspect ratio. List mode uses 56–64px rows with a
 32px thumbnail, title, metadata and the same selection and edit actions. Settings
 uses a centered bounded column (`max-width: 768px`) with 24px vertical section
-rhythm. The editor uses a centered 576px maximum-width dialog.
+rhythm. The editor uses a centered 720px maximum-width dialog with fields on the left
+and a larger portrait artwork panel on the right. The artwork picker uses a
+centered 672px maximum-width dialog so the thumbnail gallery stays legible; both
+share the same raised surface, 8px radius and dialog shadow.
 
 ### Spacing and Controls
 
@@ -341,7 +346,8 @@ rhythm. The editor uses a centered 576px maximum-width dialog.
 - Controls are 40px high by default; compact rail and segmented controls are
   36px. Selection and edit targets are 40×40px. The status rail is at least
   44px. The sidebar is 200px.
-- Library content caps at 1500px, Settings at 768px and the editor at 576px.
+- Library content caps at 1500px, Settings at 768px, the editor at 720px and the
+  artwork picker at 672px.
 - Settings sections are separated by 24px of vertical rhythm and a 1px divider,
   not by nesting.
 
@@ -393,15 +399,15 @@ The system is flat at rest. Depth comes from tonal layering and 1px borders:
 window → surface → raised, with sunken wells for search, the status rail and the
 fallback cover. There are no glows, coloured halos or zero-offset shadows.
 
-Translucency is used only as a quiet state tint, never as glass: the editor
-overlay is window at 85%, cover controls are sunken at 90%, list selection is
-accent at 10%, error surfaces are danger at 10%, and the Settings limitation
+Translucency is used only as a quiet state tint, never as glass: dialog
+overlays are window at 85–90%, cover controls are sunken at 90%, list selection
+is accent at 10%, error surfaces are danger at 10%, and the Settings limitation
 notice is warning at 5%. There is no backdrop blur.
 
 ### Shadow Vocabulary
 
 - **Dialog** (`0 18px 48px rgba(0, 0, 0, 0.5)`): The only shadow in the system,
-  used to lift the modal editor above the page.
+  used to lift the modal editor and artwork picker above the page.
 
 ### Named Rules
 
@@ -412,7 +418,8 @@ modal, where it communicates elevation rather than decoration.
 
 Corners are modest and functional: 4px for checkboxes, active filter segments and
 the selected-count chip; 6px for buttons, inputs, cards, navigation items, list
-surfaces and panels; 8px for the editor dialog and the empty-state icon well.
+surfaces and panels; 8px for the editor and artwork picker dialogs and the
+empty-state icon well.
 Borders are always 1px. Pills are not part of the system; no fully rounded
 buttons or navigation items.
 
@@ -542,18 +549,48 @@ secondary actions.
 
 ### Editor Dialog
 
-- **Shape:** 576px maximum width, raised graphite, 8px radius, 1px border and the
+- **Shape:** 720px maximum width, raised graphite, 8px radius, 1px border and the
   single dialog shadow. Maximum height is the viewport minus 32px; it scrolls.
-  The overlay is window at 85%, without blur.
+  The overlay is window at 85%, without blur. The body is a two-column grid:
+  fields on the left and a 200px artwork panel on the right, separated by a 1px
+  hairline.
 - **Header:** 18px title, one line of platform/manual context and one faint line
   of discovery reasons. Close is a 40px ghost icon button.
-- **Fields:** Display name, Executable, Working directory and Launch arguments.
-  The executable row pairs a monospace input with a `Browse` secondary button.
+- **Fields:** Display name, Executable, Working directory, Launch arguments and,
+  for Windows executables only, Steam compatibility. The executable row pairs a
+  monospace input with a `Browse` secondary button. Launch arguments and Steam
+  compatibility share one compact row. The compatibility select lists installed
+  Proton builds and custom tools; `Steam default` keeps the current Steam
+  behaviour.
+- **Artwork panel:** the 132×198px portrait preview is the dominant element, with
+  source and selected-count metadata above it. `Choose artwork` opens SteamGridDB;
+  `Use official artwork` loads the Steam Store's default portrait, wide, hero and
+  logo images for the exact title match. Both replace the saved local selection.
+  The panel notes that artwork is saved locally and not written to Steam.
 - **Footer:** `Remove manual selection` on the left for manual candidates;
   `Cancel` and primary `Save changes` on the right. Removal requires a second
   confirmation.
 - **Focus:** the title field receives focus; Tab is trapped; Escape closes;
-  focus returns to the invoking control.
+  focus returns to the invoking control. Loading an official match disables the
+  artwork actions and reports `Finding artwork…`.
+
+### Artwork Picker Dialog
+
+- **Shape:** 672px maximum width, raised graphite, 8px radius, 1px border and the
+  same dialog shadow. The body scrolls independently and the footer stays fixed.
+- **Match:** a 40px search field, a confirmed-match row with accent tint and a
+  quiet `Clear match` action, and a bounded result list of 40px rows. Matching is
+  explicit; a search hit never becomes the selected game automatically.
+- **Categories:** the five artwork categories use the 36px segmented-control
+  pattern. A selected category shows a small accent dot beside its label.
+- **Gallery:** thumbnail buttons use the sunken surface, one 1px border and the
+  category's aspect ratio. The chosen image gets an accent border and a 24px
+  accent check. A single 11px metadata line carries dimensions, style and author.
+- **Footer:** `Clear artwork` on the left when a saved selection exists; `Cancel`
+  and primary `Save artwork` on the right. Save is disabled until at least one
+  category is chosen.
+- **Focus:** the search field receives focus when the key is available; Tab is
+  trapped; Escape closes only the picker, and focus returns to `Choose artwork`.
 
 ### Settings Rows
 
@@ -563,6 +600,11 @@ secondary actions.
   header row for `Native Steam` or `Flatpak Steam`, the path and a quiet
   `Read only` label. Accounts sit in divided rows.
 - Scan roots use one divided surface with a destructive `Remove` action per row.
+- SteamGridDB credentials use one status row with a storage-aware shield badge
+  (`System keyring`, `Local file` or `Session only`), one password-style key
+  field, and `Save`, `Test`, `Replace` and `Clear` actions. The saved key is
+  never echoed back into the field. The file fallback carries a warning tint and
+  states that it is not encrypted at rest.
 - Diagnostics use a two-column definition grid with hairline dividers and a
   single-column fallback below 640px.
 - One bottom notice carries the read-only limitation; installation status labels
@@ -622,8 +664,9 @@ secondary actions.
 - **Do** use sentence case, one title line and one metadata line per card.
 - **Do** keep selection and edit targets at 40×40px, buttons and inputs at 40px,
   compact controls at 36px, and the status rail at 44px.
-- **Do** use the neutral cover slot with the gamepad-2 line icon until real
-  covers exist.
+- **Do** use the neutral cover slot with the gamepad-2 line icon when no
+  artwork is selected or an image fails to load; selected portrait artwork
+  replaces it.
 - **Do** keep the native OS title bar and the existing keyboard and focus
   behaviour.
 - **Do** move paths, confidence and discovery reasons into the editor.

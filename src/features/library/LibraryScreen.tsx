@@ -4,6 +4,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import { SearchField } from "../../components/SearchField";
+import { useCandidateArtwork } from "../artwork/useCandidateArtwork";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { Candidate } from "../../types/library";
@@ -80,6 +81,7 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
     scanError,
     notice,
   } = useLibrary(api);
+  const candidateArtwork = useCandidateArtwork(api);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [view, setView] = useState<LibraryView>("grid");
@@ -177,7 +179,8 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
     scanError ||
     folderError ||
     executableError ||
-    rootsError;
+    rootsError ||
+    candidateArtwork.error;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -370,6 +373,13 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
                   onRetry={() => void addFolder()}
                 />
               ) : null}
+              {candidateArtwork.error ? (
+                <ErrorBanner
+                  title="Artwork selections unavailable"
+                  message={candidateArtwork.error}
+                  onRetry={candidateArtwork.reload}
+                />
+              ) : null}
             </div>
           ) : null}
 
@@ -447,6 +457,7 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
                   <LibraryCard
                     key={candidate.id}
                     candidate={candidate}
+                    artwork={candidateArtwork.byCandidateId.get(candidate.id)}
                     selected={selected.has(candidate.id)}
                     onToggle={toggle}
                     onEdit={(value) => setEditingId(value.id)}
@@ -462,6 +473,7 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
                   <LibraryRow
                     key={candidate.id}
                     candidate={candidate}
+                    artwork={candidateArtwork.byCandidateId.get(candidate.id)}
                     selected={selected.has(candidate.id)}
                     onToggle={toggle}
                     onEdit={(value) => setEditingId(value.id)}
@@ -487,6 +499,8 @@ export function LibraryScreen({ api }: LibraryScreenProps) {
         <CandidateEditor
           api={api}
           candidate={editing}
+          artwork={candidateArtwork.byCandidateId.get(editing.id) ?? null}
+          onArtworkSaved={candidateArtwork.replace}
           onClose={() => setEditingId(null)}
           onSave={saveCandidate}
           onRemoveManual={removeManualCandidate}

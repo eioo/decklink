@@ -112,6 +112,7 @@ pub struct ScanCandidate {
     pub reasons: Vec<String>,
     pub status: CandidateStatus,
     pub launch_options: String,
+    pub compatibility_tool: Option<String>,
     pub manual: bool,
 }
 
@@ -231,6 +232,7 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>) -> Vec<ScanCandidate> {
                 reasons,
                 status: CandidateStatus::Discovered,
                 launch_options: String::new(),
+                compatibility_tool: None,
                 manual: false,
             });
         }

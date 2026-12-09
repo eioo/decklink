@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { MobileNav, NavRail } from "../components/NavRail";
+import { CatalogLoadingScreen } from "../features/catalog/CatalogLoadingScreen";
+import { useCatalogBootstrap } from "../features/catalog/useCatalogBootstrap";
 import { LibraryScreen } from "../features/library/LibraryScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { api as defaultApi } from "../lib/ipc";
@@ -14,6 +16,7 @@ type AppProps = {
 export function App({ api = defaultApi }: AppProps) {
   const [screen, setScreen] = useState<AppScreen>("library");
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const catalog = useCatalogBootstrap(api);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +58,14 @@ export function App({ api = defaultApi }: AppProps) {
           )}
         </main>
       </div>
+
+      {catalog.visible && catalog.status ? (
+        <CatalogLoadingScreen
+          status={catalog.status}
+          onRetry={catalog.retry}
+          onSkip={catalog.skip}
+        />
+      ) : null}
     </div>
   );
 }

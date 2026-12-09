@@ -20,6 +20,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Windows PE executable", "Folder and file names agree"],
       status: "discovered",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -33,6 +34,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Linux ELF executable", "Single plausible game binary"],
       status: "discovered",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -46,6 +48,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Linux ELF executable", "Executable already in Steam"],
       status: "in-steam",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -60,6 +63,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Windows PE executable", "Name contains spaces"],
       status: "discovered",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -73,6 +77,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Executable not readable", "Removable media may be unmounted"],
       status: "unavailable",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -86,6 +91,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Two executables have similar confidence", "Needs review"],
       status: "conflict",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -99,6 +105,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Linux ELF executable", "Folder and file names agree"],
       status: "discovered",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -112,6 +119,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Windows PE executable", "Unicode and space-safe path"],
       status: "discovered",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
     {
@@ -125,6 +133,7 @@ export const mockLibrary: LibrarySnapshot = {
       reasons: ["Linux ELF executable", "Single plausible game binary"],
       status: "discovered",
       launchOptions: "",
+      compatibilityTool: null,
       manual: false,
     },
   ],

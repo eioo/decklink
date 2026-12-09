@@ -20,6 +20,7 @@ export type Candidate = {
   reasons: string[];
   status: CandidateStatus;
   launchOptions: string;
+  compatibilityTool: string | null;
   manual: boolean;
 };
 
@@ -29,6 +30,7 @@ export type CandidateEdit = {
   executable: string;
   workingDirectory: string;
   launchOptions: string;
+  compatibilityTool: string;
 };
 
 export type SteamTarget = {

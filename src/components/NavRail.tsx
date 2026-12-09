@@ -15,7 +15,7 @@ const items: ReadonlyArray<{
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 
-function BrandMark({ className = "size-7" }: { className?: string }) {
+export function BrandMark({ className = "size-7" }: { className?: string }) {
   return (
     <span
       className={`flex shrink-0 items-center justify-center rounded-md border border-accent/25 bg-accent/10 text-accent ${className}`}

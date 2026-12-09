@@ -25,6 +25,8 @@ pub struct CandidateOverride {
     pub executable: String,
     pub working_directory: String,
     pub launch_options: String,
+    #[serde(default)]
+    pub compatibility_tool: Option<String>,
     pub kind: ExecutableKind,
     pub manual: bool,
 }
@@ -138,6 +140,7 @@ mod tests {
             executable: id.to_owned(),
             working_directory: "/games".to_owned(),
             launch_options: String::new(),
+            compatibility_tool: None,
             kind: ExecutableKind::LinuxElf,
             manual: false,
         }

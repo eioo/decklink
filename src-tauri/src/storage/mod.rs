@@ -1,5 +1,8 @@
 //! Versioned local persistence. Steam-owned files are never stored here.
 
+pub mod artwork_preferences;
+pub mod artwork_selections;
 pub mod atomic;
 pub mod candidate_overrides;
 pub mod scan_roots;
+pub mod steam_matches;

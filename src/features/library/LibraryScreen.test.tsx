@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
+import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
 import type { Candidate, CandidateEdit, LibrarySnapshot } from "../../types/library";
@@ -109,6 +110,7 @@ describe("LibraryScreen", () => {
       reasons: ["Manually selected executable"],
       status: "discovered",
       launchOptions: "",
+      compatibilityTool: null,
       manual: true,
     };
     const addManualExecutable = vi.fn(async () => ({
@@ -185,6 +187,134 @@ describe("LibraryScreen", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Saved Aster Prime.")).toBeInTheDocument();
     expect(dialog).not.toBeInTheDocument();
+  });
+
+  it("saves a Steam Play compatibility choice for Windows games only", async () => {
+    const user = userEvent.setup();
+    const updateCandidate = vi.fn(async (edit: CandidateEdit) => ({
+      ...mockLibrary,
+      candidates: mockLibrary.candidates.map((candidate) =>
+        candidate.id === edit.id
+          ? {
+              ...candidate,
+              compatibilityTool: edit.compatibilityTool || null,
+            }
+          : candidate,
+      ),
+    }));
+
+    render(<LibraryScreen api={createTestApi({ updateCandidate })} />);
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+
+    const compatibility = await screen.findByLabelText(/Steam compatibility/);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("option", { name: "Proton 9.0" }),
+      ).toBeInTheDocument(),
+    );
+    await user.selectOptions(compatibility, "proton_9");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(updateCandidate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "candidate-aster",
+          compatibilityTool: "proton_9",
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Edit Aster" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Edit Lanternfall" }));
+    expect(
+      screen.queryByLabelText(/Steam compatibility/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("applies official Steam Store artwork from the editor", async () => {
+    const user = userEvent.setup();
+    const official = mockOfficialArtwork("candidate-aster", "Aster");
+    const applyOfficialArtwork = vi.fn(async () => ({
+      kind: "applied" as const,
+      artworks: [official],
+    }));
+
+    render(<LibraryScreen api={createTestApi({ applyOfficialArtwork })} />);
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+    await user.click(
+      screen.getByRole("button", { name: "Use official artwork" }),
+    );
+
+    await waitFor(() =>
+      expect(applyOfficialArtwork).toHaveBeenCalledWith(
+        "candidate-aster",
+        "Aster",
+      ),
+    );
+    expect(
+      await screen.findByText("Steam Store · 4 images selected"),
+    ).toBeInTheDocument();
+  });
+
+  it("asks before using an ambiguous Steam catalog match", async () => {
+    const user = userEvent.setup();
+    const official = mockOfficialArtwork("candidate-aster", "Aster");
+    const applyOfficialArtwork = vi
+      .fn()
+      .mockResolvedValueOnce({
+        kind: "needsMatch" as const,
+        candidates: [
+          {
+            appId: 1145360,
+            name: "Aster",
+            score: 1,
+            reason: "Exact title",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        kind: "applied" as const,
+        artworks: [official],
+      });
+    const steamConfirmMatch = vi.fn(async () => {});
+
+    render(
+      <LibraryScreen
+        api={createTestApi({ applyOfficialArtwork, steamConfirmMatch })}
+      />,
+    );
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+    await user.click(
+      screen.getByRole("button", { name: "Use official artwork" }),
+    );
+
+    const chooser = await screen.findByRole("dialog", {
+      name: "Choose Steam match",
+    });
+    await user.click(
+      within(chooser).getByRole("button", { name: /App ID 1145360/ }),
+    );
+
+    await waitFor(() =>
+      expect(steamConfirmMatch).toHaveBeenCalledWith(
+        "candidate-aster",
+        1145360,
+      ),
+    );
+    expect(applyOfficialArtwork).toHaveBeenCalledTimes(2);
+    expect(
+      await screen.findByText("Steam Store · 4 images selected"),
+    ).toBeInTheDocument();
   });
 
   it("switches between the cover grid and compact list", async () => {

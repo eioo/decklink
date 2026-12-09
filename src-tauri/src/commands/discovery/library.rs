@@ -6,11 +6,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
 use crate::discovery::candidate::ScanCandidate;
+use crate::discovery::executable::ExecutableKind;
 use crate::discovery::library::merge_candidates;
 use crate::discovery::manual::{
     inspect_manual_executable, validate_launch_options, validate_title, validate_working_directory,
 };
 use crate::discovery::scanner::DiscoverySnapshot;
+use crate::steam::compatibility::validate_compatibility_tool;
 use crate::storage::candidate_overrides::{
     CandidateOverride, remove_candidate_override, upsert_candidate_override,
 };
@@ -42,6 +44,8 @@ pub struct CandidateEdit {
     pub executable: String,
     pub working_directory: String,
     pub launch_options: String,
+    #[serde(default)]
+    pub compatibility_tool: String,
 }
 
 #[tauri::command]
@@ -79,6 +83,7 @@ pub fn add_manual_executable(
             executable: manual.executable,
             working_directory: manual.working_directory,
             launch_options: String::new(),
+            compatibility_tool: None,
             kind: manual.kind,
             manual: true,
         },
@@ -103,6 +108,12 @@ pub fn update_candidate(
     let executable = inspect_manual_executable(Path::new(edit.executable.trim()))?;
     let working_directory = validate_working_directory(Path::new(edit.working_directory.trim()))?;
     let launch_options = validate_launch_options(&edit.launch_options)?;
+    let compatibility_tool = validate_compatibility_tool(&edit.compatibility_tool)?;
+    let compatibility_tool = if executable.kind == ExecutableKind::WindowsPe {
+        compatibility_tool
+    } else {
+        None
+    };
 
     let overrides = load_overrides(&app)?;
     let latest = latest_snapshot(&state)?;
@@ -124,6 +135,7 @@ pub fn update_candidate(
             executable: executable.executable,
             working_directory,
             launch_options,
+            compatibility_tool,
             kind: executable.kind,
             manual: current.manual,
         },
@@ -167,7 +179,10 @@ pub fn list_library(
     build_library(&app, &state)
 }
 
-fn build_library(app: &AppHandle, state: &DiscoveryState) -> Result<LibrarySnapshot, String> {
+pub(crate) fn build_library(
+    app: &AppHandle,
+    state: &DiscoveryState,
+) -> Result<LibrarySnapshot, String> {
     let latest = latest_snapshot(state)?;
     let overrides = load_overrides(app)?;
     let scan_candidates = latest

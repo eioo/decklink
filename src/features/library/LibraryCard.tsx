@@ -2,11 +2,13 @@ import { GameCover } from "../../components/GameCover";
 import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/StatusBadge";
 import type { Candidate } from "../../types/library";
+import type { CandidateArtwork } from "../../types/artwork";
 import { CandidateSelect } from "./CandidateSelect";
 import { isSelectable, kindLabel } from "./libraryFilters";
 
 type LibraryCardProps = {
   candidate: Candidate;
+  artwork?: CandidateArtwork | null;
   selected: boolean;
   onToggle: (candidate: Candidate) => void;
   onEdit: (candidate: Candidate) => void;
@@ -14,6 +16,7 @@ type LibraryCardProps = {
 
 export function LibraryCard({
   candidate,
+  artwork = null,
   selected,
   onToggle,
   onEdit,
@@ -37,7 +40,7 @@ export function LibraryCard({
           selected ? "border-accent" : "border-line hover:border-line-hover"
         }`}
       >
-        <GameCover candidate={candidate} />
+        <GameCover candidate={candidate} artwork={artwork} />
         <div className="absolute top-0 left-0">
           <CandidateSelect
             candidate={candidate}

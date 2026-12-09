@@ -1,8 +1,23 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { AppInfo, CandidateEdit, LibrarySnapshot } from "../../types/library";
+import type {
+  ArtworkAsset,
+  ArtworkCategory,
+  ArtworkGame,
+  ArtworkKeyStatus,
+  ArtworkPreferences,
+  CandidateArtwork,
+  OfficialArtworkOutcome,
+  OfficialArtworkSource,
+} from "../../types/artwork";
 import type { ScanJob, ScanRoot } from "../../types/discovery";
-import type { SteamOverview } from "../../types/steam";
+import type {
+  CompatibilityTool,
+  SteamCatalogStatus,
+  SteamOverview,
+  SteamResolution,
+} from "../../types/steam";
 import type { DeckLinkApi } from "./contract";
 import { createMockApi } from "./mock";
 
@@ -32,6 +47,51 @@ export const api: DeckLinkApi = {
       return mockApi.listSteamTargets();
     }
     return invoke<SteamOverview>("list_steam_targets");
+  },
+
+  async listCompatibilityTools(): Promise<CompatibilityTool[]> {
+    if (!isTauri()) {
+      return mockApi.listCompatibilityTools();
+    }
+    return invoke<CompatibilityTool[]>("list_compatibility_tools");
+  },
+
+  async steamCatalogStatus(): Promise<SteamCatalogStatus> {
+    if (!isTauri()) {
+      return mockApi.steamCatalogStatus();
+    }
+    return invoke<SteamCatalogStatus>("steam_catalog_status");
+  },
+
+  async steamCatalogRefresh(force = false): Promise<SteamCatalogStatus> {
+    if (!isTauri()) {
+      return mockApi.steamCatalogRefresh(force);
+    }
+    return invoke<SteamCatalogStatus>("steam_catalog_refresh", { force });
+  },
+
+  async steamResolveGame(
+    title: string,
+    gameKey?: string,
+  ): Promise<SteamResolution> {
+    if (!isTauri()) {
+      return mockApi.steamResolveGame(title, gameKey);
+    }
+    return invoke<SteamResolution>("steam_resolve_game", { title, gameKey });
+  },
+
+  async steamConfirmMatch(gameKey: string, appId: number): Promise<void> {
+    if (!isTauri()) {
+      return mockApi.steamConfirmMatch(gameKey, appId);
+    }
+    return invoke<void>("steam_confirm_match", { gameKey, appId });
+  },
+
+  async steamClearMatch(gameKey: string): Promise<void> {
+    if (!isTauri()) {
+      return mockApi.steamClearMatch(gameKey);
+    }
+    return invoke<void>("steam_clear_match", { gameKey });
   },
 
   async chooseScanFolder(): Promise<string | null> {
@@ -121,5 +181,104 @@ export const api: DeckLinkApi = {
       return mockApi.removeManualCandidate(id);
     }
     return invoke<LibrarySnapshot>("remove_manual_candidate", { id });
+  },
+
+  async getArtworkPreferences(): Promise<ArtworkPreferences> {
+    if (!isTauri()) {
+      return mockApi.getArtworkPreferences();
+    }
+    return invoke<ArtworkPreferences>("get_artwork_preferences");
+  },
+
+  async setOfficialArtworkSource(
+    source: OfficialArtworkSource,
+  ): Promise<ArtworkPreferences> {
+    if (!isTauri()) {
+      return mockApi.setOfficialArtworkSource(source);
+    }
+    return invoke<ArtworkPreferences>("set_official_artwork_source", { source });
+  },
+
+  async getArtworkKeyStatus(): Promise<ArtworkKeyStatus> {
+    if (!isTauri()) {
+      return mockApi.getArtworkKeyStatus();
+    }
+    return invoke<ArtworkKeyStatus>("get_artwork_key_status");
+  },
+
+  async setArtworkKey(key: string): Promise<ArtworkKeyStatus> {
+    if (!isTauri()) {
+      return mockApi.setArtworkKey(key);
+    }
+    return invoke<ArtworkKeyStatus>("set_artwork_key", { key });
+  },
+
+  async clearArtworkKey(): Promise<ArtworkKeyStatus> {
+    if (!isTauri()) {
+      return mockApi.clearArtworkKey();
+    }
+    return invoke<ArtworkKeyStatus>("clear_artwork_key");
+  },
+
+  async testArtworkKey(): Promise<void> {
+    if (!isTauri()) {
+      return mockApi.testArtworkKey();
+    }
+    return invoke<void>("test_artwork_key");
+  },
+
+  async searchArtworkGames(query: string): Promise<ArtworkGame[]> {
+    if (!isTauri()) {
+      return mockApi.searchArtworkGames(query);
+    }
+    return invoke<ArtworkGame[]>("search_artwork_games", { query });
+  },
+
+  async listArtwork(
+    gameId: number,
+    category: ArtworkCategory,
+  ): Promise<ArtworkAsset[]> {
+    if (!isTauri()) {
+      return mockApi.listArtwork(gameId, category);
+    }
+    return invoke<ArtworkAsset[]>("list_artwork", { gameId, category });
+  },
+
+  async applyOfficialArtwork(
+    candidateId: string,
+    title: string,
+  ): Promise<OfficialArtworkOutcome> {
+    if (!isTauri()) {
+      return mockApi.applyOfficialArtwork(candidateId, title);
+    }
+    return invoke<OfficialArtworkOutcome>("apply_official_artwork", {
+      candidateId,
+      title,
+    });
+  },
+
+  async listCandidateArtwork(): Promise<CandidateArtwork[]> {
+    if (!isTauri()) {
+      return mockApi.listCandidateArtwork();
+    }
+    return invoke<CandidateArtwork[]>("list_candidate_artwork");
+  },
+
+  async saveCandidateArtwork(
+    artwork: CandidateArtwork,
+  ): Promise<CandidateArtwork[]> {
+    if (!isTauri()) {
+      return mockApi.saveCandidateArtwork(artwork);
+    }
+    return invoke<CandidateArtwork[]>("save_candidate_artwork", { artwork });
+  },
+
+  async clearCandidateArtwork(
+    candidateId: string,
+  ): Promise<CandidateArtwork[]> {
+    if (!isTauri()) {
+      return mockApi.clearCandidateArtwork(candidateId);
+    }
+    return invoke<CandidateArtwork[]>("clear_candidate_artwork", { candidateId });
   },
 };

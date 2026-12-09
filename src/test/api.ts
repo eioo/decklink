@@ -1,6 +1,6 @@
 import type { DeckLinkApi } from "../lib/ipc/contract";
 import { mockLibrary } from "../lib/ipc/mockLibrary";
-import { mockSteamOverview } from "../lib/ipc/mockSteam";
+import { mockCompatibilityTools, mockSteamOverview } from "../lib/ipc/mockSteam";
 import type { ScanJob, ScanRoot } from "../types/discovery";
 import type { CandidateEdit, LibrarySnapshot } from "../types/library";
 
@@ -47,6 +47,10 @@ function libraryWithEditedCandidate(edit: CandidateEdit): LibrarySnapshot {
             executable: edit.executable,
             workingDirectory: edit.workingDirectory,
             launchOptions: edit.launchOptions,
+            compatibilityTool:
+              edit.compatibilityTool.trim().length > 0
+                ? edit.compatibilityTool
+                : null,
           }
         : candidate,
     ),
@@ -64,6 +68,41 @@ export function createTestApi(
     }),
     listLibrary: async () => mockLibrary,
     listSteamTargets: async () => mockSteamOverview,
+    listCompatibilityTools: async () => mockCompatibilityTools,
+    steamCatalogStatus: async () => ({
+      ready: true,
+      count: 250_000,
+      hash: "test",
+      checkedAt: new Date().toISOString(),
+      refreshing: false,
+      phase: "ready",
+      downloadedBytes: 1_600_000,
+      totalBytes: 1_600_000,
+      lastError: null,
+    }),
+    steamCatalogRefresh: async () => ({
+      ready: true,
+      count: 250_000,
+      hash: "test",
+      checkedAt: new Date().toISOString(),
+      refreshing: false,
+      phase: "ready",
+      downloadedBytes: 1_600_000,
+      totalBytes: 1_600_000,
+      lastError: null,
+    }),
+    steamResolveGame: async (title) => ({
+      kind: "matched",
+      method: "normalized",
+      candidate: {
+        appId: 1145360,
+        name: title,
+        score: 1,
+        reason: "Test match",
+      },
+    }),
+    steamConfirmMatch: async () => {},
+    steamClearMatch: async () => {},
     chooseScanFolder: async () => "/home/deck/Games",
     chooseExecutable: async () => "/home/deck/Games/Manual/Manual.exe",
     listScanRoots: async () => testRoots,
@@ -75,6 +114,21 @@ export function createTestApi(
     addManualExecutable: async () => mockLibrary,
     updateCandidate: async (edit) => libraryWithEditedCandidate(edit),
     removeManualCandidate: async () => mockLibrary,
+    getArtworkPreferences: async () => ({ officialSource: "steam" }),
+    setOfficialArtworkSource: async (source) => ({ officialSource: source }),
+    getArtworkKeyStatus: async () => ({
+      configured: false,
+      storage: "session",
+    }),
+    setArtworkKey: async () => ({ configured: true, storage: "session" }),
+    clearArtworkKey: async () => ({ configured: false, storage: "session" }),
+    testArtworkKey: async () => {},
+    searchArtworkGames: async () => [],
+    listArtwork: async () => [],
+    applyOfficialArtwork: async () => ({ kind: "applied", artworks: [] }),
+    listCandidateArtwork: async () => [],
+    saveCandidateArtwork: async (artwork) => [artwork],
+    clearCandidateArtwork: async () => [],
   };
 
   return { ...api, ...overrides };

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { createTestApi } from "../../test/api";
+import type { OfficialArtworkSource } from "../../types/artwork";
 import type { SteamOverview } from "../../types/steam";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -138,5 +139,121 @@ describe("SettingsScreen", () => {
       await screen.findByText(/No Steam installation found/),
     ).toBeInTheDocument();
     expect(listSteamTargets).toHaveBeenCalledTimes(2);
+  });
+
+  it("defaults official artwork to Steam and saves a different source", async () => {
+    const user = userEvent.setup();
+    const setOfficialArtworkSource = vi.fn(async (source: OfficialArtworkSource) => ({
+      officialSource: source,
+    }));
+
+    render(
+      <SettingsScreen
+        appInfo={appInfo}
+        api={createTestApi({ setOfficialArtworkSource })}
+      />,
+    );
+
+    const source = await screen.findByLabelText("Official artwork source");
+    expect(source).toHaveValue("steam");
+    await user.selectOptions(source, "steamgriddb");
+
+    await waitFor(() =>
+      expect(setOfficialArtworkSource).toHaveBeenCalledWith("steamgriddb"),
+    );
+    expect(source).toHaveValue("steamgriddb");
+  });
+
+  it("shows the cached Steam catalog size and refreshes it", async () => {
+    const user = userEvent.setup();
+    const refresh = vi.fn(async () => ({
+      ready: true,
+      count: 250_000,
+      hash: "test",
+      checkedAt: new Date().toISOString(),
+      refreshing: false,
+      phase: "ready" as const,
+      downloadedBytes: 1_600_000,
+      totalBytes: 1_600_000,
+      lastError: null,
+    }));
+
+    render(
+      <SettingsScreen
+        appInfo={appInfo}
+        api={createTestApi({ steamCatalogRefresh: refresh })}
+      />,
+    );
+
+    expect(await screen.findByText(/250,000 Steam games/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh now" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith(true));
+  });
+
+  it("discloses the owner-only file fallback", async () => {
+    render(
+      <SettingsScreen
+        appInfo={appInfo}
+        api={createTestApi({
+          getArtworkKeyStatus: async () => ({
+            configured: true,
+            storage: "file",
+          }),
+        })}
+      />,
+    );
+
+    expect(
+      await screen.findByText("Saved in an owner-only local file"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/not encrypted at rest/),
+    ).toBeInTheDocument();
+  });
+
+  it("saves and clears a persistent SteamGridDB key", async () => {
+    const user = userEvent.setup();
+    const setArtworkKey = vi.fn(async () => ({
+      configured: true,
+      storage: "keyring" as const,
+    }));
+    const clearArtworkKey = vi.fn(async () => ({
+      configured: false,
+      storage: "session" as const,
+    }));
+
+    render(
+      <SettingsScreen
+        appInfo={appInfo}
+        api={createTestApi({
+          getArtworkKeyStatus: async () => ({
+            configured: false,
+            storage: "session",
+          }),
+          setArtworkKey,
+          clearArtworkKey,
+        })}
+      />,
+    );
+
+    const input = await screen.findByLabelText("SteamGridDB API key");
+    await user.type(input, "0123456789abcdef0123456789abcdef");
+    await user.click(screen.getByRole("button", { name: "Save key" }));
+
+    await waitFor(() => {
+      expect(setArtworkKey).toHaveBeenCalledWith(
+        "0123456789abcdef0123456789abcdef",
+      );
+    });
+    expect(
+      await screen.findByText("Saved in the system keyring"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("System keyring")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear key" }));
+    await waitFor(() => expect(clearArtworkKey).toHaveBeenCalled());
+    expect(
+      await screen.findByText("SteamGridDB key cleared."),
+    ).toBeInTheDocument();
   });
 });

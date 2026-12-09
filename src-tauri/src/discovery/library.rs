@@ -37,6 +37,7 @@ fn apply_override(candidate: &mut ScanCandidate, edit: &CandidateOverride) {
     candidate.executable = edit.executable.clone();
     candidate.working_directory = edit.working_directory.clone();
     candidate.launch_options = edit.launch_options.clone();
+    candidate.compatibility_tool = edit.compatibility_tool.clone();
     candidate.kind = edit.kind;
     candidate.manual = edit.manual;
 
@@ -85,6 +86,7 @@ fn manual_candidate(edit: &CandidateOverride) -> ScanCandidate {
             CandidateStatus::Unavailable
         },
         launch_options: edit.launch_options.clone(),
+        compatibility_tool: edit.compatibility_tool.clone(),
         manual: true,
     }
 }
@@ -114,6 +116,7 @@ mod tests {
             reasons: vec!["Windows PE executable".to_owned()],
             status: CandidateStatus::Discovered,
             launch_options: String::new(),
+            compatibility_tool: None,
             manual: false,
         }
     }
@@ -125,6 +128,7 @@ mod tests {
             executable: executable.to_owned(),
             working_directory: working_directory.to_owned(),
             launch_options: "-windowed".to_owned(),
+            compatibility_tool: Some("proton_9".to_owned()),
             kind: ExecutableKind::WindowsPe,
             manual: false,
         }

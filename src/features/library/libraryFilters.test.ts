@@ -18,6 +18,7 @@ const candidates: Candidate[] = [
     reasons: [],
     status: "discovered",
     launchOptions: "",
+    compatibilityTool: null,
     manual: false,
   },
   {
@@ -31,6 +32,7 @@ const candidates: Candidate[] = [
     reasons: [],
     status: "in-steam",
     launchOptions: "",
+    compatibilityTool: null,
     manual: false,
   },
   {
@@ -44,6 +46,7 @@ const candidates: Candidate[] = [
     reasons: [],
     status: "conflict",
     launchOptions: "",
+    compatibilityTool: null,
     manual: false,
   },
 ];
