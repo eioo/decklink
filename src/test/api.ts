@@ -133,6 +133,12 @@ function libraryWithEditedCandidate(edit: CandidateEdit): LibrarySnapshot {
   };
 }
 
+function requireConfirm(confirm: boolean, action: string): void {
+  if (!confirm) {
+    throw new Error(`${action} requires explicit confirmation.`);
+  }
+}
+
 export function createTestApi(
   overrides: Partial<DeckLinkApi> = {},
 ): DeckLinkApi {
@@ -157,30 +163,49 @@ export function createTestApi(
     }),
     getSteamLiveStatus: async () => liveStatus,
     listLiveShortcuts: async () => liveShortcuts,
-    createLiveShortcut: async (draft) => importedShortcut(draft),
-    applyLiveArtwork: async (_candidateId, appId): Promise<LiveArtworkResult> => ({
+    createLiveShortcut: async (draft, confirm) => {
+      requireConfirm(confirm, "Creating a Steam shortcut");
+      return importedShortcut(draft);
+    },
+    applyLiveArtwork: async (
+      _candidateId,
       appId,
-      applied: [],
-      failed: [],
-      verified: true,
-      warnings: [],
-    }),
+      confirm,
+    ): Promise<LiveArtworkResult> => {
+      requireConfirm(confirm, "Applying Steam artwork");
+      return {
+        appId,
+        applied: [],
+        failed: [],
+        verified: true,
+        warnings: [],
+      };
+    },
     planOfflineImport: async (drafts) => offlinePlan(drafts),
-    applyOfflineImport: async (plan): Promise<OfflineImportOutcome> => ({
-      backupId: plan.shortcuts.length > 0 ? "test-backup" : null,
-      targetPath: plan.targetPath,
-      added: plan.shortcuts,
-      skipped: plan.skipped,
-      warnings: plan.warnings,
-    }),
+    applyOfflineImport: async (
+      plan,
+      confirm,
+    ): Promise<OfflineImportOutcome> => {
+      requireConfirm(confirm, "Offline import");
+      return {
+        backupId: plan.shortcuts.length > 0 ? "test-backup" : null,
+        targetPath: plan.targetPath,
+        added: plan.shortcuts,
+        skipped: plan.skipped,
+        warnings: plan.warnings,
+      };
+    },
     listImportBackups: async () => [],
-    restoreImportBackup: async (backupId) => ({
-      id: backupId,
-      createdAtMs: Date.now(),
-      targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
-      status: "restored",
-      hasOriginal: true,
-    }),
+    restoreImportBackup: async (backupId, confirm) => {
+      requireConfirm(confirm, "Restoring an import backup");
+      return {
+        id: backupId,
+        createdAtMs: Date.now(),
+        targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+        status: "restored",
+        hasOriginal: true,
+      };
+    },
     listCompatibilityTools: async () => mockCompatibilityTools,
     steamCatalogStatus: async () => ({
       ready: true,

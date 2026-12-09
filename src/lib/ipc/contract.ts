@@ -50,22 +50,24 @@ export type DeckLinkApi = {
   listLiveShortcuts(): Promise<LiveShortcutList>;
   createLiveShortcut(
     draft: LiveShortcutDraft,
+    confirm: boolean,
   ): Promise<LiveShortcutWriteResult>;
   applyLiveArtwork(
     candidateId: string,
     appId: number,
+    confirm: boolean,
   ): Promise<LiveArtworkResult>;
   planOfflineImport(
     drafts: OfflineShortcutDraft[],
   ): Promise<OfflineImportPlan>;
   applyOfflineImport(
     plan: OfflineImportPlan,
-    confirm?: boolean,
+    confirm: boolean,
   ): Promise<OfflineImportOutcome>;
   listImportBackups(): Promise<ImportBackupSummary[]>;
   restoreImportBackup(
     backupId: string,
-    confirm?: boolean,
+    confirm: boolean,
   ): Promise<ImportBackupSummary>;
   listCompatibilityTools(): Promise<CompatibilityTool[]>;
   steamCatalogStatus(): Promise<SteamCatalogStatus>;

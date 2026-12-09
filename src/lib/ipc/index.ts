@@ -91,26 +91,28 @@ export const api: DeckLinkApi = {
 
   async createLiveShortcut(
     draft: LiveShortcutDraft,
+    confirm: boolean,
   ): Promise<LiveShortcutWriteResult> {
     if (!isTauri()) {
-      return mockApi.createLiveShortcut(draft);
+      return mockApi.createLiveShortcut(draft, confirm);
     }
     return invoke<LiveShortcutWriteResult>("create_live_shortcut", {
-      draft: { ...draft, confirm: true },
+      draft: { ...draft, confirm },
     });
   },
 
   async applyLiveArtwork(
     candidateId: string,
     appId: number,
+    confirm: boolean,
   ): Promise<LiveArtworkResult> {
     if (!isTauri()) {
-      return mockApi.applyLiveArtwork(candidateId, appId);
+      return mockApi.applyLiveArtwork(candidateId, appId, confirm);
     }
     return invoke<LiveArtworkResult>("apply_live_artwork", {
       candidateId,
       appId,
-      confirm: true,
+      confirm,
     });
   },
 
@@ -125,7 +127,7 @@ export const api: DeckLinkApi = {
 
   async applyOfflineImport(
     plan: OfflineImportPlan,
-    confirm = true,
+    confirm: boolean,
   ): Promise<OfflineImportOutcome> {
     if (!isTauri()) {
       return mockApi.applyOfflineImport(plan, confirm);
@@ -145,7 +147,7 @@ export const api: DeckLinkApi = {
 
   async restoreImportBackup(
     backupId: string,
-    confirm = true,
+    confirm: boolean,
   ): Promise<ImportBackupSummary> {
     if (!isTauri()) {
       return mockApi.restoreImportBackup(backupId, confirm);

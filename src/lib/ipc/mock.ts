@@ -278,8 +278,16 @@ export function createMockApi(): DeckLinkApi {
 
     async createLiveShortcut(
       draft: LiveShortcutDraft,
+      confirm: boolean,
     ): Promise<LiveShortcutWriteResult> {
       await delay(MOCK_LATENCY_MS);
+      if (!confirm) {
+        throw {
+          code: "steam_shortcut_confirmation",
+          message: "Creating a Steam shortcut requires explicit confirmation.",
+          retryable: false,
+        };
+      }
       const duplicate = liveShortcuts.find(
         (shortcut) =>
           shortcut.appName.toLocaleLowerCase() ===
@@ -325,8 +333,16 @@ export function createMockApi(): DeckLinkApi {
     async applyLiveArtwork(
       candidateId: string,
       appId: number,
+      confirm: boolean,
     ): Promise<LiveArtworkResult> {
       await delay(MOCK_LATENCY_MS);
+      if (!confirm) {
+        throw {
+          code: "steam_artwork_confirmation",
+          message: "Applying Steam artwork requires explicit confirmation.",
+          retryable: false,
+        };
+      }
       const artwork = artworkSelections.find(
         (value) => value.candidateId === candidateId,
       );
@@ -393,7 +409,7 @@ export function createMockApi(): DeckLinkApi {
 
     async applyOfflineImport(
       plan: OfflineImportPlan,
-      confirm = true,
+      confirm: boolean,
     ): Promise<OfflineImportOutcome> {
       await delay(MOCK_LATENCY_MS);
       if (!confirm) {
@@ -465,7 +481,7 @@ export function createMockApi(): DeckLinkApi {
 
     async restoreImportBackup(
       backupId: string,
-      confirm = true,
+      confirm: boolean,
     ): Promise<ImportBackupSummary> {
       await delay(MOCK_LATENCY_MS);
       if (!confirm) {

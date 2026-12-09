@@ -72,6 +72,35 @@ describe("mock IPC", () => {
     });
   });
 
+  it("requires explicit confirmation for protected preview writes", async () => {
+    const api = createMockApi();
+    const draft = {
+      name: "Confirmation Test",
+      executable: "/home/deck/Games/Confirmation Test/game",
+      startDir: "/home/deck/Games/Confirmation Test",
+      launchOptions: "",
+      compatibilityTool: "",
+    };
+
+    await expect(api.createLiveShortcut(draft, false)).rejects.toMatchObject({
+      code: "steam_shortcut_confirmation",
+    });
+    await expect(
+      api.applyLiveArtwork("candidate-aster", 7, false),
+    ).rejects.toMatchObject({
+      code: "steam_artwork_confirmation",
+    });
+
+    const created = await api.createLiveShortcut(draft, true);
+    expect(created.verified).toBe(true);
+    expect(created.shortcut?.executable).toBe(draft.executable);
+
+    await api.applyOfficialArtwork("candidate-aster", "Aster");
+    const artwork = await api.applyLiveArtwork("candidate-aster", 7, true);
+    expect(artwork.verified).toBe(true);
+    expect(artwork.applied.length).toBeGreaterThan(0);
+  });
+
   it("plans, applies and restores a preview offline import", async () => {
     const api = createMockApi();
     const plan = await api.planOfflineImport([
