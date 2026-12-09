@@ -106,7 +106,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q18 — surface unreadable recovery journals
 - [ ] Q19 — split scanner and finalise
 - [ ] Q20 — parallelise/prefetch independent I/O
-- [x] Q21 — add CI gate and risky-write regression tests
+- [ ] Q21 — CI gate landed; risky-write regression tests remain
 - [x] Q22 — preserve ignored targets when changing launch target
 - [x] Q23 — prune selection and use the real count in the rail
 - [x] Q24 — roll back optimistic target changes on failure
