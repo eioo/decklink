@@ -56,6 +56,11 @@ impl VdfObject {
         &self.entries
     }
 
+    /// Appends a field while retaining file order. Duplicate keys are allowed.
+    pub fn push(&mut self, key: impl Into<String>, value: VdfValue) {
+        self.entries.push((key.into(), value));
+    }
+
     /// Returns the first entry with an exact key match.
     pub fn get(&self, key: &str) -> Option<&VdfValue> {
         self.entries
