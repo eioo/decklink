@@ -46,6 +46,28 @@ function formatScannedAt(value: string | null | undefined): string | null {
   return Number.isNaN(date.getTime()) ? null : scannedAtFormatter.format(date);
 }
 
+function pruneSelection(
+  selected: ReadonlySet<string>,
+  candidates: readonly Candidate[],
+): ReadonlySet<string> {
+  if (selected.size === 0) {
+    return selected;
+  }
+  const selectableIds = new Set(
+    candidates.filter(isSelectable).map((candidate) => candidate.id),
+  );
+  const next = new Set<string>();
+  let pruned = false;
+  for (const id of selected) {
+    if (selectableIds.has(id)) {
+      next.add(id);
+    } else {
+      pruned = true;
+    }
+  }
+  return pruned ? next : selected;
+}
+
 type LibraryView = "grid" | "list";
 
 const defaultCatalogStatus: SteamCatalogStatus = {
@@ -175,6 +197,14 @@ export function LibraryScreen({
         .filter((candidate): candidate is Candidate => candidate !== null),
     [visibleGroups],
   );
+  // Drop remembered ids as soon as their candidate disappears or stops being
+  // selectable, so a stale selection cannot keep Review import enabled.
+  const [selectionCandidates, setSelectionCandidates] = useState(candidates);
+  if (selectionCandidates !== candidates) {
+    setSelectionCandidates(candidates);
+    setSelected((previous) => pruneSelection(previous, candidates));
+  }
+
   const selectedCandidates = useMemo(
     () =>
       candidates.filter(
@@ -182,6 +212,7 @@ export function LibraryScreen({
       ),
     [candidates, selected],
   );
+
   const allVisibleSelected =
     visibleSelectable.length > 0 &&
     visibleSelectable.every((candidate) => selected.has(candidate.id));
@@ -303,16 +334,21 @@ export function LibraryScreen({
       return;
     }
 
+    const previousChoice = targetChoices[group.id];
+    const previousTargetId = group.target.id;
+    const previousTargetSelected = selected.has(previousTargetId);
+    const targetWasSelected = selected.has(target.id);
+
     setTargetChoices((previous) => ({
       ...previous,
       [group.id]: candidateId,
     }));
     setSelected((previous) => {
-      if (!previous.has(group.target.id)) {
+      if (!previous.has(previousTargetId)) {
         return previous;
       }
       const next = new Set(previous);
-      next.delete(group.target.id);
+      next.delete(previousTargetId);
       if (isSelectable(target)) {
         next.add(target.id);
       }
@@ -323,6 +359,12 @@ export function LibraryScreen({
     if (!installation) {
       return;
     }
+
+    // The visible group excludes ignored and auxiliary targets while helpers
+    // are hidden, so persist decisions from every candidate in the install.
+    const installationCandidates = candidates.filter(
+      (candidate) => candidate.installationId === installation.id,
+    );
 
     setTargetError(null);
     try {
@@ -336,7 +378,7 @@ export function LibraryScreen({
           kind: target.kind,
           title: target.title,
         },
-        alternativeTargetIds: group.targets
+        alternativeTargetIds: installationCandidates
           .filter(
             (candidate) =>
               candidate.id !== target.id &&
@@ -344,7 +386,7 @@ export function LibraryScreen({
               !candidate.ignored,
           )
           .map((candidate) => candidate.id),
-        ignoredTargetIds: group.targets
+        ignoredTargetIds: installationCandidates
           .filter((candidate) => candidate.ignored)
           .map((candidate) => candidate.id),
         appId: installation.identity.appId,
@@ -353,6 +395,31 @@ export function LibraryScreen({
         confirmed: !installation.provisional,
       });
     } catch (caught) {
+      setTargetChoices((previous) => {
+        if (previous[group.id] !== candidateId) {
+          return previous;
+        }
+        if (previousChoice === undefined) {
+          const next = { ...previous };
+          delete next[group.id];
+          return next;
+        }
+        return { ...previous, [group.id]: previousChoice };
+      });
+      setSelected((previous) => {
+        const next = new Set(previous);
+        if (previousTargetSelected) {
+          next.add(previousTargetId);
+        } else {
+          next.delete(previousTargetId);
+        }
+        if (targetWasSelected) {
+          next.add(target.id);
+        } else {
+          next.delete(target.id);
+        }
+        return next;
+      });
       setTargetError(
         errorMessage(caught, "Could not save the selected launch target."),
       );
@@ -816,7 +883,7 @@ export function LibraryScreen({
       </div>
 
       <LibraryStatusBar
-        selectedCount={selected.size}
+        selectedCount={selectedCandidates.length}
         onClear={() => {
           setSelected(new Set());
           setArtworkMessage(null);

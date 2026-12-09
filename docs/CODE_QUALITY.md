@@ -107,9 +107,9 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q19 — split scanner and finalise
 - [ ] Q20 — parallelise/prefetch independent I/O
 - [ ] Q21 — add CI gate and risky-write regression tests
-- [ ] Q22 — preserve ignored targets when changing launch target
-- [ ] Q23 — prune selection and use the real count in the rail
-- [ ] Q24 — roll back optimistic target changes on failure
+- [x] Q22 — preserve ignored targets when changing launch target
+- [x] Q23 — prune selection and use the real count in the rail
+- [x] Q24 — roll back optimistic target changes on failure
 - [ ] Q25 — require explicit confirmation for protected writes
 - [ ] Q26 — remove the `libraryRef` mirror
 - [ ] Q27 — wire real retry actions or label them Dismiss
