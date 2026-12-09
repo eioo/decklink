@@ -10,11 +10,24 @@ use serde::Serialize;
 pub const MAX_DELTA_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_GAMES: usize = 1_000_000;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CatalogGame {
-    pub app_id: u32,
-    pub name: String,
+macro_rules! catalog_game_fields {
+    ($( $field:ident : $type:ty ),* $(,)?) => {
+        #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+        #[serde(rename_all = "camelCase")]
+        pub struct CatalogGame {
+            $( pub $field: $type, )*
+        }
+
+        /// Canonical field schema used by the prepared-catalog cache header.
+        /// Generated from the same declaration as `CatalogGame`.
+        pub(crate) const CATALOG_GAME_SCHEMA: &[(&str, &str)] =
+            &[ $( (stringify!($field), stringify!($type)), )* ];
+    };
+}
+
+catalog_game_fields! {
+    app_id: u32,
+    name: String,
 }
 
 #[derive(Debug)]

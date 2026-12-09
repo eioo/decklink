@@ -8,14 +8,57 @@ use std::collections::{BTreeSet, HashMap};
 
 use sha2::{Digest, Sha256};
 
-use super::{CatalogIndex, Entry};
-use crate::catalog::format::{CatalogFormatError, MAX_GAMES};
+use super::{CatalogIndex, ENTRY_SCHEMA, Entry};
+use crate::catalog::format::{CATALOG_GAME_SCHEMA, CatalogFormatError, MAX_GAMES};
 
 const MAGIC: &[u8; 8] = b"DLKIDX01";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
+const SCHEMA_BYTES: usize = 32;
 const CHECKSUM_BYTES: usize = 32;
 const MAX_METADATA_ITEMS: usize = 1024;
-const HEADER_BYTES: usize = MAGIC.len() + 4 + 4 + 8 + CHECKSUM_BYTES;
+const SCHEMA_OFFSET: usize = MAGIC.len() + 4 + 4 + 8;
+const HEADER_BYTES: usize = SCHEMA_OFFSET + SCHEMA_BYTES + CHECKSUM_BYTES;
+
+const LOOKUP_SCHEMA: &[(&str, &str)] = &[
+    ("raw", "String"),
+    ("strict", "String"),
+    ("compact", "String"),
+    ("relaxed_compact", "String"),
+    ("values", "Vec<usize>"),
+];
+
+const INDEX_SCHEMA: &[(&str, &[(&str, &str)])] = &[
+    ("CatalogGame", CATALOG_GAME_SCHEMA),
+    ("Entry", ENTRY_SCHEMA),
+    ("Lookup", LOOKUP_SCHEMA),
+];
+
+/// Hash of the fields the binary payload actually serializes. It is generated
+/// from the field declarations rather than maintained by hand, so adding or
+/// changing a field rejects every cache written by the previous schema.
+fn schema_fingerprint() -> [u8; SCHEMA_BYTES] {
+    schema_fingerprint_for(INDEX_SCHEMA)
+}
+
+fn schema_fingerprint_for(sections: &[(&str, &[(&str, &str)])]) -> [u8; SCHEMA_BYTES] {
+    let mut hasher = Sha256::new();
+    hasher.update(b"decklink-prepared-index\0schema\0");
+    for (section, fields) in sections {
+        hasher.update((section.len() as u32).to_le_bytes());
+        hasher.update(section.as_bytes());
+        hasher.update((fields.len() as u32).to_le_bytes());
+        for (name, ty) in *fields {
+            hasher.update((name.len() as u32).to_le_bytes());
+            hasher.update(name.as_bytes());
+            hasher.update((ty.len() as u32).to_le_bytes());
+            hasher.update(ty.as_bytes());
+        }
+    }
+    let digest = hasher.finalize();
+    let mut fingerprint = [0u8; SCHEMA_BYTES];
+    fingerprint.copy_from_slice(&digest);
+    fingerprint
+}
 
 pub fn encode(index: &CatalogIndex) -> Vec<u8> {
     let mut payload = Vec::new();
@@ -52,6 +95,7 @@ pub fn encode(index: &CatalogIndex) -> Vec<u8> {
     put_u32(&mut output, VERSION);
     put_u32(&mut output, index.games.len() as u32);
     put_u64(&mut output, payload.len() as u64);
+    output.extend_from_slice(&schema_fingerprint());
     output.extend_from_slice(&checksum);
     output.extend_from_slice(&payload);
     output
@@ -76,6 +120,12 @@ pub fn decode(bytes: &[u8]) -> Result<CatalogIndex, CatalogFormatError> {
         ));
     }
     let payload_len = header.u64()? as usize;
+    let schema = header.bytes(SCHEMA_BYTES)?;
+    if schema != schema_fingerprint().as_slice() {
+        return Err(invalid(
+            "The prepared catalog cache uses an incompatible schema.",
+        ));
+    }
     let checksum = header.bytes(CHECKSUM_BYTES)?;
     if payload_len != bytes.len().saturating_sub(HEADER_BYTES) {
         return Err(invalid("The prepared catalog cache is incomplete."));
@@ -338,6 +388,37 @@ mod tests {
             decoded.resolve("Game 2 Deluxe"),
             SteamResolution::Matched { candidate, .. } if candidate.app_id == 77
         ));
+    }
+
+    #[test]
+    fn rejects_a_mismatched_schema() {
+        let mut bytes = encode(&fixture());
+        bytes[SCHEMA_OFFSET] ^= 1;
+        assert!(decode(&bytes).is_err());
+    }
+
+    #[test]
+    fn schema_fingerprint_changes_with_the_serialized_fields() {
+        let baseline = schema_fingerprint_for(INDEX_SCHEMA);
+
+        let mut extended = ENTRY_SCHEMA.to_vec();
+        extended.push(("release_year", "u16"));
+        let added = schema_fingerprint_for(&[
+            ("CatalogGame", CATALOG_GAME_SCHEMA),
+            ("Entry", &extended),
+            ("Lookup", LOOKUP_SCHEMA),
+        ]);
+        assert_ne!(baseline, added);
+
+        let mut retyped = ENTRY_SCHEMA.to_vec();
+        retyped[0] = ("app_id", "u64");
+        let changed = schema_fingerprint_for(&[
+            ("CatalogGame", CATALOG_GAME_SCHEMA),
+            ("Entry", &retyped),
+            ("Lookup", LOOKUP_SCHEMA),
+        ]);
+        assert_ne!(baseline, changed);
+        assert_ne!(added, changed);
     }
 
     #[test]

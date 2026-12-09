@@ -64,8 +64,21 @@ pub enum SteamResolution {
     CatalogUnavailable,
 }
 
-#[derive(Debug, Clone)]
-struct Entry {
+macro_rules! entry_fields {
+    ($( $field:ident : $type:ty ),* $(,)?) => {
+        #[derive(Debug, Clone)]
+        struct Entry {
+            $( $field: $type, )*
+        }
+
+        /// Canonical field schema used by the prepared-catalog cache header.
+        /// Generated from the same declaration as `Entry`; keep it that way.
+        pub(crate) const ENTRY_SCHEMA: &[(&str, &str)] =
+            &[ $( (stringify!($field), stringify!($type)), )* ];
+    };
+}
+
+entry_fields! {
     app_id: u32,
     name: String,
     strict: String,

@@ -100,7 +100,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q12 — remove or wire `filterCandidates`
 - [ ] Q13 — reuse `ErrorBanner`
 - [ ] Q14 — consolidate text/path normalisers
-- [ ] Q15 — schema-checked prepared catalog cache
+- [x] Q15 — schema-checked prepared catalog cache
 - [ ] Q16 — single credential-cache lock
 - [ ] Q17 — remove redundant confidence fields
 - [ ] Q18 — surface unreadable recovery journals
