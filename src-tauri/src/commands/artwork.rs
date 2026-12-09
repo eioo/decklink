@@ -5,7 +5,6 @@
 //! returned to the webview and never attached to image requests.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 
 use serde::Serialize;
@@ -44,12 +43,28 @@ use super::discovery::library::build_library;
 const KEY_MIN_LENGTH: usize = 16;
 const KEY_MAX_LENGTH: usize = 256;
 
+/// One snapshot of the in-process credential cache.
+///
+/// `key`, `storage` and `loaded` describe one state of the world and must
+/// always be written together under the `ArtworkState::credentials` lock:
+///
+/// - `loaded == false` means the lazy load has not run yet.
+/// - When `key` is `None`, `storage` is `CredentialStorage::Session`.
+/// - When `key` is `Some`, `storage` says where that key is persisted.
+#[derive(Default)]
+struct CredentialCache {
+    key: Option<String>,
+    storage: CredentialStorage,
+    loaded: bool,
+}
+
 #[derive(Default)]
 pub struct ArtworkState {
-    key: RwLock<Option<String>>,
-    storage: RwLock<CredentialStorage>,
-    credentials_lock: Mutex<()>,
-    credentials_loaded: AtomicBool,
+    credentials: RwLock<CredentialCache>,
+    /// Serialises the one-time lazy load with key writers. Kept separate from
+    /// `credentials` so no file or keyring I/O happens while holding the cache
+    /// lock.
+    credentials_init: Mutex<()>,
     selections_lock: Mutex<()>,
 }
 
@@ -115,22 +130,19 @@ pub fn set_artwork_key(
 ) -> Result<ArtworkKeyStatus, String> {
     let key = validate_key(&key)?;
     let _guard = state
-        .credentials_lock
+        .credentials_init
         .lock()
         .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
     let store = CredentialStore::new(credentials_path(&app)?);
     let storage = store.save(&key)?;
 
-    let mut current = state
-        .key
+    let mut cache = state
+        .credentials
         .write()
         .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
-    *current = Some(key);
-    *state
-        .storage
-        .write()
-        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())? = storage;
-    state.credentials_loaded.store(true, Ordering::Release);
+    cache.key = Some(key);
+    cache.storage = storage;
+    cache.loaded = true;
     Ok(ArtworkKeyStatus::new(true, storage))
 }
 
@@ -140,27 +152,24 @@ pub fn clear_artwork_key(
     state: State<'_, ArtworkState>,
 ) -> Result<ArtworkKeyStatus, String> {
     let _guard = state
-        .credentials_lock
+        .credentials_init
         .lock()
         .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
-    let storage = *state
-        .storage
+    let storage = state
+        .credentials
         .read()
-        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+        .storage;
     let store = CredentialStore::new(credentials_path(&app)?);
     store.clear(storage)?;
 
-    let mut key = state
-        .key
+    let mut cache = state
+        .credentials
         .write()
         .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
-    *key = None;
-    *state
-        .storage
-        .write()
-        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())? =
-        CredentialStorage::Session;
-    state.credentials_loaded.store(true, Ordering::Release);
+    cache.key = None;
+    cache.storage = CredentialStorage::Session;
+    cache.loaded = true;
     Ok(ArtworkKeyStatus::new(false, CredentialStorage::Session))
 }
 
@@ -586,23 +595,34 @@ async fn refresh_official_artwork(
 fn require_key(app: &AppHandle, state: &ArtworkState) -> Result<String, String> {
     ensure_credentials_loaded(app, state)?;
     state
-        .key
+        .credentials
         .read()
         .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+        .key
         .clone()
         .ok_or_else(|| "Add a SteamGridDB API key in Settings first.".to_owned())
 }
 
 fn ensure_credentials_loaded(app: &AppHandle, state: &ArtworkState) -> Result<(), String> {
-    if state.credentials_loaded.load(Ordering::Acquire) {
+    if state
+        .credentials
+        .read()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+        .loaded
+    {
         return Ok(());
     }
 
     let _guard = state
-        .credentials_lock
+        .credentials_init
         .lock()
         .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
-    if state.credentials_loaded.load(Ordering::Acquire) {
+    if state
+        .credentials
+        .read()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+        .loaded
+    {
         return Ok(());
     }
 
@@ -611,46 +631,34 @@ fn ensure_credentials_loaded(app: &AppHandle, state: &ArtworkState) -> Result<()
         .load()
         .map_err(|error| format!("Could not load the saved SteamGridDB key: {error}"))?;
 
-    let mut key = state
-        .key
-        .write()
-        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
-    let mut storage = state
-        .storage
-        .write()
-        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
-
-    match loaded {
+    let (key, storage) = match loaded {
         Some((value, source)) => {
             let value = validate_key(&value).map_err(|_| {
                 "The saved SteamGridDB key is invalid. Replace or clear it in Settings.".to_owned()
             })?;
-            *key = Some(value);
-            *storage = source;
+            (Some(value), source)
         }
-        None => {
-            *key = None;
-            *storage = CredentialStorage::Session;
-        }
-    }
+        None => (None, CredentialStorage::Session),
+    };
 
-    drop(storage);
-    drop(key);
-    state.credentials_loaded.store(true, Ordering::Release);
+    let mut cache = state
+        .credentials
+        .write()
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    cache.key = key;
+    cache.storage = storage;
+    cache.loaded = true;
     Ok(())
 }
 
 fn status(state: &ArtworkState) -> Result<ArtworkKeyStatus, String> {
-    let configured = state
-        .key
+    let cache = state
+        .credentials
         .read()
-        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
-        .is_some();
+        .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?;
+    let configured = cache.key.is_some();
     let storage = if configured {
-        *state
-            .storage
-            .read()
-            .map_err(|_| "The artwork credential lock is unavailable.".to_owned())?
+        cache.storage
     } else {
         CredentialStorage::Session
     };
@@ -738,5 +746,63 @@ mod tests {
         assert!(validate_key("short").is_err());
         assert!(validate_key("0123456789abcdef\n0123456789abcdef").is_err());
         assert!(validate_key(&"a".repeat(KEY_MAX_LENGTH + 1)).is_err());
+    }
+
+    #[test]
+    fn credential_cache_publishes_key_and_storage_together() {
+        use std::sync::Arc;
+
+        let state = Arc::new(ArtworkState::default());
+        {
+            let mut cache = state.credentials.write().expect("write lock");
+            cache.key = Some("a".repeat(KEY_MIN_LENGTH));
+            cache.storage = CredentialStorage::Keyring;
+            cache.loaded = true;
+        }
+
+        let writer = {
+            let state = Arc::clone(&state);
+            std::thread::spawn(move || {
+                for index in 0..5_000 {
+                    let (key, storage) = if index % 2 == 0 {
+                        ("a".repeat(KEY_MIN_LENGTH), CredentialStorage::Keyring)
+                    } else {
+                        ("b".repeat(KEY_MIN_LENGTH), CredentialStorage::File)
+                    };
+                    let mut cache = state.credentials.write().expect("write lock");
+                    cache.key = Some(key);
+                    cache.storage = storage;
+                }
+            })
+        };
+
+        for _ in 0..5_000 {
+            let cache = state.credentials.read().expect("read lock");
+            assert!(cache.loaded);
+            let key = cache.key.as_deref().expect("configured");
+            let expected = if key.starts_with('a') {
+                CredentialStorage::Keyring
+            } else {
+                CredentialStorage::File
+            };
+            assert_eq!(cache.storage, expected);
+        }
+
+        writer.join().expect("writer");
+    }
+
+    #[test]
+    fn status_reports_storage_from_the_same_snapshot_as_configured() {
+        let state = ArtworkState::default();
+        {
+            let mut cache = state.credentials.write().expect("write lock");
+            cache.key = Some("a".repeat(KEY_MIN_LENGTH));
+            cache.storage = CredentialStorage::File;
+            cache.loaded = true;
+        }
+
+        let status = status(&state).expect("status");
+        assert!(status.configured);
+        assert_eq!(status.storage, "file");
     }
 }

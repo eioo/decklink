@@ -101,7 +101,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q13 — reuse `ErrorBanner`
 - [ ] Q14 — consolidate text/path normalisers
 - [ ] Q15 — schema-checked prepared catalog cache
-- [ ] Q16 — single credential-cache lock
+- [x] Q16 — single credential-cache lock
 - [ ] Q17 — remove redundant confidence fields
 - [ ] Q18 — surface unreadable recovery journals
 - [ ] Q19 — split scanner and finalise
