@@ -14,6 +14,7 @@ use crate::discovery::manual::{
     inspect_manual_executable, validate_launch_options, validate_title, validate_working_directory,
 };
 use crate::steam::compatibility::validate_compatibility_tool;
+use crate::steam::identity::{executable_key, title_key};
 
 use super::connection;
 use super::discovery::CdpTarget;
@@ -337,8 +338,8 @@ async fn ensure_no_duplicate(
     let read = shortcuts::read(target).await?;
     let duplicate = read.shortcuts.into_iter().find(|shortcut| {
         Some(shortcut.app_id) != app_id
-            && shortcut.app_name.eq_ignore_ascii_case(&draft.name)
-            && shortcut.executable == draft.executable
+            && title_key(&shortcut.app_name) == title_key(&draft.name)
+            && executable_key(&shortcut.executable) == executable_key(&draft.executable)
     });
     if duplicate.is_some() {
         return Err(LiveError::new(

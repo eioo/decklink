@@ -4,10 +4,9 @@
 //! conflict that requires a different display title or an explicit update. The
 //! matcher never removes a candidate and never writes to Steam.
 
-use std::path::Path;
-
 use serde::Serialize;
 
+use crate::steam::identity::{executable_key, title_key};
 use crate::steam::targets::SteamShortcut;
 
 use super::candidate::{CandidateStatus, ScanCandidate};
@@ -41,9 +40,12 @@ pub fn match_shortcuts(
             continue;
         }
 
-        let candidate_paths = [path_key(&candidate.id), path_key(&candidate.executable)];
+        let candidate_paths = [
+            executable_key(&candidate.id),
+            executable_key(&candidate.executable),
+        ];
         if let Some(shortcut) = shortcuts.iter().find(|shortcut| {
-            let shortcut_path = path_key(&shortcut.executable);
+            let shortcut_path = executable_key(&shortcut.executable);
             !shortcut_path.is_empty()
                 && candidate_paths
                     .iter()
@@ -65,13 +67,13 @@ pub fn match_shortcuts(
             continue;
         }
 
-        let candidate_name = normalized_name(&candidate.title);
+        let candidate_name = title_key(&candidate.title);
         if candidate_name.is_empty() {
             continue;
         }
         if let Some(shortcut) = shortcuts
             .iter()
-            .find(|shortcut| normalized_name(&shortcut.app_name) == candidate_name)
+            .find(|shortcut| title_key(&shortcut.app_name) == candidate_name)
         {
             candidate.status = CandidateStatus::Conflict;
             push_reason(
@@ -109,44 +111,15 @@ fn push_reason(candidate: &mut ScanCandidate, reason: String) {
     }
 }
 
-fn normalized_name(value: &str) -> String {
-    value.trim().to_lowercase()
-}
-
-fn path_key(value: &str) -> String {
-    let value = value.trim();
-    let value = value
-        .strip_prefix('"')
-        .and_then(|value| value.strip_suffix('"'))
-        .unwrap_or(value);
-    if value.is_empty() {
-        return String::new();
-    }
-
-    if let Ok(canonical) = Path::new(value).canonicalize()
-        && let Some(text) = canonical.to_str()
-    {
-        return text.to_owned();
-    }
-
-    if is_windows_path(value) {
-        return value.replace('\\', "/").to_ascii_lowercase();
-    }
-
-    value.to_owned()
-}
-
-fn is_windows_path(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    (bytes.len() >= 2 && bytes[1] == b':') || value.starts_with("\\\\")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::discovery::executable::ExecutableKind;
     use crate::discovery::metadata::ExecutableMetadata;
     use crate::discovery::model::{Confidence, Engine, ExecutableRole};
+    use crate::steam::offline_import::duplicate_reason;
+    use crate::steam::shortcut_document::NewShortcut;
+    use crate::steam::shortcuts::Shortcut;
 
     fn candidate(id: &str, title: &str, executable: &str) -> ScanCandidate {
         ScanCandidate {
@@ -249,6 +222,79 @@ mod tests {
         );
 
         assert!(matches.is_empty());
+    }
+
+    fn stored_shortcut(app_id: u32, name: &str, executable: &str) -> Shortcut {
+        Shortcut {
+            order: "0".to_owned(),
+            app_id: Some(app_id),
+            app_name: name.to_owned(),
+            executable: executable.to_owned(),
+            start_dir: "/games".to_owned(),
+            icon: String::new(),
+            launch_options: String::new(),
+            tags: Vec::new(),
+            fields: crate::steam::binary_vdf::VdfObject::default(),
+        }
+    }
+
+    fn planned_shortcut(name: &str, executable: &str, app_id: u32) -> NewShortcut {
+        NewShortcut {
+            name: name.to_owned(),
+            executable: executable.to_owned(),
+            start_dir: "/games".to_owned(),
+            launch_options: String::new(),
+            stored_executable: format!("\"{executable}\""),
+            app_id,
+        }
+    }
+
+    #[test]
+    fn discovery_and_offline_planning_share_identity_keys() {
+        let mut candidates = vec![candidate(
+            "C:/Games/Aster/Aster.exe",
+            "ASTER",
+            "c:\\games\\aster\\aster.exe",
+        )];
+        let matches = match_shortcuts(
+            &mut candidates,
+            &[shortcut(7, "Aster", "\"C:\\Games\\Aster\\Aster.exe\"")],
+        );
+        assert_eq!(candidates[0].status, CandidateStatus::InSteam);
+        assert_eq!(matches[0].kind, ShortcutMatchKind::Executable);
+        assert_eq!(
+            duplicate_reason(
+                &[stored_shortcut(
+                    7,
+                    "Aster",
+                    "\"C:\\Games\\Aster\\Aster.exe\"",
+                )],
+                &planned_shortcut("  Aster  ", "c:\\games\\aster\\aster.exe", 99),
+            ),
+            Some("already_in_steam")
+        );
+
+        let mut candidates = vec![candidate(
+            "/games/Other/Other.exe",
+            "ÜNÏCODE QUEST",
+            "/games/Other/Other.exe",
+        )];
+        match_shortcuts(
+            &mut candidates,
+            &[shortcut(8, "Ünïcode Quest", "/games/Unicode/Game.exe")],
+        );
+        assert_eq!(candidates[0].status, CandidateStatus::Conflict);
+        assert_eq!(
+            duplicate_reason(
+                &[stored_shortcut(
+                    8,
+                    "Ünïcode Quest",
+                    "\"/games/Unicode/Game.exe\"",
+                )],
+                &planned_shortcut("  Ünïcode Quest  ", "/games/Other/Other.exe", 98,),
+            ),
+            Some("name_conflict")
+        );
     }
 
     #[test]

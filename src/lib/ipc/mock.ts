@@ -1,3 +1,4 @@
+import { executableKey, titleKey } from "../identity";
 import type {
   AppInfo,
   Candidate,
@@ -290,9 +291,9 @@ export function createMockApi(): DeckLinkApi {
       }
       const duplicate = liveShortcuts.find(
         (shortcut) =>
-          shortcut.appName.toLocaleLowerCase() ===
-            draft.name.trim().toLocaleLowerCase() &&
-          shortcut.executable === draft.executable.trim(),
+          titleKey(shortcut.appName) === titleKey(draft.name) &&
+          executableKey(shortcut.executable) ===
+            executableKey(draft.executable),
       );
       if (duplicate) {
         throw {
@@ -317,7 +318,8 @@ export function createMockApi(): DeckLinkApi {
       library = {
         ...library,
         candidates: library.candidates.map((candidate) =>
-          candidate.executable === shortcut.executable
+          executableKey(candidate.executable) ===
+          executableKey(shortcut.executable)
             ? { ...candidate, status: "in-steam" as const }
             : candidate,
         ),
@@ -375,15 +377,15 @@ export function createMockApi(): DeckLinkApi {
         const name = draft.name.trim();
         const existing = liveShortcuts.find(
           (shortcut) =>
-            shortcut.executable === executable ||
-            shortcut.appName.toLocaleLowerCase() === name.toLocaleLowerCase(),
+            executableKey(shortcut.executable) === executableKey(executable) ||
+            titleKey(shortcut.appName) === titleKey(name),
         );
         if (existing) {
           skipped.push({
             name,
             executable,
             reason:
-              existing.executable === executable
+              executableKey(existing.executable) === executableKey(executable)
                 ? "already_in_steam"
                 : "name_conflict",
           });
@@ -424,9 +426,9 @@ export function createMockApi(): DeckLinkApi {
         if (
           liveShortcuts.some(
             (shortcut) =>
-              shortcut.executable === planned.executable ||
-              shortcut.appName.toLocaleLowerCase() ===
-                planned.name.toLocaleLowerCase(),
+              executableKey(shortcut.executable) ===
+                executableKey(planned.executable) ||
+              titleKey(shortcut.appName) === titleKey(planned.name),
           )
         ) {
           continue;
@@ -448,7 +450,8 @@ export function createMockApi(): DeckLinkApi {
         library = {
           ...library,
           candidates: library.candidates.map((candidate) =>
-            candidate.executable === planned.executable
+            executableKey(candidate.executable) ===
+            executableKey(planned.executable)
               ? { ...candidate, status: "in-steam" as const }
               : candidate,
           ),
@@ -537,7 +540,7 @@ export function createMockApi(): DeckLinkApi {
         };
       }
       const candidate = mockLibrary.candidates.find(
-        (value) => value.title.toLocaleLowerCase() === title.trim().toLocaleLowerCase(),
+        (value) => titleKey(value.title) === titleKey(title),
       );
       return {
         kind: "matched",

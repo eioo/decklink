@@ -9,6 +9,7 @@ pub mod app_id;
 pub mod binary_vdf;
 pub mod compatibility;
 pub mod files;
+pub mod identity;
 pub mod live;
 pub mod login_users;
 pub mod offline_import;
