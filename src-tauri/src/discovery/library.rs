@@ -4,7 +4,8 @@ use std::path::Path;
 
 use crate::storage::candidate_overrides::CandidateOverride;
 
-use super::candidate::{CandidateStatus, Confidence, ScanCandidate};
+use super::candidate::{CandidateStatus, ScanCandidate};
+use super::model::{Confidence, Engine, ExecutableRole};
 
 pub fn merge_candidates(
     scan_candidates: &[ScanCandidate],
@@ -69,6 +70,8 @@ fn manual_candidate(edit: &CandidateOverride) -> ScanCandidate {
     ScanCandidate {
         id: edit.id.clone(),
         root_id: "manual".to_owned(),
+        installation_id: "manual".to_owned(),
+        installation_root: edit.working_directory.clone(),
         title: edit.title.clone(),
         executable: edit.executable.clone(),
         working_directory: edit.working_directory.clone(),
@@ -78,7 +81,16 @@ fn manual_candidate(edit: &CandidateOverride) -> ScanCandidate {
             .unwrap_or("")
             .to_owned(),
         kind: edit.kind,
+        role: ExecutableRole::GameBinary,
+        engine: Engine::Unknown,
+        recommended: true,
+        auxiliary: false,
         confidence: Confidence::High,
+        root_confidence: Confidence::High,
+        selection_confidence: Confidence::High,
+        identity_confidence: Confidence::Unknown,
+        launch_confidence: Confidence::High,
+        evidence: Vec::new(),
         reasons,
         status: if available {
             CandidateStatus::Discovered
@@ -107,12 +119,23 @@ mod tests {
         ScanCandidate {
             id: id.to_owned(),
             root_id: "/games".to_owned(),
+            installation_id: "aster".to_owned(),
+            installation_root: "/games/Aster".to_owned(),
             title: "Suggested".to_owned(),
             executable: id.to_owned(),
             working_directory: "/games".to_owned(),
             relative_path: "Aster/Aster.exe".to_owned(),
             kind: ExecutableKind::WindowsPe,
+            role: ExecutableRole::GameBinary,
+            engine: Engine::Unknown,
+            recommended: true,
+            auxiliary: false,
             confidence: Confidence::High,
+            root_confidence: Confidence::High,
+            selection_confidence: Confidence::High,
+            identity_confidence: Confidence::Unknown,
+            launch_confidence: Confidence::High,
+            evidence: Vec::new(),
             reasons: vec!["Windows PE executable".to_owned()],
             status: CandidateStatus::Discovered,
             launch_options: String::new(),

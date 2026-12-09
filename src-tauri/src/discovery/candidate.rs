@@ -1,7 +1,7 @@
-//! Ranking and presentation of discovered executables.
+//! Ranking and presentation of discovered installations and launch targets.
 //!
-//! Heuristics only suggest a title and confidence. They never discard a valid
-//! executable and never decide an import automatically.
+//! Heuristics only suggest a recommended target and confidence. They never
+//! discard a valid executable and never decide an import automatically.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -9,50 +9,12 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::executable::ExecutableKind;
-
-const HELPER_STEM_TOKENS: &[&str] = &[
-    "setup",
-    "install",
-    "uninstall",
-    "unins",
-    "redist",
-    "vcredist",
-    "dxsetup",
-    "directx",
-    "crashreport",
-    "crashpad",
-    "updater",
-    "update",
-    "benchmark",
-    "repair",
-];
-
-const HELPER_DIRECTORIES: &[&str] = &[
-    "redist",
-    "_commonredist",
-    "installer",
-    "installers",
-    "__installer",
-    "support",
-    "crashpad",
-    "dxsetup",
-];
-
-const GENERIC_STEMS: &[&str] = &[
-    "game",
-    "start",
-    "run",
-    "launch",
-    "launcher",
-    "play",
-    "main",
-    "app",
-    "application",
-    "client",
-    "bin",
-    "binary",
-    "index",
-];
+use super::grouping;
+pub use super::model::Confidence;
+use super::model::{Engine, Evidence, ExecutableRole, Installation};
+use super::roles::{
+    classify_role, clean_title, detect_engine, stem_matches_installation, wrapper_directory_match,
+};
 
 const GENERIC_DIRECTORIES: &[&str] = &[
     "bin",
@@ -82,14 +44,6 @@ const GENERIC_DIRECTORIES: &[&str] = &[
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum Confidence {
-    High,
-    Medium,
-    Low,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
 pub enum CandidateStatus {
     Discovered,
     InSteam,
@@ -103,12 +57,23 @@ pub struct ScanCandidate {
     /// Canonical executable path. Stable identity for comparisons.
     pub id: String,
     pub root_id: String,
+    pub installation_id: String,
+    pub installation_root: String,
     pub title: String,
     pub executable: String,
     pub working_directory: String,
     pub relative_path: String,
     pub kind: ExecutableKind,
+    pub role: ExecutableRole,
+    pub engine: Engine,
+    pub recommended: bool,
+    pub auxiliary: bool,
     pub confidence: Confidence,
+    pub root_confidence: Confidence,
+    pub selection_confidence: Confidence,
+    pub identity_confidence: Confidence,
+    pub launch_confidence: Confidence,
+    pub evidence: Vec<Evidence>,
     pub reasons: Vec<String>,
     pub status: CandidateStatus,
     pub launch_options: String,
@@ -125,8 +90,13 @@ pub(crate) struct CandidateDraft {
     pub working_directory: String,
     pub relative_path: String,
     pub kind: ExecutableKind,
-    pub name_match: bool,
-    pub helper_match: Option<&'static str>,
+    pub context: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FinalizedDiscovery {
+    pub candidates: Vec<ScanCandidate>,
+    pub installations: Vec<Installation>,
 }
 
 /// Builds a draft from a validated executable path. All paths must already be
@@ -145,13 +115,12 @@ pub(crate) fn build_draft(
     let working_directory_text = working_directory.to_str()?.to_owned();
     let executable_text = executable.to_str()?.to_owned();
     let id = canonical.to_str()?.to_owned();
-
-    let context = nearest_named_folder(working_directory, root);
-    let name_match = context
-        .as_deref()
-        .is_some_and(|folder| normalize(folder) == normalize(stem) && !normalize(stem).is_empty());
-    let title = suggested_title(stem, context.as_deref(), name_match);
-    let helper_match = helper_match(stem, relative_path);
+    let context = nearest_named_folder(working_directory, root).unwrap_or_default();
+    let title = if context.is_empty() {
+        clean_title(stem)
+    } else {
+        clean_title(&context)
+    };
 
     if file_name.is_empty() {
         return None;
@@ -165,70 +134,163 @@ pub(crate) fn build_draft(
         working_directory: working_directory_text,
         relative_path: relative_path.to_owned(),
         kind,
-        name_match,
-        helper_match,
+        context,
     })
 }
 
-/// Groups drafts by working directory and assigns confidence. Every valid
-/// executable is retained so users can choose an alternative.
-pub(crate) fn finalize(drafts: Vec<CandidateDraft>) -> Vec<ScanCandidate> {
+/// Groups drafts by physical installation, assigns roles and independent
+/// confidence dimensions, and selects one recommended target per installation.
+pub(crate) fn finalize(drafts: Vec<CandidateDraft>) -> FinalizedDiscovery {
+    let all_paths: Vec<String> = drafts
+        .iter()
+        .map(|draft| draft.relative_path.clone())
+        .collect();
     let mut groups: BTreeMap<String, Vec<CandidateDraft>> = BTreeMap::new();
+
     for draft in drafts {
-        groups
-            .entry(draft.working_directory.clone())
-            .or_default()
-            .push(draft);
+        let root = grouping::installation_root_for(&draft.relative_path, &all_paths);
+        groups.entry(root).or_default().push(draft);
     }
 
     let mut candidates = Vec::new();
+    let mut installations = Vec::new();
 
-    for (_, drafts) in groups {
-        let plausible = drafts
+    for (installation_root, drafts) in groups {
+        let installation_id = grouping::installation_id(&installation_root);
+        let title = grouping::root_title(&installation_root, clean_title);
+        let paths: Vec<String> = drafts
             .iter()
-            .filter(|draft| draft.helper_match.is_none())
-            .count();
+            .map(|draft| draft.relative_path.clone())
+            .collect();
+        let engine = detect_engine(&paths);
+        let root_confidence = if installation_root.contains("steamapps/common/")
+            || !installation_root.contains('/')
+        {
+            Confidence::High
+        } else {
+            Confidence::Medium
+        };
 
+        let mut analyzed = Vec::with_capacity(drafts.len());
         for draft in drafts {
-            let mut reasons = vec![kind_label(draft.kind).to_owned()];
-            let confidence = if let Some(token) = draft.helper_match {
-                reasons.push(format!(
-                    "Name suggests an installer, updater or redistributable ({token})"
-                ));
-                Confidence::Low
+            let (mut role, mut evidence) = classify_role(&draft.relative_path, &installation_root);
+            let stem = Path::new(&draft.relative_path)
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or(&draft.relative_path);
+            let parent = Path::new(&draft.relative_path)
+                .parent()
+                .and_then(|parent| parent.to_str())
+                .unwrap_or("");
+            let wrapper = if parent == installation_root {
+                wrapper_directory_match(stem, &installation_root, &all_paths)
             } else {
-                if draft.name_match {
-                    reasons.push("Folder and file names agree".to_owned());
-                } else if plausible > 1 {
-                    reasons.push(format!(
-                        "One of {plausible} plausible executables in this folder"
-                    ));
-                    reasons.push("Review the alternative executables".to_owned());
-                }
-
-                if plausible == 1 || draft.name_match {
-                    Confidence::High
-                } else {
-                    Confidence::Medium
-                }
+                None
             };
-
-            if plausible > 1 && draft.helper_match.is_none() && !draft.name_match {
-                reasons.push("Alternative executable in the same folder".to_owned());
+            if wrapper.is_some() && role.is_playable() {
+                role = ExecutableRole::BootstrapLauncher;
+                evidence.push(Evidence::positive(
+                    "wrapper",
+                    "Root executable matches a nested game directory",
+                    5,
+                ));
             }
 
-            let mut seen = std::collections::HashSet::new();
-            reasons.retain(|reason| seen.insert(reason.clone()));
+            let name_match = stem_matches_installation(stem, &title, &draft.context);
+            if name_match {
+                evidence.push(Evidence::positive("name", "Folder and file names agree", 4));
+            }
+            analyzed.push(AnalyzedDraft {
+                draft,
+                role,
+                evidence,
+                name_match,
+                wrapper_match: wrapper,
+            });
+        }
+
+        let playable_count = analyzed
+            .iter()
+            .filter(|draft| draft.role.is_playable())
+            .count();
+        let recommended_index = choose_recommended(&analyzed);
+        let candidate_start = candidates.len();
+
+        for (index, analyzed) in analyzed.into_iter().enumerate() {
+            let recommended = recommended_index == Some(index);
+            let auxiliary = analyzed.role.is_auxiliary();
+            let selection_confidence = if auxiliary {
+                Confidence::Low
+            } else if recommended && (analyzed.name_match || analyzed.wrapper_match.is_some()) {
+                Confidence::High
+            } else if playable_count == 1 {
+                Confidence::High
+            } else {
+                Confidence::Medium
+            };
+            let launch_confidence = if auxiliary {
+                Confidence::Low
+            } else if recommended && selection_confidence == Confidence::High {
+                Confidence::High
+            } else {
+                Confidence::Medium
+            };
+            let legacy_confidence = if auxiliary {
+                Confidence::Low
+            } else if recommended && selection_confidence == Confidence::High {
+                Confidence::High
+            } else {
+                Confidence::Medium
+            };
+
+            let mut reasons = vec![kind_label(analyzed.draft.kind).to_owned()];
+            if analyzed.role != ExecutableRole::GameBinary {
+                reasons.push(analyzed.role.label().to_owned());
+            }
+            if engine != Engine::Unknown {
+                reasons.push(format!("{} evidence", engine.label()));
+            }
+            for item in &analyzed.evidence {
+                if item.detail != "Executable is a plausible game binary" {
+                    reasons.push(item.detail.clone());
+                }
+            }
+            if analyzed.name_match {
+                reasons.push("Folder and file names agree".to_owned());
+            }
+            if playable_count > 1 && !analyzed.name_match {
+                reasons.push(format!(
+                    "One of {playable_count} plausible executables in this installation"
+                ));
+                reasons.push("Review the alternative executables".to_owned());
+            }
+            if recommended {
+                reasons.push("Recommended launch target".to_owned());
+            } else if auxiliary {
+                reasons.push("Hidden from the default recommendation".to_owned());
+            }
+            deduplicate(&mut reasons);
 
             candidates.push(ScanCandidate {
-                id: draft.id,
-                root_id: draft.root_id,
-                title: draft.title,
-                executable: draft.executable,
-                working_directory: draft.working_directory,
-                relative_path: draft.relative_path,
-                kind: draft.kind,
-                confidence,
+                id: analyzed.draft.id,
+                root_id: analyzed.draft.root_id,
+                installation_id: installation_id.clone(),
+                installation_root: installation_root.clone(),
+                title: title.clone(),
+                executable: analyzed.draft.executable,
+                working_directory: analyzed.draft.working_directory,
+                relative_path: analyzed.draft.relative_path,
+                kind: analyzed.draft.kind,
+                role: analyzed.role,
+                engine,
+                recommended,
+                auxiliary,
+                confidence: legacy_confidence,
+                root_confidence,
+                selection_confidence,
+                identity_confidence: Confidence::Unknown,
+                launch_confidence,
+                evidence: analyzed.evidence,
                 reasons,
                 status: CandidateStatus::Discovered,
                 launch_options: String::new(),
@@ -236,14 +298,98 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>) -> Vec<ScanCandidate> {
                 manual: false,
             });
         }
+
+        let group_candidates = &candidates[candidate_start..];
+        let recommended_target = recommended_index
+            .and_then(|index| group_candidates.get(index))
+            .map(|candidate| candidate.id.clone());
+        let targets = group_candidates
+            .iter()
+            .map(|candidate| candidate.id.clone())
+            .collect();
+        let launch_confidence = recommended_target
+            .as_ref()
+            .and_then(|id| {
+                group_candidates
+                    .iter()
+                    .find(|candidate| &candidate.id == id)
+                    .map(|candidate| candidate.launch_confidence)
+            })
+            .unwrap_or(Confidence::Unknown);
+        installations.push(Installation {
+            id: installation_id,
+            root_id: group_candidates
+                .first()
+                .map(|candidate| candidate.root_id.clone())
+                .unwrap_or_default(),
+            root: installation_root,
+            title,
+            engine,
+            root_confidence,
+            identity_confidence: Confidence::Unknown,
+            launch_confidence,
+            recommended_target,
+            targets,
+            evidence: vec![
+                format!("{} executable(s)", group_candidates.len()),
+                engine.label().to_owned(),
+            ],
+            provisional: true,
+        });
     }
 
     candidates.sort_by(|left, right| {
-        left.executable
-            .cmp(&right.executable)
+        right
+            .recommended
+            .cmp(&left.recommended)
             .then_with(|| left.title.cmp(&right.title))
+            .then_with(|| left.relative_path.cmp(&right.relative_path))
     });
-    candidates
+    installations.sort_by(|left, right| left.title.cmp(&right.title));
+
+    FinalizedDiscovery {
+        candidates,
+        installations,
+    }
+}
+
+struct AnalyzedDraft {
+    draft: CandidateDraft,
+    role: ExecutableRole,
+    evidence: Vec<Evidence>,
+    name_match: bool,
+    wrapper_match: Option<String>,
+}
+
+fn choose_recommended(drafts: &[AnalyzedDraft]) -> Option<usize> {
+    drafts
+        .iter()
+        .enumerate()
+        .filter(|(_, draft)| !draft.role.is_auxiliary())
+        .max_by(|(left_index, left), (right_index, right)| {
+            role_priority(left.role)
+                .cmp(&role_priority(right.role))
+                .then_with(|| left.name_match.cmp(&right.name_match))
+                .then_with(|| {
+                    left.wrapper_match
+                        .is_some()
+                        .cmp(&right.wrapper_match.is_some())
+                })
+                .then_with(|| right.draft.relative_path.cmp(&left.draft.relative_path))
+                .then_with(|| right_index.cmp(left_index))
+        })
+        .map(|(index, _)| index)
+}
+
+fn role_priority(role: ExecutableRole) -> u8 {
+    match role {
+        ExecutableRole::BootstrapLauncher => 5,
+        ExecutableRole::GameLauncher => 4,
+        ExecutableRole::GameBinary => 3,
+        ExecutableRole::AlternativeEdition => 2,
+        ExecutableRole::Unknown => 1,
+        _ => 0,
+    }
 }
 
 fn kind_label(kind: ExecutableKind) -> &'static str {
@@ -251,35 +397,6 @@ fn kind_label(kind: ExecutableKind) -> &'static str {
         ExecutableKind::WindowsPe => "Windows PE executable",
         ExecutableKind::LinuxElf => "Linux ELF executable",
     }
-}
-
-fn helper_match(stem: &str, relative_path: &str) -> Option<&'static str> {
-    let stem_lower = stem.to_ascii_lowercase();
-    if let Some(token) = HELPER_STEM_TOKENS
-        .iter()
-        .find(|token| stem_lower.contains(**token))
-    {
-        return Some(token);
-    }
-
-    let parent = Path::new(relative_path).parent()?;
-    parent.components().find_map(|component| {
-        let name = component.as_os_str().to_str()?.to_ascii_lowercase();
-        HELPER_DIRECTORIES
-            .iter()
-            .find(|token| name == **token)
-            .copied()
-    })
-}
-
-fn suggested_title(stem: &str, context: Option<&str>, name_match: bool) -> String {
-    if let Some(context) = context
-        && (name_match || is_generic_stem(stem))
-    {
-        return humanize(context);
-    }
-
-    humanize(stem)
 }
 
 fn nearest_named_folder(start: &Path, root: &Path) -> Option<String> {
@@ -302,13 +419,6 @@ fn nearest_named_folder(start: &Path, root: &Path) -> Option<String> {
     None
 }
 
-fn is_generic_stem(stem: &str) -> bool {
-    let normalized = normalize(stem);
-    GENERIC_STEMS
-        .iter()
-        .any(|candidate| normalize(candidate) == normalized)
-}
-
 fn is_generic_directory(name: &str) -> bool {
     let normalized = normalize(name);
     GENERIC_DIRECTORIES
@@ -324,46 +434,9 @@ fn normalize(value: &str) -> String {
         .collect()
 }
 
-fn humanize(value: &str) -> String {
-    let mut spaced = String::with_capacity(value.len() + 4);
-    let mut previous: Option<char> = None;
-
-    for character in value.chars() {
-        if character == '_' || character == '-' {
-            if !spaced.ends_with(' ') {
-                spaced.push(' ');
-            }
-            previous = Some(' ');
-            continue;
-        }
-
-        if character.is_uppercase()
-            && previous.is_some_and(|previous| previous.is_lowercase())
-            && !spaced.ends_with(' ')
-        {
-            spaced.push(' ');
-        }
-
-        spaced.push(character);
-        previous = Some(character);
-    }
-
-    let mut words = spaced.split_whitespace();
-    let Some(first) = words.next() else {
-        return value.to_owned();
-    };
-
-    let mut title = String::with_capacity(spaced.len());
-    let mut first_characters = first.chars();
-    if let Some(first_character) = first_characters.next() {
-        title.extend(first_character.to_uppercase());
-        title.push_str(first_characters.as_str());
-    }
-    for word in words {
-        title.push(' ');
-        title.push_str(word);
-    }
-    title
+fn deduplicate(reasons: &mut Vec<String>) {
+    let mut seen = std::collections::HashSet::new();
+    reasons.retain(|reason| seen.insert(reason.clone()));
 }
 
 #[cfg(test)]
@@ -382,53 +455,65 @@ mod tests {
         .expect("draft")
     }
 
+    fn finalize_paths(paths: &[&str]) -> FinalizedDiscovery {
+        let root = Path::new("/games");
+        finalize(
+            paths
+                .iter()
+                .map(|path| draft(&format!("/games/{path}"), path, root))
+                .collect(),
+        )
+    }
+
     #[test]
     fn suggests_titles_from_folders_and_file_names() {
-        let root = Path::new("/games");
+        let result = finalize_paths(&[
+            "Aster/Aster.exe",
+            "Velvet Comet/VelvetComet",
+            "Orbital Orchard/Game/orbitalorchard.exe",
+        ]);
 
-        assert_eq!(
-            draft("/games/Aster/Aster.exe", "Aster/Aster.exe", root).title,
-            "Aster"
+        assert!(
+            result
+                .candidates
+                .iter()
+                .any(|candidate| candidate.title == "Aster")
         );
-        assert_eq!(
-            draft(
-                "/games/Velvet Comet/VelvetComet",
-                "Velvet Comet/VelvetComet",
-                root
-            )
-            .title,
-            "Velvet Comet"
+        assert!(
+            result
+                .candidates
+                .iter()
+                .any(|candidate| candidate.title == "Velvet Comet")
         );
-        assert_eq!(
-            draft(
-                "/games/Orbital Orchard/Game/orbitalorchard.exe",
-                "Orbital Orchard/Game/orbitalorchard.exe",
-                root
-            )
-            .title,
-            "Orbital Orchard"
+        assert!(
+            result
+                .candidates
+                .iter()
+                .any(|candidate| candidate.title == "Orbital Orchard")
         );
     }
 
     #[test]
-    fn ranks_helper_executables_low_without_discarding_them() {
-        let root = Path::new("/games");
-        let candidates = finalize(vec![
-            draft("/games/Aster/Aster.exe", "Aster/Aster.exe", root),
-            draft("/games/Aster/unins000.exe", "Aster/unins000.exe", root),
-            draft(
-                "/games/Aster/redist/vc_redist.x64.exe",
-                "Aster/redist/vc_redist.x64.exe",
-                root,
-            ),
+    fn ranks_helper_executables_auxiliary_without_discarding_them() {
+        let result = finalize_paths(&[
+            "Aster/Aster.exe",
+            "Aster/unins000.exe",
+            "Aster/redist/vc_redist.x64.exe",
         ]);
 
-        assert_eq!(candidates.len(), 3);
-        assert_eq!(candidates[0].confidence, Confidence::High);
+        assert_eq!(result.candidates.len(), 3);
         assert!(
-            candidates
+            result
+                .candidates
                 .iter()
-                .filter(|candidate| candidate.confidence == Confidence::Low)
+                .any(|candidate| candidate.relative_path == "Aster/Aster.exe"
+                    && candidate.recommended)
+        );
+        assert!(
+            result
+                .candidates
+                .iter()
+                .filter(|candidate| candidate.auxiliary)
                 .count()
                 >= 2
         );
@@ -436,36 +521,67 @@ mod tests {
 
     #[test]
     fn keeps_alternatives_and_downgrades_ambiguous_choices() {
-        let root = Path::new("/games");
-        let candidates = finalize(vec![
-            draft("/games/Quest/quest.exe", "Quest/quest.exe", root),
-            draft("/games/Quest/other.exe", "Quest/other.exe", root),
-        ]);
+        let result = finalize_paths(&["Quest/quest.exe", "Quest/other.exe"]);
 
-        assert_eq!(candidates.len(), 2);
-        assert!(
-            candidates
+        assert_eq!(result.candidates.len(), 2);
+        assert_eq!(
+            result
+                .candidates
                 .iter()
-                .all(|candidate| candidate.confidence == Confidence::High
-                    || candidate.confidence == Confidence::Medium)
+                .filter(|candidate| candidate.recommended)
+                .count(),
+            1
         );
-        assert!(candidates.iter().any(|candidate| {
-            candidate
-                .reasons
-                .iter()
-                .any(|reason| reason.contains("Alternative executable"))
+        assert!(result.candidates.iter().any(|candidate| {
+            candidate.reasons.iter().any(|reason| {
+                reason.contains("Alternative executable")
+                    || reason.contains("plausible executables")
+            })
         }));
         assert!(
-            candidates
+            result
+                .candidates
                 .iter()
                 .any(|candidate| candidate.confidence == Confidence::Medium)
         );
     }
 
     #[test]
-    fn humanizes_separators_and_camel_case() {
-        assert_eq!(humanize("Copper_Armada"), "Copper Armada");
-        assert_eq!(humanize("VelvetComet"), "Velvet Comet");
-        assert_eq!(humanize("orbitalorchard"), "Eldenring");
+    fn detects_wrapper_launchers_and_keeps_the_inner_binary() {
+        let result =
+            finalize_paths(&["Obra Dinn/ObraDinn.exe", "Obra Dinn/Obra Dinn/ObraDinn.exe"]);
+
+        assert_eq!(result.installations.len(), 1);
+        assert!(
+            result
+                .candidates
+                .iter()
+                .any(
+                    |candidate| candidate.relative_path == "Obra Dinn/ObraDinn.exe"
+                        && candidate.role == ExecutableRole::BootstrapLauncher
+                        && candidate.recommended
+                )
+        );
+        assert!(
+            result
+                .candidates
+                .iter()
+                .any(|candidate| candidate.relative_path == "Obra Dinn/Obra Dinn/ObraDinn.exe")
+        );
+    }
+
+    #[test]
+    fn groups_steamapps_wrappers_under_the_game_directory() {
+        let result = finalize_paths(&[
+            "Wrapper/steamapps/common/Game/Game.exe",
+            "Wrapper/steamapps/common/Game/UnityCrashHandler64.exe",
+        ]);
+
+        assert_eq!(result.installations.len(), 1);
+        assert_eq!(
+            result.installations[0].root,
+            "Wrapper/steamapps/common/Game"
+        );
+        assert_eq!(result.installations[0].engine, Engine::Unity);
     }
 }

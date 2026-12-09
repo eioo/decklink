@@ -113,6 +113,8 @@ mod tests {
     use super::*;
     use crate::discovery::candidate::{CandidateStatus, Confidence, ScanCandidate};
     use crate::discovery::executable::ExecutableKind;
+    use crate::discovery::model::Engine;
+    use crate::discovery::model::ExecutableRole;
     use crate::discovery::scanner::ScanStats;
     use tempfile::TempDir;
 
@@ -123,18 +125,30 @@ mod tests {
             candidates: vec![ScanCandidate {
                 id: "/games/Aster/Aster.exe".to_owned(),
                 root_id: "/games".to_owned(),
+                installation_id: "aster".to_owned(),
+                installation_root: "/games/Aster".to_owned(),
                 title: "Aster".to_owned(),
                 executable: "/games/Aster/Aster.exe".to_owned(),
                 working_directory: "/games/Aster".to_owned(),
                 relative_path: "Aster/Aster.exe".to_owned(),
                 kind: ExecutableKind::WindowsPe,
+                role: ExecutableRole::GameBinary,
+                engine: Engine::Unknown,
+                recommended: true,
+                auxiliary: false,
                 confidence: Confidence::High,
+                root_confidence: Confidence::High,
+                selection_confidence: Confidence::High,
+                identity_confidence: Confidence::Unknown,
+                launch_confidence: Confidence::High,
+                evidence: Vec::new(),
                 reasons: vec!["Windows PE executable".to_owned()],
                 status: CandidateStatus::Discovered,
                 launch_options: String::new(),
                 compatibility_tool: None,
                 manual: false,
             }],
+            installations: Vec::new(),
             warnings: Vec::new(),
             truncated: false,
             cancelled: false,

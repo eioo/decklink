@@ -18,6 +18,7 @@ use crate::storage::scan_roots::ScanRoot;
 
 use super::candidate::{CandidateDraft, ScanCandidate, build_draft, finalize};
 use super::executable::detect_executable;
+use super::model::Installation;
 
 const MAX_WARNINGS: usize = 50;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
@@ -65,6 +66,7 @@ pub struct DiscoverySnapshot {
     pub scanned_at: String,
     pub root_ids: Vec<String>,
     pub candidates: Vec<ScanCandidate>,
+    pub installations: Vec<Installation>,
     pub warnings: Vec<String>,
     pub truncated: bool,
     pub cancelled: bool,
@@ -280,12 +282,14 @@ where
     progress.elapsed_ms = started.elapsed().as_millis() as u64;
     report(&progress);
 
+    let finalized = finalize(drafts);
     DiscoverySnapshot {
         scanned_at: OffsetDateTime::now_utc()
             .format(&Rfc3339)
             .unwrap_or_default(),
         root_ids: roots.iter().map(|root| root.id.clone()).collect(),
-        candidates: finalize(drafts),
+        candidates: finalized.candidates,
+        installations: finalized.installations,
         warnings: warnings.finish(),
         truncated: entry_limited || candidate_limited || depth_limited,
         cancelled,
