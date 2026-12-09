@@ -86,7 +86,7 @@ None of them are caught by the current tests.
 
 Check an item only when the fix and its regression test are merged.
 
-- [ ] Q1 — synchronise cached-library writes; unique temp names
+- [x] Q1 — synchronise cached-library writes; unique temp names
 - [ ] Q2 — one executable/title identity rule shared by Rust and preview
 - [x] Q3 — define candidate vs installation title precedence
 - [ ] Q4 — decompose `ImportReviewDialog`
@@ -826,3 +826,23 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
   correctness bug.
 - `docs/CODE_QUALITY.md` is a snapshot. Re-run the baseline checks and re-check
   the file-size map before starting the next milestone.
+
+### Additional findings from Q1
+
+- **Residual (accepted) limitation:** the snapshot lock serialises writes and
+  `write_atomic` now uses a per-call temp name, so two writers can no longer
+  corrupt or blend `library-snapshot.json`. It does not merge documents. A scan
+  snapshot is produced before the lock is taken; if identity validation writes
+  while that scan is running, the scan's later save is still a whole-document
+  last-writer-wins replacement and can drop the validation. Fixing that would
+  need a merge or version check on save, which is deliberately out of scope for
+  Q1.
+- **Identity validation is shadowed by the in-memory snapshot.**
+  `validate_steam_identities` writes the enriched snapshot only to
+  `library-snapshot.json`, but `build_library`/`current_snapshot` prefer the
+  in-memory job snapshot. The `listLibrary()` call after validation therefore
+  returns the pre-validation identity for the rest of the session, even though
+  the UI reports that PICS validated the App ID. The next scan also replaces the
+  cached document without the validated identity. Either update the latest
+  in-memory job snapshot under the same lock or make identity a first-class
+  merge input instead of cache-only state.

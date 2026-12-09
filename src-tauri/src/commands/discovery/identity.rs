@@ -7,11 +7,11 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 use crate::artwork::steam_store::{SteamPicsClient, SteamProductInfo};
 
-use super::{load_cached_snapshot, save_cached_snapshot};
+use super::{DiscoveryState, load_cached_snapshot, lock_snapshot, save_cached_snapshot};
 use crate::discovery::steam_validation::apply_products;
 use crate::storage::steam_pics::STEAM_PICS_CACHE_FILE_NAME;
 
@@ -65,6 +65,7 @@ pub struct ValidatedLaunchOption {
 #[tauri::command]
 pub async fn validate_steam_identities(
     app: AppHandle,
+    state: State<'_, DiscoveryState>,
     requests: Vec<SteamIdentityRequest>,
 ) -> Result<Vec<SteamIdentityValidation>, String> {
     if requests.is_empty() || requests.len() > MAX_REQUESTS {
@@ -94,6 +95,10 @@ pub async fn validate_steam_identities(
         .iter()
         .map(|request| (request.installation_id.clone(), request.app_id))
         .collect();
+    // The network fetch above is intentionally outside the snapshot lock. Only
+    // the read-modify-write of the cached library is serialised with the scan
+    // worker, so a slow PICS request never blocks a finished scan from saving.
+    let _guard = lock_snapshot(&state.snapshot_lock)?;
     if let Some(mut snapshot) = load_cached_snapshot(&app)? {
         for installation in &mut snapshot.installations {
             if let Some(app_id) = requested_app_ids.get(&installation.id) {
