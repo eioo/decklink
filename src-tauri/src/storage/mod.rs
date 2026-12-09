@@ -7,3 +7,4 @@ pub mod candidate_overrides;
 pub mod library_snapshot;
 pub mod scan_roots;
 pub mod steam_matches;
+pub mod steam_pics;

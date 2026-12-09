@@ -13,4 +13,6 @@ pub use client::{ArtworkError, SteamGridDbClient};
 pub use model::{
     ArtworkAsset, ArtworkCategory, ArtworkChoice, ArtworkGame, ArtworkProvider, CandidateArtwork,
 };
-pub use steam_store::{SteamStoreClient, SteamStoreMatch, StoreError, official_artwork};
+pub use steam_store::{
+    OfficialArtworkClient, SteamStoreClient, SteamStoreMatch, StoreError, official_artwork,
+};

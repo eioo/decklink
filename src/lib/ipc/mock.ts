@@ -14,6 +14,7 @@ import type {
   OfficialArtworkOutcome,
   OfficialArtworkSource,
 } from "../../types/artwork";
+import { artworkCategoryLabels } from "../../types/artwork";
 import type {
   DiscoverySnapshot,
   ScanJob,
@@ -22,7 +23,14 @@ import type {
 } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  LiveArtworkResult,
+  LiveShortcut,
+  LiveShortcutDraft,
+  LiveShortcutList,
+  LiveShortcutWriteResult,
   SteamCatalogStatus,
+  SteamCapabilities,
+  SteamLiveStatus,
   SteamOverview,
   SteamResolution,
 } from "../../types/steam";
@@ -113,6 +121,30 @@ function manualCandidate(path: string): Candidate {
   };
 }
 
+const liveCapabilities: SteamCapabilities = {
+  listShortcuts: true,
+  addShortcut: true,
+  updateShortcut: true,
+  removeShortcut: true,
+  listCompatibilityTools: true,
+  readCompatibilitySettings: true,
+  setCompatibilityTool: true,
+  resetCompatibilityTool: true,
+  setArtwork: true,
+  removeArtwork: true,
+};
+
+const previewLiveStatus: SteamLiveStatus = {
+  mode: "live",
+  steamRunning: true,
+  debuggingEnabled: true,
+  endpoint: "http://127.0.0.1:8080",
+  targetTitle: "SharedJSContext",
+  capabilities: liveCapabilities,
+  warnings: [],
+  message: "Steam live integration is ready.",
+};
+
 export function createMockApi(): DeckLinkApi {
   let roots = structuredClone(initialRoots);
   let library = structuredClone(mockLibrary);
@@ -121,6 +153,8 @@ export function createMockApi(): DeckLinkApi {
   let artworkKeyConfigured = false;
   let artworkSelections: CandidateArtwork[] = [];
   let artworkPreferences: ArtworkPreferences = { officialSource: "steam" };
+  let liveShortcuts: LiveShortcut[] = [];
+  let nextLiveAppId = 3_000_000_001;
   const confirmedSteamMatches = new Map<string, number>();
   const catalogStatus: SteamCatalogStatus = {
     ready: true,
@@ -163,7 +197,7 @@ export function createMockApi(): DeckLinkApi {
       return {
         name: "DeckLink",
         version: "0.1.0",
-        steamWritesEnabled: false,
+        steamWritesEnabled: true,
       };
     },
 
@@ -175,6 +209,93 @@ export function createMockApi(): DeckLinkApi {
     async listSteamTargets(): Promise<SteamOverview> {
       await delay(MOCK_LATENCY_MS);
       return structuredClone(mockSteamOverview);
+    },
+
+    async getSteamLiveStatus(): Promise<SteamLiveStatus> {
+      await delay(60);
+      return structuredClone(previewLiveStatus);
+    },
+
+    async listLiveShortcuts(): Promise<LiveShortcutList> {
+      await delay(60);
+      return {
+        endpoint: previewLiveStatus.endpoint ?? "",
+        targetTitle: previewLiveStatus.targetTitle ?? "",
+        shortcuts: structuredClone(liveShortcuts),
+        warnings: [],
+      };
+    },
+
+    async createLiveShortcut(
+      draft: LiveShortcutDraft,
+    ): Promise<LiveShortcutWriteResult> {
+      await delay(MOCK_LATENCY_MS);
+      const duplicate = liveShortcuts.find(
+        (shortcut) =>
+          shortcut.appName.toLocaleLowerCase() ===
+            draft.name.trim().toLocaleLowerCase() &&
+          shortcut.executable === draft.executable.trim(),
+      );
+      if (duplicate) {
+        throw {
+          code: "steam_shortcut_duplicate",
+          message:
+            "That executable is already in Steam with the same display name.",
+          retryable: false,
+        };
+      }
+
+      const appId = nextLiveAppId++;
+      const shortcut: LiveShortcut = {
+        appId,
+        appName: draft.name.trim(),
+        executable: draft.executable.trim(),
+        storedExecutable: `"${draft.executable.trim()}"`,
+        startDir: draft.startDir.trim(),
+        launchOptions: draft.launchOptions.trim(),
+        shortcutPath: "",
+      };
+      liveShortcuts = [...liveShortcuts, shortcut];
+      library = {
+        ...library,
+        candidates: library.candidates.map((candidate) =>
+          candidate.executable === shortcut.executable
+            ? { ...candidate, status: "in-steam" as const }
+            : candidate,
+        ),
+      };
+      return {
+        appId,
+        verified: true,
+        shortcut: structuredClone(shortcut),
+        warnings: [],
+      };
+    },
+
+    async applyLiveArtwork(
+      candidateId: string,
+      appId: number,
+    ): Promise<LiveArtworkResult> {
+      await delay(MOCK_LATENCY_MS);
+      const artwork = artworkSelections.find(
+        (value) => value.candidateId === candidateId,
+      );
+      if (!artwork || artwork.choices.length === 0) {
+        throw {
+          code: "steam_artwork_missing",
+          message: "No artwork is selected for this game.",
+          retryable: false,
+        };
+      }
+      return {
+        appId,
+        applied: artwork.choices.map(
+          (choice) => artworkCategoryLabels[choice.category],
+        ),
+        failed: [],
+        verified: true,
+        warnings: [],
+      };
     },
 
     async listCompatibilityTools(): Promise<CompatibilityTool[]> {

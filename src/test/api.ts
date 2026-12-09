@@ -3,6 +3,13 @@ import { mockLibrary } from "../lib/ipc/mockLibrary";
 import { mockCompatibilityTools, mockSteamOverview } from "../lib/ipc/mockSteam";
 import type { ScanJob, ScanRoot } from "../types/discovery";
 import type { CandidateEdit, LibrarySnapshot } from "../types/library";
+import type {
+  LiveArtworkResult,
+  LiveShortcutDraft,
+  LiveShortcutList,
+  LiveShortcutWriteResult,
+  SteamLiveStatus,
+} from "../types/steam";
 
 const testRoots: ScanRoot[] = [
   { id: "/home/deck/Games", path: "/home/deck/Games" },
@@ -36,6 +43,55 @@ const completedScan: ScanJob = {
   error: null,
 };
 
+const liveStatus: SteamLiveStatus = {
+  mode: "live",
+  steamRunning: true,
+  debuggingEnabled: true,
+  endpoint: "http://127.0.0.1:8080",
+  targetTitle: "SharedJSContext",
+  capabilities: {
+    listShortcuts: true,
+    addShortcut: true,
+    updateShortcut: true,
+    removeShortcut: true,
+    listCompatibilityTools: true,
+    readCompatibilitySettings: true,
+    setCompatibilityTool: true,
+    resetCompatibilityTool: true,
+    setArtwork: true,
+    removeArtwork: true,
+  },
+  warnings: [],
+  message: "Steam live integration is ready.",
+};
+
+const liveShortcuts: LiveShortcutList = {
+  endpoint: "http://127.0.0.1:8080",
+  targetTitle: "SharedJSContext",
+  shortcuts: [],
+  warnings: [],
+};
+
+function importedShortcut(
+  draft: LiveShortcutDraft,
+  appId = 3_000_000_001,
+): LiveShortcutWriteResult {
+  return {
+    appId,
+    verified: true,
+    shortcut: {
+      appId,
+      appName: draft.name,
+      executable: draft.executable,
+      storedExecutable: `"${draft.executable}"`,
+      startDir: draft.startDir,
+      launchOptions: draft.launchOptions,
+      shortcutPath: "",
+    },
+    warnings: [],
+  };
+}
+
 function libraryWithEditedCandidate(edit: CandidateEdit): LibrarySnapshot {
   return {
     ...mockLibrary,
@@ -64,10 +120,20 @@ export function createTestApi(
     getAppInfo: async () => ({
       name: "DeckLink",
       version: "0.1.0",
-      steamWritesEnabled: false,
+      steamWritesEnabled: true,
     }),
     listLibrary: async () => mockLibrary,
     listSteamTargets: async () => mockSteamOverview,
+    getSteamLiveStatus: async () => liveStatus,
+    listLiveShortcuts: async () => liveShortcuts,
+    createLiveShortcut: async (draft) => importedShortcut(draft),
+    applyLiveArtwork: async (_candidateId, appId): Promise<LiveArtworkResult> => ({
+      appId,
+      applied: [],
+      failed: [],
+      verified: true,
+      warnings: [],
+    }),
     listCompatibilityTools: async () => mockCompatibilityTools,
     steamCatalogStatus: async () => ({
       ready: true,

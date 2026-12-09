@@ -172,7 +172,8 @@ The shell is a full-height flex layout with a 200px sidebar, a precise header an
 toolbar, an independently scrolling library shelf and a persistent 44px status
 rail. The primary composition is 1280×800; the Tauri window minimum is 960×600.
 Settings are flat sections separated by whitespace and hairlines. The game
-editor is a compact modal. This build is read-only: safety, scan state and
+editor is a compact modal. Shortcut, compatibility and artwork writes go through
+a running Steam client after explicit confirmation: safety, scan state and
 selection live in one rail, and Settings carries one contextual notice.
 
 The token source of truth is the Tailwind `@theme` block in `src/styles.css`.
@@ -264,7 +265,7 @@ describe state.
 | Unavailable | `danger` | Red dot plus `Unavailable` |
 | Selected | `accent` | 1px card border, checked box, list tint, active filter text, selected nav icon |
 | Focus | `focus` | 2px outline with 2px offset |
-| Read-only | `fgFaint` | Shield icon plus `Read-only` |
+| Protected writes | `fgFaint` | Shield icon plus `Protected writes` |
 | Disabled | `fgFaint` | Buttons at 60% opacity, checkboxes at 40%, `not-allowed` cursor |
 | Error | `danger` | Danger border and tint, warning icon, explicit recovery action |
 
@@ -298,7 +299,8 @@ controls never do.
 
 - **Page title** (600, 20px, 1.4, -0.025em): Library and Settings. Tight
   tracking, no uppercase.
-- **Dialog title** (600, 18px, 1.556): The edit and artwork picker dialogs.
+- **Dialog title** (600, 18px, 1.556): The edit, artwork picker and import review
+  dialogs.
 - **Section title** (600, 16px, 1.5): Settings sections, empty-state headings and
   the DeckLink wordmark.
 - **Compact text** (400, 14px, 1.625): Empty-state descriptions and the compact
@@ -351,7 +353,8 @@ share the same raised surface, 8px radius and dialog shadow.
   36px. Selection and edit targets are 40×40px. The status rail is at least
   44px. The sidebar is 200px.
 - Library content caps at 1500px, Settings at 768px, the editor at 720px, the
-  artwork picker at 672px and the Steam match chooser at 480px.
+  artwork picker at 672px, import review at 640px and the Steam match chooser at
+  480px.
 - Settings sections are separated by 24px of vertical rhythm and a 1px divider,
   not by nesting.
 
@@ -370,7 +373,7 @@ the accent; text selection is accent at 32% with primary text.
 | 960×600 (window minimum) | 200px sidebar, four covers, header actions may wrap below the title |
 | 768–959px | sidebar remains; header and toolbar wrap; grid reflows by the 160px minimum |
 | below 768px | sidebar becomes a compact top bar with the mark, wordmark and visible nav labels |
-| below 640px | search becomes full width; `No Steam writes` and the secondary warning hide; diagnostics collapse to one column |
+| below 640px | search becomes full width; `Confirmation required` and the secondary warning hide; diagnostics collapse to one column |
 
 ### Steam Deck Compatibility
 
@@ -385,7 +388,7 @@ in WebKit on real hardware.
 
 ### Named Rules
 
-**The Rail Owns the Edge Rule.** Read-only state, scan progress, warnings and
+**The Rail Owns the Edge Rule.** Write protection, scan progress, warnings and
 selection live in the bottom status rail. It is in normal flow and never floats
 over content.
 
@@ -464,8 +467,8 @@ secondary actions.
   secondary and ghost gain a surface fill and primary text.
 - **Focus:** the global 2px `focus` outline with a 2px offset.
 - **Disabled:** 60% opacity with faint text; a disabled primary also swaps its
-  fill to raised. The disabled `Review import` keeps a title explaining that
-  import is not implemented.
+  fill to raised. A disabled `Review import` keeps a title explaining that a new
+  game must be selected or saved artwork is still loading.
 - **Copy:** sentence case; no uppercase transforms.
 
 ### Search and Inputs
@@ -542,8 +545,8 @@ secondary actions.
 
 - **Shape:** full-width, at least 44px high, sunken background, 1px top border
   and 11px text. Horizontal padding is 16px, rising to 24px at `md`.
-- **Left:** shield icon, `Read-only`, and `No Steam writes`. The helper text
-  hides below 640px; the shield and `Read-only` remain.
+- **Left:** shield icon, `Protected writes`, and `Confirmation required`. The
+  helper text hides below 640px; the shield and `Protected writes` remain.
 - **Middle:** scan counts, the latest notice, warnings or the last scan time.
   Warnings are amber and may sit beside the notice without replacing it. Scan
   progress reports folder, file and candidate counts, never a fake percentage.
@@ -552,9 +555,10 @@ secondary actions.
   `Retry`; it never blocks the library or shortcut-only use.
 - **Right:** a raised selected-count chip with tabular numerals, a compact
   `Clear` ghost button when nonzero, `Apply official artwork` for the current
-  selection, and a disabled compact `Review import` secondary button with a
-  title explaining that import is not implemented. Bulk artwork reports how many
-  games were applied, which titles were ambiguous and which failed.
+  selection, and a compact `Review import` secondary button. Review import is
+  disabled until a new game is selected and saved artwork finishes loading. Bulk
+  artwork reports how many games were applied, which titles were ambiguous and
+  which failed.
 - **Live regions:** the message, catalog status and selection count use
   `aria-live="polite"`.
 
@@ -580,7 +584,7 @@ secondary actions.
   loading its portrait, wide, hero and logo images; SteamGridDB chooses one
   official-style asset per category. Both replace the saved local selection.
   `Delete artwork` removes the saved local selection without touching Steam.
-  The panel notes that artwork is saved locally and not written to Steam.
+  The panel notes that saved artwork is applied after the shortcut is created.
 - **Footer:** `Remove manual selection` on the left for manual candidates;
   `Cancel` and primary `Save changes` on the right. Removal requires a second
   confirmation.
@@ -619,6 +623,35 @@ secondary actions.
   category is chosen.
 - **Focus:** the search field receives focus when the key is available; Tab is
   trapped; Escape closes only the picker, and focus returns to `Choose artwork`.
+
+### Import Review Dialog
+
+- **Shape:** 640px maximum width, raised graphite, 8px radius, 1px border and the
+  same dialog shadow. The body scrolls independently and the footer stays fixed.
+- **Purpose:** review the selected games, skip shortcuts Steam already knows,
+  confirm the live client, then add the remaining shortcuts one at a time while
+  saved artwork downloads and applies with bounded concurrency. Steam stays open
+  throughout.
+- **Readiness:** the dialog checks live status and existing shortcuts first. It
+  shows `Live Steam` with the target title, or the exact reason changes are
+  unavailable and a `Check again` action. A duplicate executable reads `Already
+  in Steam`; a duplicate display name reads `Name already in Steam`.
+- **Rows:** an 8px cover thumbnail, the title, platform and a per-item state:
+  `Ready`, `Adding…`, `Added`, `Added with warnings`, `Not added` or a duplicate
+  state. A failed row shows the Steam error in red.
+- **Artwork:** saved portrait, wide, hero, logo and icon selections are applied
+  after each shortcut is verified. Official Steam artwork includes the game's
+  real icon; DeckLink does not generate an icon from a logo or cover. Warnings
+  are deduplicated and shown once below the list, not under every affected row.
+  A failed artwork slot adds a warning but never removes the shortcut.
+- **Footer:** `Cancel` or `Close` on the left; `Update artwork for N games`
+  when an executable match already exists and has saved art; `Retry failed` when
+  a shortcut failed; primary `Add N games to Steam` or `Done` on the right. A
+  determinate progress bar above the footer reports finished games out of the
+  batch; it is indeterminate until the first game finishes. The batch summary
+  and progress copy appear once in the footer. Adding is disabled while the
+  client check runs, importing is in progress or nothing new is ready. Updating
+  artwork never creates a second shortcut.
 
 ### Catalog Status
 
@@ -660,8 +693,8 @@ secondary actions.
   states that it is not encrypted at rest.
 - Diagnostics use a two-column definition grid with hairline dividers and a
   single-column fallback below 640px.
-- One bottom notice carries the read-only limitation; installation status labels
-  and the disabled Steam-writes value are data, not repeated banners.
+- One bottom notice carries the live-import limitation; installation status
+  labels and the enabled Steam-writes value are data, not repeated banners.
 
 ### Empty States and Errors
 
@@ -712,8 +745,8 @@ secondary actions.
   mark.
 - **Do** keep the 160px minimum grid and show five covers at 1280px and four at
   960px.
-- **Do** keep the status rail in normal flow and consolidate read-only, scan and
-  selection state there.
+- **Do** keep the status rail in normal flow and consolidate write protection,
+  scan and selection state there.
 - **Do** use sentence case, one title line and one metadata line per card.
 - **Do** keep selection and edit targets at 40×40px, buttons and inputs at 40px,
   compact controls at 36px, and the status rail at 44px.
@@ -737,15 +770,17 @@ secondary actions.
 - **Don't** use full paths, confidence labels or reason chips on library cards.
 - **Don't** use colour alone to communicate status.
 - **Don't** float the status rail over content or hide recovery actions.
-- **Don't** repeat the read-only warning in the header, sidebar and every panel.
-- **Don't** fake window controls or imply that this build writes to Steam.
+- **Don't** repeat the write-protection notice in the header, sidebar and every
+  panel.
+- **Don't** fake window controls or imply that this build writes to Steam without
+  an explicit confirmation.
 - **Don't** enlarge the library into a marketing-card grid or hide card titles to
   make covers bigger.
 - **Don't** make actions hover-only or shrink targets below 40px.
 - **Don't** exceed the established radius scale, thicken borders, or add shadows
   outside the dialog.
 - **Don't** invent scan percentages, confidence scores or import behaviour that
-  the read-only build does not implement.
+  the current build does not implement.
 - **Don't** add font or icon dependencies; icons are authored inline SVG in the
   shared 1.6px stroke system.
 - **Don't** redesign or reinterpret the established visual direction without an

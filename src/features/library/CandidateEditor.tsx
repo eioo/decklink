@@ -451,7 +451,7 @@ export function CandidateEditor({
                         onChange={(event) =>
                           setCompatibilityTool(event.currentTarget.value)
                         }
-                        title="Saved with this game. This build does not write compatibility settings to Steam."
+                        title="Saved with this game and applied when the shortcut is imported into the running Steam client."
                       >
                         <option value="">Steam default</option>
                         {compatibilityOptions.map((tool) => (

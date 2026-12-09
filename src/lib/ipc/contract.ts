@@ -12,7 +12,12 @@ import type {
 import type { ScanJob, ScanRoot } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  LiveArtworkResult,
+  LiveShortcutDraft,
+  LiveShortcutList,
+  LiveShortcutWriteResult,
   SteamCatalogStatus,
+  SteamLiveStatus,
   SteamOverview,
   SteamResolution,
 } from "../../types/steam";
@@ -26,6 +31,15 @@ export type DeckLinkApi = {
   getAppInfo(): Promise<AppInfo>;
   listLibrary(): Promise<LibrarySnapshot>;
   listSteamTargets(): Promise<SteamOverview>;
+  getSteamLiveStatus(): Promise<SteamLiveStatus>;
+  listLiveShortcuts(): Promise<LiveShortcutList>;
+  createLiveShortcut(
+    draft: LiveShortcutDraft,
+  ): Promise<LiveShortcutWriteResult>;
+  applyLiveArtwork(
+    candidateId: string,
+    appId: number,
+  ): Promise<LiveArtworkResult>;
   listCompatibilityTools(): Promise<CompatibilityTool[]>;
   steamCatalogStatus(): Promise<SteamCatalogStatus>;
   steamCatalogRefresh(force?: boolean): Promise<SteamCatalogStatus>;

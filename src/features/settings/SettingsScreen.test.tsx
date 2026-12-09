@@ -33,7 +33,7 @@ function apiWith(
 const appInfo = {
   name: "DeckLink",
   version: "0.1.0",
-  steamWritesEnabled: false,
+  steamWritesEnabled: true,
 };
 
 describe("SettingsScreen", () => {

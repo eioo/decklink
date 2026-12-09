@@ -1,3 +1,4 @@
+import { ProgressBar } from "../../components/ProgressBar";
 import type { SteamCatalogStatus } from "../../types/steam";
 import { catalogPhaseLabel, formatBytes } from "./catalogFormat";
 
@@ -32,24 +33,14 @@ export function CatalogProgress({ status }: CatalogProgressProps) {
       </div>
 
       {status.phase === "error" ? null : (
-        <div
-          role="progressbar"
-          aria-label="Steam catalog progress"
-          aria-valuemin={0}
-          aria-valuemax={determinate ? 100 : undefined}
-          aria-valuenow={determinate ? percent ?? 0 : undefined}
-          aria-valuetext={valueText}
-          className="mt-2 h-1.5 overflow-hidden rounded-sm bg-sunken"
-        >
-          {determinate ? (
-            <div
-              className="h-full rounded-sm bg-accent transition-[width] duration-200"
-              style={{ width: `${percent ?? 0}%` }}
-            />
-          ) : (
-            <div className="catalog-progress-indeterminate h-full w-1/3 rounded-sm bg-accent" />
-          )}
-        </div>
+        <ProgressBar
+          label="Steam catalog progress"
+          value={status.downloadedBytes}
+          max={total}
+          valueText={valueText}
+          indeterminate={!determinate}
+          className="mt-2"
+        />
       )}
 
       {downloading && determinate ? (

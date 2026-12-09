@@ -5,6 +5,7 @@ import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import { SearchField } from "../../components/SearchField";
 import { useCandidateArtwork } from "../artwork/useCandidateArtwork";
+import { ImportReviewDialog } from "../import/ImportReviewDialog";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { CandidateArtwork } from "../../types/artwork";
@@ -101,6 +102,7 @@ export function LibraryScreen({
     addExecutable,
     saveCandidate,
     removeManualCandidate,
+    markImported,
     scanning,
     progress,
     scanError,
@@ -122,6 +124,8 @@ export function LibraryScreen({
   const [executableError, setExecutableError] = useState<string | null>(null);
   const [addingExecutable, setAddingExecutable] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [importCandidates, setImportCandidates] = useState<Candidate[]>([]);
+  const [importOpen, setImportOpen] = useState(false);
 
   const candidates = library?.candidates ?? noCandidates;
   const editing = candidates.find((candidate) => candidate.id === editingId);
@@ -133,6 +137,13 @@ export function LibraryScreen({
   const visibleSelectable = useMemo(
     () => visible.filter(isSelectable),
     [visible],
+  );
+  const selectedCandidates = useMemo(
+    () =>
+      candidates.filter(
+        (candidate) => selected.has(candidate.id) && isSelectable(candidate),
+      ),
+    [candidates, selected],
   );
   const allVisibleSelected =
     visibleSelectable.length > 0 &&
@@ -264,6 +275,30 @@ export function LibraryScreen({
   function resetFilters() {
     setQuery("");
     setFilter("all");
+  }
+
+  function reviewImport() {
+    if (selectedCandidates.length === 0) {
+      return;
+    }
+    setImportCandidates(selectedCandidates);
+    setImportOpen(true);
+  }
+
+  function finishImport(ids: ReadonlySet<string>) {
+    markImported(ids);
+    setSelected((previous) => {
+      const next = new Set(previous);
+      for (const id of ids) {
+        next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  function closeImport() {
+    setImportOpen(false);
+    setImportCandidates([]);
   }
 
   async function addFolder() {
@@ -622,7 +657,19 @@ export function LibraryScreen({
         onApplyOfficialArtwork={() => void applyOfficialArtworkToSelected()}
         applyingArtwork={applyingArtwork}
         artworkProgress={artworkProgress}
+        artworkLoading={candidateArtwork.loading}
+        onReviewImport={reviewImport}
       />
+
+      {importOpen ? (
+        <ImportReviewDialog
+          api={api}
+          candidates={importCandidates}
+          artworkByCandidateId={candidateArtwork.byCandidateId}
+          onImported={finishImport}
+          onClose={closeImport}
+        />
+      ) : null}
 
       {editing ? (
         <CandidateEditor

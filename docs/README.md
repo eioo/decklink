@@ -1,0 +1,35 @@
+# DeckLink — development documentation
+
+DeckLink is a lightweight, unofficial Steam Deck-first desktop utility that discovers locally installed games, lets users select executable files, and adds them to Steam as non-Steam shortcuts with optional SteamGridDB artwork.
+
+## Start here
+
+| Document | Purpose |
+| --- | --- |
+| [PRODUCT.md](PRODUCT.md) | Product context, MVP scope and acceptance criteria |
+| [../DESIGN.md](../DESIGN.md) | Implemented visual system, tokens, components and rules |
+| [DESIGN_PROPOSAL.md](DESIGN_PROPOSAL.md) | Approved direction and redesign rationale; final system is DESIGN.md |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, modules, data and IPC contracts |
+| [LOCAL_DISCOVERY.md](LOCAL_DISCOVERY.md) | Executable discovery and selection |
+| [STEAM_INTEGRATION.md](STEAM_INTEGRATION.md) | Safe shortcut and artwork writes |
+| [LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md) | Live CDP architecture, capabilities and setup |
+| [STEAM_API_RESEARCH.md](STEAM_API_RESEARCH.md) | Existing implementations, verified findings and open questions |
+| [COMPATIBILITY_TOOLS.md](COMPATIBILITY_TOOLS.md) | Proton/compatibility discovery and live selection |
+| [STEAMGRIDDB.md](STEAMGRIDDB.md) | Artwork matching, API and caching |
+| [UI_UX.md](UI_UX.md) | Screens and Deck interaction design |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Bootstrap and coding conventions |
+| [TESTING.md](TESTING.md) | Verification and release gates |
+| [PACKAGING.md](PACKAGING.md) | SteamOS and Flatpak distribution |
+| [ROADMAP.md](ROADMAP.md) | Ordered implementation tasks |
+| [REFERENCE.md](REFERENCE.md) | How to investigate BoilR |
+| [AGENTS.md](AGENTS.md) | Instructions for coding agents |
+
+## Decisions and assumptions
+
+Confirmed: DeckLink; Tauri, React, TypeScript, Tailwind CSS and Bun; Steam Deck priority; local games and SteamGridDB only; BoilR cloned at `boilr-reference/`.
+
+Proposed defaults: Tauri 2, Vite, Rust backend, Linux x86_64 first, Desktop Mode first, user-selected scan roots, Windows PE and Linux ELF executables, explicit Steam account selection, user-supplied SteamGridDB API key, Flatpak release target. These are working decisions, not requirements supplied by the owner. Game Mode is a compatibility goal pending hardware verification. No license or app identifier has been chosen.
+
+These documents are a specification, not fully implemented or hardware-tested functionality. Validate Steam's undocumented formats against real fixtures before expanding writes.
+
+M0 implemented the app shell, mock IPC and a read-only Steam format spike. M1 added read-only Steam target detection plus user-approved folder scanning, persisted roots, bounded PE/ELF discovery, progress and cancellation. The library renders real candidates, supports manual executable selection and persisted editing of display name, executable, working directory and launch arguments. Steam target confirmation and duplicate/in-Steam indicators remain open. The live CDP integration now discovers Steam's debugger, probes `SteamClient` capabilities, reads shortcuts and compatibility state, creates, updates or removes shortcuts with read-back verification, and applies saved artwork. The import review UI creates shortcuts sequentially, applies saved artwork with bounded concurrency, shows determinate batch progress and restores `In Steam` from the running client. Shortcut and compatibility writes are verified on a live Linux Steam client with CEF debugging; artwork application still needs a disposable live verification. It is not yet hardware-verified. See [ROADMAP.md](ROADMAP.md) and [DEVELOPMENT.md](DEVELOPMENT.md) for verified scope and open decisions.

@@ -1,7 +1,7 @@
 use serde::Serialize;
 
-/// Read-only build information for the desktop shell. M0 never exposes a
-/// command that can modify Steam.
+/// Build information for the desktop shell. Steam writes are available only
+/// through the live client and still require explicit confirmation.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
@@ -15,7 +15,7 @@ pub fn get_app_info() -> AppInfo {
     AppInfo {
         name: "DeckLink",
         version: env!("CARGO_PKG_VERSION"),
-        steam_writes_enabled: false,
+        steam_writes_enabled: true,
     }
 }
 
@@ -24,12 +24,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reports_a_read_only_build_with_camel_case_fields() {
+    fn reports_live_writes_with_camel_case_fields() {
         let info = get_app_info();
         let json = serde_json::to_value(&info).expect("app info should serialize");
 
         assert_eq!(info.name, "DeckLink");
-        assert!(!info.steam_writes_enabled);
-        assert_eq!(json["steamWritesEnabled"], false);
+        assert!(info.steam_writes_enabled);
+        assert_eq!(json["steamWritesEnabled"], true);
     }
 }

@@ -14,7 +14,12 @@ import type {
 import type { ScanJob, ScanRoot } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  LiveArtworkResult,
+  LiveShortcutDraft,
+  LiveShortcutList,
+  LiveShortcutWriteResult,
   SteamCatalogStatus,
+  SteamLiveStatus,
   SteamOverview,
   SteamResolution,
 } from "../../types/steam";
@@ -47,6 +52,45 @@ export const api: DeckLinkApi = {
       return mockApi.listSteamTargets();
     }
     return invoke<SteamOverview>("list_steam_targets");
+  },
+
+  async getSteamLiveStatus(): Promise<SteamLiveStatus> {
+    if (!isTauri()) {
+      return mockApi.getSteamLiveStatus();
+    }
+    return invoke<SteamLiveStatus>("get_steam_live_status");
+  },
+
+  async listLiveShortcuts(): Promise<LiveShortcutList> {
+    if (!isTauri()) {
+      return mockApi.listLiveShortcuts();
+    }
+    return invoke<LiveShortcutList>("list_live_shortcuts");
+  },
+
+  async createLiveShortcut(
+    draft: LiveShortcutDraft,
+  ): Promise<LiveShortcutWriteResult> {
+    if (!isTauri()) {
+      return mockApi.createLiveShortcut(draft);
+    }
+    return invoke<LiveShortcutWriteResult>("create_live_shortcut", {
+      draft: { ...draft, confirm: true },
+    });
+  },
+
+  async applyLiveArtwork(
+    candidateId: string,
+    appId: number,
+  ): Promise<LiveArtworkResult> {
+    if (!isTauri()) {
+      return mockApi.applyLiveArtwork(candidateId, appId);
+    }
+    return invoke<LiveArtworkResult>("apply_live_artwork", {
+      candidateId,
+      appId,
+      confirm: true,
+    });
   },
 
   async listCompatibilityTools(): Promise<CompatibilityTool[]> {

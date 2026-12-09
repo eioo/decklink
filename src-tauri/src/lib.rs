@@ -20,6 +20,14 @@ pub fn run() {
             commands::app::get_app_info,
             commands::steam::list_steam_targets,
             commands::steam::list_compatibility_tools,
+            commands::steam::get_steam_live_status,
+            commands::steam::list_live_shortcuts,
+            commands::steam::get_live_compatibility,
+            commands::steam::create_live_shortcut,
+            commands::steam::update_live_shortcut,
+            commands::steam::remove_live_shortcut,
+            commands::steam::set_live_compatibility,
+            commands::steam::reset_live_compatibility,
             commands::catalog::steam_catalog_status,
             commands::catalog::steam_catalog_refresh,
             commands::catalog::steam_resolve_game,
@@ -46,7 +54,8 @@ pub fn run() {
             commands::artwork::apply_official_artwork,
             commands::artwork::list_candidate_artwork,
             commands::artwork::save_candidate_artwork,
-            commands::artwork::clear_candidate_artwork
+            commands::artwork::clear_candidate_artwork,
+            commands::artwork::apply_live_artwork
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

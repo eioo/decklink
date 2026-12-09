@@ -14,7 +14,7 @@ M0 is complete and M1 is in progress:
 - Tauri 2 + React + TypeScript + Vite + Tailwind CSS shell.
 - Touch-friendly library with real discovered candidates, manual executable
   selection, editing, filters and selection.
-- Typed IPC boundary with read-only Steam and discovery commands.
+- Typed IPC boundary for Steam, discovery and artwork commands.
 - Read-only Steam detection for native and Flatpak roots, `loginusers.vdf`
   labels and existing shortcut counts.
 - Folder picker, atomically persisted scan roots, bounded PE/ELF discovery,
@@ -24,7 +24,13 @@ M0 is complete and M1 is in progress:
   fallback), debounced search, match confirmation and portrait/wide/hero/logo/icon
   selection persisted locally. Settings chooses the official-artwork source;
   Steam Store is the default and needs no key. Selected portrait artwork renders
-  in the library; nothing is written to Steam.
+  in the library. Saved artwork is applied to the live shortcut during import.
+- The editor can save an installed Proton compatibility choice for Windows games.
+  It is applied to the live shortcut during import.
+- Live Steam import review creates shortcuts sequentially through the running
+  client, skips duplicates, applies saved artwork, verifies shortcut fields by
+  read-back and reports per-game warnings or failures with retry. Shortcut,
+  compatibility and artwork commands require explicit confirmation.
 - A verified daily Steam catalog is published from this repository to GitHub
   Pages at <https://eioo.github.io/decklink/manifest.json>. Rust downloads,
   verifies and caches it locally, then resolves titles before loading official
@@ -33,19 +39,15 @@ M0 is complete and M1 is in progress:
   library snapshot is cached too: DeckLink opens the library immediately, scans
   in the background, and reports cached-index opening, real download progress
   and failures in the status rail.
-- The editor can save an installed Proton compatibility choice for Windows games.
-  It is stored locally with the game for a future import and is not written to
-  Steam yet.
 - Read-only binary KeyValues parser and shortcut AppID spike, covered by
   synthetic fixtures and tests.
 - BoilR findings recorded in [`docs/REFERENCE.md`](docs/REFERENCE.md).
 
-Steam, discovery and artwork operations only read metadata or save DeckLink-local
-selection and credential metadata; no Steam file is written and no import is
-implemented.
-Steam target confirmation and duplicate/in-Steam indicators are next. The Deck
-WebKit smoke test is still pending. See
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+Steam, discovery and artwork operations validate their inputs; live writes go
+only through the running Steam client after explicit confirmation. Offline VDF
+writing and backup/restore are not implemented. Steam target confirmation and
+duplicate/in-Steam indicators are next. The Deck WebKit smoke test is still
+pending. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Steam catalog publishing
 

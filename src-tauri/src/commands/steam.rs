@@ -1,6 +1,13 @@
 use std::path::PathBuf;
 
 use crate::steam::compatibility::{CompatibilityTool, detect_compatibility_tools};
+use crate::steam::live::errors::LiveError;
+use crate::steam::live::models::{
+    LiveCompatibilityChange, LiveCompatibilityReset, LiveCompatibilityState,
+    LiveCompatibilityWriteResult, LiveShortcutDraft, LiveShortcutList, LiveShortcutRemoval,
+    LiveShortcutRemovalResult, LiveShortcutUpdate, LiveShortcutWriteResult, SteamLiveStatus,
+};
+use crate::steam::live::service;
 use crate::steam::targets::{SteamOverview, detect_overview};
 
 /// Read-only overview of detected Steam installations and accounts.
@@ -18,6 +25,72 @@ pub fn list_compatibility_tools() -> Result<Vec<CompatibilityTool>, String> {
     Ok(detect_compatibility_tools(&home))
 }
 
+/// Read-only status of DeckLink's live Steam connection.
+#[tauri::command]
+pub async fn get_steam_live_status() -> Result<SteamLiveStatus, LiveError> {
+    let home = live_home()?;
+    Ok(service::status(&home).await)
+}
+
+/// Read non-Steam shortcuts from the running Steam client.
+#[tauri::command]
+pub async fn list_live_shortcuts() -> Result<LiveShortcutList, LiveError> {
+    let home = live_home()?;
+    service::list_shortcuts(&home).await
+}
+
+/// Read the forced compatibility tool for one live non-Steam shortcut.
+#[tauri::command]
+pub async fn get_live_compatibility(app_id: u32) -> Result<LiveCompatibilityState, LiveError> {
+    let home = live_home()?;
+    service::read_compatibility(&home, app_id).await
+}
+
+/// Create one non-Steam shortcut through the running Steam client.
+#[tauri::command]
+pub async fn create_live_shortcut(
+    draft: LiveShortcutDraft,
+) -> Result<LiveShortcutWriteResult, LiveError> {
+    let home = live_home()?;
+    service::create_shortcut(&home, draft).await
+}
+
+/// Update one existing non-Steam shortcut through the running Steam client.
+#[tauri::command]
+pub async fn update_live_shortcut(
+    update: LiveShortcutUpdate,
+) -> Result<LiveShortcutWriteResult, LiveError> {
+    let home = live_home()?;
+    service::update_shortcut(&home, update).await
+}
+
+/// Remove one existing non-Steam shortcut after an explicit confirmation.
+#[tauri::command]
+pub async fn remove_live_shortcut(
+    removal: LiveShortcutRemoval,
+) -> Result<LiveShortcutRemovalResult, LiveError> {
+    let home = live_home()?;
+    service::remove_shortcut(&home, removal).await
+}
+
+/// Force one compatibility tool on a non-Steam shortcut.
+#[tauri::command]
+pub async fn set_live_compatibility(
+    change: LiveCompatibilityChange,
+) -> Result<LiveCompatibilityWriteResult, LiveError> {
+    let home = live_home()?;
+    service::set_compatibility(&home, change).await
+}
+
+/// Reset a non-Steam shortcut to Steam's default compatibility behaviour.
+#[tauri::command]
+pub async fn reset_live_compatibility(
+    reset: LiveCompatibilityReset,
+) -> Result<LiveCompatibilityWriteResult, LiveError> {
+    let home = live_home()?;
+    service::reset_compatibility(&home, reset).await
+}
+
 fn home_directory() -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -28,4 +101,8 @@ fn home_directory() -> Result<PathBuf, String> {
     }
 
     Ok(home)
+}
+
+pub(crate) fn live_home() -> Result<PathBuf, LiveError> {
+    home_directory().map_err(|message| LiveError::new("home_unavailable", message, false))
 }

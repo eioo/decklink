@@ -97,7 +97,8 @@ async fn fetches_hashed_artwork_assets_for_new_games() {
                         "library_capsule_2x": "6ce1124c96cfa948c053162ce696a2e89cb3a71d/library_capsule_2x.jpg",
                         "header": "d94a07a1f6798bd0dfda188926617b9156889f25/header.jpg",
                         "header_2x": "d94a07a1f6798bd0dfda188926617b9156889f25/header_2x.jpg",
-                        "library_hero": "f70f90b96b8078c8041fdd1b34750ad273c4c2da/library_hero.jpg"
+                        "library_hero": "f70f90b96b8078c8041fdd1b34750ad273c4c2da/library_hero.jpg",
+                        "community_icon": "7ef4f0905efea97c102038cc73274b8903b80f73"
                     }
                 }]
             }
@@ -118,6 +119,10 @@ async fn fetches_hashed_artwork_assets_for_new_games() {
         Some("d94a07a1f6798bd0dfda188926617b9156889f25/header_2x.jpg")
     );
     assert_eq!(assets.logo, None);
+    assert_eq!(
+        assets.icon.as_deref(),
+        Some("7ef4f0905efea97c102038cc73274b8903b80f73.jpg")
+    );
 
     let artwork = official_artwork(
         "dirt-town",
@@ -127,10 +132,17 @@ async fn fetches_hashed_artwork_assets_for_new_games() {
         },
         &assets,
     );
-    assert_eq!(artwork.choices.len(), 3);
+    assert_eq!(artwork.choices.len(), 4);
     assert!(artwork.choices.iter().any(|choice| {
         choice.category == ArtworkCategory::Portrait
             && choice.asset.url == "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/5275590/6ce1124c96cfa948c053162ce696a2e89cb3a71d/library_capsule_2x.jpg"
+    }));
+    assert!(artwork.choices.iter().any(|choice| {
+        choice.category == ArtworkCategory::Icon
+            && choice.asset.url == "https://shared.fastly.steamstatic.com/community_assets/images/apps/5275590/7ef4f0905efea97c102038cc73274b8903b80f73.jpg"
+            && choice.asset.width == 32
+            && choice.asset.height == 32
+            && choice.asset.mime == "image/jpeg"
     }));
     assert!(
         artwork
@@ -138,6 +150,34 @@ async fn fetches_hashed_artwork_assets_for_new_games() {
             .iter()
             .all(|choice| choice.asset.style == "official")
     );
+}
+
+#[test]
+fn builds_an_icon_choice_from_the_client_icon_fallback() {
+    let assets = SteamArtworkAssets {
+        icon_ico: Some("84582b301272987d22803909b9fbcf790617543f.ico".to_owned()),
+        ..Default::default()
+    };
+    let artwork = official_artwork(
+        "world-of-horror",
+        &SteamStoreMatch {
+            app_id: 913740,
+            name: "WORLD OF HORROR".to_owned(),
+        },
+        &assets,
+    );
+
+    assert_eq!(artwork.choices.len(), 1);
+    let choice = &artwork.choices[0];
+    assert_eq!(choice.category, ArtworkCategory::Icon);
+    assert_eq!(
+        choice.asset.url,
+        "https://shared.fastly.steamstatic.com/community_assets/images/apps/913740/84582b301272987d22803909b9fbcf790617543f.ico"
+    );
+    assert_eq!(choice.asset.width, 256);
+    assert_eq!(choice.asset.height, 256);
+    assert_eq!(choice.asset.mime, "image/x-icon");
+    crate::artwork::model::validate_candidate_artwork(&artwork).expect("valid icon artwork");
 }
 
 #[tokio::test]
@@ -153,7 +193,8 @@ async fn keeps_the_legacy_logo_for_unhashed_assets() {
                     "assets": {
                         "library_capsule": "library_600x900.jpg",
                         "header": "header.jpg",
-                        "library_hero": "library_hero.jpg"
+                        "library_hero": "library_hero.jpg",
+                        "community_icon": "8a3fca36a00883e8066263ad35dd15d77a1f9abc"
                     }
                 }]
             }
@@ -166,6 +207,10 @@ async fn keeps_the_legacy_logo_for_unhashed_assets() {
         .await
         .expect("assets");
     assert_eq!(assets.logo.as_deref(), Some("logo.png"));
+    assert_eq!(
+        assets.icon.as_deref(),
+        Some("8a3fca36a00883e8066263ad35dd15d77a1f9abc.jpg")
+    );
 
     let artwork = official_artwork(
         "/games/Aster/Aster.exe",
@@ -175,7 +220,7 @@ async fn keeps_the_legacy_logo_for_unhashed_assets() {
         },
         &assets,
     );
-    assert_eq!(artwork.choices.len(), 4);
+    assert_eq!(artwork.choices.len(), 5);
     assert!(artwork.choices.iter().any(|choice| {
         choice.category == ArtworkCategory::Portrait
             && choice.asset.url

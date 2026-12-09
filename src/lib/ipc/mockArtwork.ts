@@ -134,6 +134,7 @@ export function mockOfficialArtwork(
     "landscape",
     "hero",
     "logo",
+    "icon",
   ];
 
   return {

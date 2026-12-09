@@ -15,11 +15,15 @@ describe("mock IPC", () => {
     expect(library.warnings.length).toBeGreaterThan(0);
   });
 
-  it("reports Steam writes as disabled", async () => {
-    const info = await createMockApi().getAppInfo();
+  it("reports live Steam writes and a ready preview client", async () => {
+    const api = createMockApi();
+    const info = await api.getAppInfo();
+    const status = await api.getSteamLiveStatus();
 
-    expect(info.steamWritesEnabled).toBe(false);
+    expect(info.steamWritesEnabled).toBe(true);
     expect(info.name).toBe("DeckLink");
+    expect(status.mode).toBe("live");
+    expect(status.capabilities?.addShortcut).toBe(true);
   });
 
   it("provides a preview Steam inventory", async () => {
@@ -44,12 +48,13 @@ describe("mock IPC", () => {
     );
 
     expect(aster?.provider).toBe("steam-store");
-    expect(aster?.choices).toHaveLength(4);
+    expect(aster?.choices).toHaveLength(5);
     expect(aster?.choices.map((choice) => choice.category)).toEqual([
       "portrait",
       "landscape",
       "hero",
       "logo",
+      "icon",
     ]);
   });
 

@@ -260,7 +260,7 @@ pub fn validate_asset_for_provider(
 pub fn is_supported_mime(mime: &str) -> bool {
     matches!(
         mime.trim().to_ascii_lowercase().as_str(),
-        "image/png" | "image/jpeg" | "image/webp"
+        "image/png" | "image/jpeg" | "image/webp" | "image/x-icon"
     )
 }
 
@@ -313,7 +313,9 @@ pub fn validate_steam_store_url(input: &str) -> Result<(), String> {
         return Err("The official artwork must use a secure Steam image URL.".to_owned());
     }
 
-    if url.host_str() != Some("shared.fastly.steamstatic.com") {
+    if url.host_str() != Some("shared.fastly.steamstatic.com")
+        && url.host_str() != Some("cdn.cloudflare.steamstatic.com")
+    {
         return Err("The official artwork does not come from the Steam Store.".to_owned());
     }
 
@@ -321,6 +323,34 @@ pub fn validate_steam_store_url(input: &str) -> Result<(), String> {
         .path_segments()
         .map(|segments| segments.collect())
         .unwrap_or_default();
+    if url.host_str() == Some("cdn.cloudflare.steamstatic.com") {
+        return match segments.as_slice() {
+            ["steamcommunity", "public", "images", "apps", app_id, file] => {
+                validate_community_icon_file(app_id, file)
+            }
+            _ => {
+                Err("The official artwork path is not a supported Steam community icon.".to_owned())
+            }
+        };
+    }
+
+    if url.host_str() == Some("shared.fastly.steamstatic.com")
+        && segments.first() == Some(&"community_assets")
+    {
+        return match segments.as_slice() {
+            ["community_assets", "images", "apps", app_id, file] => {
+                validate_community_icon_file(app_id, file)
+            }
+            _ => {
+                Err("The official artwork path is not a supported Steam community icon.".to_owned())
+            }
+        };
+    }
+
+    if url.host_str() != Some("shared.fastly.steamstatic.com") {
+        return Err("The official artwork does not come from the Steam Store.".to_owned());
+    }
+
     let file = match segments.as_slice() {
         ["store_item_assets", "steam", "apps", app_id, file] => {
             if !app_id.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -347,24 +377,68 @@ pub fn validate_steam_store_url(input: &str) -> Result<(), String> {
             );
         }
     };
-    if !matches!(
-        file,
-        "library_600x900.jpg"
-            | "library_600x900_2x.jpg"
-            | "library_capsule.jpg"
-            | "library_capsule_2x.jpg"
-            | "header.jpg"
-            | "header_2x.jpg"
-            | "library_hero.jpg"
-            | "library_hero_2x.jpg"
-            | "hero_capsule.jpg"
-            | "logo.png"
-            | "capsule_616x353.jpg"
-    ) {
+    let supported = [
+        "library_600x900.jpg",
+        "library_600x900_2x.jpg",
+        "library_capsule.jpg",
+        "library_capsule_2x.jpg",
+        "header.jpg",
+        "header_2x.jpg",
+        "library_header.jpg",
+        "library_header_2x.jpg",
+        "library_hero.jpg",
+        "library_hero_2x.jpg",
+        "hero_capsule.jpg",
+        "capsule_616x353.jpg",
+        "logo.png",
+        "logo_2x.png",
+    ];
+    if !supported.contains(&file) && !is_localized_steam_file(file, &supported) {
         return Err("The official artwork path is not a supported Steam Store image.".to_owned());
     }
 
     Ok(())
+}
+
+fn validate_community_icon_file(app_id: &str, file: &str) -> Result<(), String> {
+    if app_id.bytes().all(|byte| byte.is_ascii_digit())
+        && file
+            .strip_suffix(".jpg")
+            .or_else(|| file.strip_suffix(".ico"))
+            .is_some_and(|hash| {
+                hash.len() == 40 && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+    {
+        Ok(())
+    } else {
+        Err("The official artwork path is not a supported Steam community icon.".to_owned())
+    }
+}
+
+fn is_localized_steam_file(file: &str, supported: &[&str]) -> bool {
+    let Some((stem, extension)) = file.rsplit_once('.') else {
+        return false;
+    };
+    let (stem, high_resolution) = match stem.strip_suffix("_2x") {
+        Some(stem) => (stem, true),
+        None => (stem, false),
+    };
+    let Some((stem, locale)) = stem.rsplit_once('_') else {
+        return false;
+    };
+    if locale.len() < 2
+        || locale.len() > 24
+        || !locale
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        return false;
+    }
+    let normalized = format!(
+        "{stem}{}.{extension}",
+        if high_resolution { "_2x" } else { "" }
+    );
+    supported.contains(&normalized.as_str())
 }
 
 #[cfg(test)]
@@ -414,6 +488,36 @@ mod tests {
             )
             .is_ok()
         );
+        assert!(
+            validate_steam_store_url(
+                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/5275590/4e00f8495264281a3d326af1feab9941cc18224b/logo_2x.png"
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_steam_store_url(
+                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2358720/6ce1124c96cfa948c053162ce696a2e89cb3a71d/library_600x900_schinese_2x.jpg"
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_steam_store_url(
+                "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/913740/38a4a25b031840886ae0066ffe9a1fca39c743c2.jpg"
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_steam_store_url(
+                "https://shared.fastly.steamstatic.com/community_assets/images/apps/5275590/7ef4f0905efea97c102038cc73274b8903b80f73.jpg"
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_steam_store_url(
+                "https://shared.fastly.steamstatic.com/community_assets/images/apps/913740/84582b301272987d22803909b9fbcf790617543f.ico"
+            )
+            .is_ok()
+        );
         for url in [
             "http://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/header.jpg",
             "https://example.com/store_item_assets/steam/apps/1/header.jpg",
@@ -422,6 +526,12 @@ mod tests {
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/../header.jpg",
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/not-a-hash/header.jpg",
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1/0000000000000000000000000000000000000000/other.jpg",
+            "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/913740/not-a-hash.jpg",
+            "https://shared.fastly.steamstatic.com/community_assets/images/apps/5275590/not-a-hash.jpg",
+            "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/913740/38a4a25b031840886ae0066ffe9a1fca39c743c2.png",
+            "https://example.com/steamcommunity/public/images/apps/913740/38a4a25b031840886ae0066ffe9a1fca39c743c2.jpg",
+            "https://cdn.cloudflare.steamstatic.com/store_item_assets/steam/apps/913740/header.jpg",
+            "https://cdn.cloudflare.steamstatic.com/community_assets/images/apps/913740/38a4a25b031840886ae0066ffe9a1fca39c743c2.jpg",
         ] {
             assert!(
                 validate_steam_store_url(url).is_err(),

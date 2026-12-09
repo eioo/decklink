@@ -1,0 +1,57 @@
+# Steam integration
+
+Steam's non-Steam shortcut files and artwork naming are implementation details, not a stable public write API. Verify all details with BoilR and real Steam-generated fixtures. Never run tests against live user data by default.
+
+## Preferred path: live Steam
+
+When Steam is running with CEF remote debugging enabled, DeckLink should use
+Steam's own `SteamClient` APIs through the local CDP endpoint. This avoids the
+"Steam overwrites the file on exit" problem and lets Steam own its in-memory
+state. See [LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md) and
+[STEAM_API_RESEARCH.md](STEAM_API_RESEARCH.md).
+
+Direct VDF modification is the **offline fallback** and remains allowed only
+while Steam is fully closed. It is not a fallback after an uncertain live
+operation; reconcile the live state first.
+
+DeckLink now implements validated live shortcut create, update and remove, plus
+compatibility set/reset and artwork apply, with explicit confirmation and
+read-back verification where Steam exposes it. These operations are verified on
+a live Linux Steam client with CEF debugging for shortcut and compatibility
+lifecycle; artwork application still needs a disposable live verification.
+Offline VDF writes remain planned. See [LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md).
+
+## Locate targets
+
+Probe common Linux native roots such as `~/.steam/steam`, `~/.local/share/Steam`, `~/.steam/root`, and Flatpak Steam's `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`. These are candidates, not guarantees. Resolve symlink aliases; allow an explicitly chosen installation root if discovery fails. Read `config/loginusers.vdf` where available to label accounts and inspect `userdata/<account-id>/config`. Confirm selected account, even when only one exists. Account directory IDs are not necessarily full SteamID64 values; verify mapping before use.
+
+## Files
+
+- `userdata/<account-id>/config/shortcuts.vdf`: binary KeyValues (not text VDF).
+- `userdata/<account-id>/config/grid/`: custom artwork.
+- Backups and ownership metadata live in DeckLink data storage.
+
+Implement or adopt a tested binary KeyValues parser/writer that preserves unknown fields, tags and unrelated entries. A missing file may be created only after validating the target. An unreadable or corrupt file must never be treated as empty.
+
+## Shortcut model
+
+Preserve existing fields. New entries need a display name, executable, start directory, launch options and correctly represented shortcut AppID; consult reference for exact fields/casing and required defaults. Common AppID calculation is CRC32 over the serialized executable string concatenated with app name, OR `0x80000000`; confirm quoting, encoding and signed/unsigned representation using actual fixtures. Steam's extended game ID is distinct from the 32-bit shortcut ID. Do not use SteamGridDB IDs for filenames. Preserve existing stored IDs when updating existing shortcuts unless migration is explicitly designed and tested. Treat CRC collisions as conflicts.
+
+Steam handles launching. Test paths containing spaces, quotes, Unicode and shell metacharacters against the exact serialization rules. Do not interpolate user paths into shell commands. Launch arguments are user-provided Steam options; never execute them in DeckLink. For Windows games, DeckLink may list installed Proton/custom compatibility tools and save the user's choice with the candidate, but the current build must not modify Steam compatibility-tool settings. Live mapping and a write guard remain later milestones.
+
+## Artwork naming (verify on target Steam build)
+
+Using the unsigned decimal shortcut AppID `ID`, common conventions are `IDp.png` (portrait), `ID.png` (landscape), `ID_hero.png` and `ID_logo.png`. Actual extension must match validated image format. Icons are typically linked via the shortcut icon field to a persistent accessible file; confirm path conventions. Detect alternative existing extensions and preserve them unless replacement is approved. Do not change unrelated artwork or logo placement metadata.
+
+## Preview / apply / recover
+
+1. Read current files, compute fingerprints, identify duplicates and collisions, and produce a plan showing all file changes.
+2. Stage and validate selected artwork before modifying Steam. If unavailable, allow a newly confirmed shortcut-only plan.
+3. For the direct VDF path, require Steam to be fully exited; detect processes where feasible and fail conservatively if sandbox visibility prevents reliable verification. Tell users to exit Steam explicitly. No forced kill or restart. When Steam is running, use the live API path instead of modifying `shortcuts.vdf`.
+4. Lock DeckLink writes for the target; re-read and compare fingerprints. Reject stale plans. Recheck Steam state and target paths, including symlinks and path confinement.
+5. Back up original files (record absent files), verify backup integrity, stage replacements in the destination filesystem, and persist a recovery journal before commit.
+6. Write via temp files + atomic rename per file, preserving permissions; flush data and parent directories where supported. Multi-file changes are not globally atomic. Journal each step and recover interrupted transactions.
+7. On failure, restore only files still matching the transaction's expected state. Never overwrite newer external changes; report manual recovery when needed.
+8. Record successful ownership metadata and report imported/skipped/failed items. Ask user to reopen Steam.
+
+Backup restore also requires a closed Steam client and conflict checks. Keep a documented retention policy; do not silently purge unresolved recovery data. Repeated import should be a no-op unless edits or new art were explicitly requested. Do not delete shortcuts in MVP.

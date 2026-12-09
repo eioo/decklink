@@ -7,6 +7,7 @@ import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate, CandidateEdit, LibrarySnapshot } from "../../types/library";
+import type { LiveShortcutList } from "../../types/steam";
 import { LibraryScreen } from "./LibraryScreen";
 
 function apiWith(
@@ -16,6 +17,145 @@ function apiWith(
 }
 
 describe("LibraryScreen", () => {
+  it("restores In Steam status from live shortcuts after loading", async () => {
+    const live = {
+      endpoint: "http://127.0.0.1:8080",
+      targetTitle: "SharedJSContext",
+      shortcuts: [
+        {
+          appId: 7,
+          appName: "Aster",
+          executable: "/home/deck/Games/Aster/Aster.exe",
+          storedExecutable: '"/home/deck/Games/Aster/Aster.exe"',
+          startDir: "/home/deck/Games/Aster",
+          launchOptions: "",
+          shortcutPath: "",
+        },
+      ],
+      warnings: [],
+    };
+
+    render(
+      <LibraryScreen
+        api={createTestApi({ listLiveShortcuts: async () => live })}
+      />,
+    );
+
+    const aster = await screen.findByRole("article", { name: "Aster" });
+    await waitFor(() =>
+      expect(
+        within(aster).getByRole("checkbox", { name: "Select Aster" }),
+      ).toBeDisabled(),
+    );
+    expect(within(aster).getByText("In Steam")).toBeInTheDocument();
+  });
+
+  it("keeps In Steam status while a rescan refreshes live data", async () => {
+    const user = userEvent.setup();
+    const live: LiveShortcutList = {
+      endpoint: "http://127.0.0.1:8080",
+      targetTitle: "SharedJSContext",
+      shortcuts: [
+        {
+          appId: 7,
+          appName: "Aster",
+          executable: "/home/deck/Games/Aster/Aster.exe",
+          storedExecutable: '"/home/deck/Games/Aster/Aster.exe"',
+          startDir: "/home/deck/Games/Aster",
+          launchOptions: "",
+          shortcutPath: "",
+        },
+      ],
+      warnings: [],
+    };
+    let calls = 0;
+    let resolveRefresh: ((value: LiveShortcutList) => void) | undefined;
+    const listLiveShortcuts = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) {
+        return Promise.resolve(live);
+      }
+      return new Promise<LiveShortcutList>((resolve) => {
+        resolveRefresh = resolve;
+      });
+    });
+
+    render(<LibraryScreen api={createTestApi({ listLiveShortcuts })} />);
+
+    const aster = await screen.findByRole("article", { name: "Aster" });
+    await waitFor(() =>
+      expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Scan games" }));
+    await waitFor(() => expect(listLiveShortcuts).toHaveBeenCalledTimes(2));
+
+    const refreshed = await screen.findByRole("article", { name: "Aster" });
+    expect(within(refreshed).getByText("In Steam")).toBeInTheDocument();
+    expect(
+      within(refreshed).getByRole("checkbox", { name: "Select Aster" }),
+    ).toBeDisabled();
+
+    resolveRefresh?.(live);
+  });
+
+  it("clears In Steam when a rescan no longer finds the shortcut", async () => {
+    const user = userEvent.setup();
+    const asterLive: LiveShortcutList = {
+      endpoint: "http://127.0.0.1:8080",
+      targetTitle: "SharedJSContext",
+      shortcuts: [
+        {
+          appId: 7,
+          appName: "Aster",
+          executable: "/home/deck/Games/Aster/Aster.exe",
+          storedExecutable: '"/home/deck/Games/Aster/Aster.exe"',
+          startDir: "/home/deck/Games/Aster",
+          launchOptions: "",
+          shortcutPath: "",
+        },
+      ],
+      warnings: [],
+    };
+    const otherLive: LiveShortcutList = {
+      ...asterLive,
+      shortcuts: [
+        {
+          appId: 8,
+          appName: "Lanternfall",
+          executable: "/home/deck/Games/Lanternfall/Lanternfall",
+          storedExecutable: '"/home/deck/Games/Lanternfall/Lanternfall"',
+          startDir: "/home/deck/Games/Lanternfall",
+          launchOptions: "",
+          shortcutPath: "",
+        },
+      ],
+    };
+    let calls = 0;
+    const listLiveShortcuts = vi.fn(async () => {
+      calls += 1;
+      return calls === 1 ? asterLive : otherLive;
+    });
+
+    render(<LibraryScreen api={createTestApi({ listLiveShortcuts })} />);
+
+    const aster = await screen.findByRole("article", { name: "Aster" });
+    await waitFor(() =>
+      expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Scan games" }));
+    await waitFor(() => expect(listLiveShortcuts).toHaveBeenCalledTimes(2));
+
+    const refreshed = await screen.findByRole("article", { name: "Aster" });
+    await waitFor(() =>
+      expect(
+        within(refreshed).getByRole("checkbox", { name: "Select Aster" }),
+      ).toBeEnabled(),
+    );
+    expect(within(refreshed).getByText("New")).toBeInTheDocument();
+  });
+
   it("renders the mock library and reports selection", async () => {
     const user = userEvent.setup();
     render(<LibraryScreen api={apiWith()} />);
@@ -280,7 +420,7 @@ describe("LibraryScreen", () => {
       ),
     );
     expect(
-      await screen.findByText("Steam Store · 4 images selected"),
+      await screen.findByText("Steam Store · 5 images selected"),
     ).toBeInTheDocument();
   });
 
@@ -375,7 +515,7 @@ describe("LibraryScreen", () => {
     await screen.findByText("Aster");
     await user.click(screen.getByRole("button", { name: "Edit Aster" }));
     expect(
-      await screen.findByText("Steam Store · 4 images selected"),
+      await screen.findByText("Steam Store · 5 images selected"),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete artwork" }));
 
@@ -437,7 +577,7 @@ describe("LibraryScreen", () => {
     );
     expect(applyOfficialArtwork).toHaveBeenCalledTimes(2);
     expect(
-      await screen.findByText("Steam Store · 4 images selected"),
+      await screen.findByText("Steam Store · 5 images selected"),
     ).toBeInTheDocument();
   });
 

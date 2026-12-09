@@ -24,6 +24,82 @@ export type CompatibilityTool = {
   label: string;
 };
 
+export type SteamIntegrationMode =
+  | "live"
+  | "runningDisconnected"
+  | "offline"
+  | "incompatible";
+
+export type SteamCapabilities = {
+  listShortcuts: boolean;
+  addShortcut: boolean;
+  updateShortcut: boolean;
+  removeShortcut: boolean;
+  listCompatibilityTools: boolean;
+  readCompatibilitySettings: boolean;
+  setCompatibilityTool: boolean;
+  resetCompatibilityTool: boolean;
+  setArtwork: boolean;
+  removeArtwork: boolean;
+};
+
+export type SteamLiveStatus = {
+  mode: SteamIntegrationMode;
+  steamRunning: boolean;
+  debuggingEnabled: boolean;
+  endpoint: string | null;
+  targetTitle: string | null;
+  capabilities: SteamCapabilities | null;
+  warnings: string[];
+  message: string;
+};
+
+export type LiveShortcut = {
+  appId: number;
+  appName: string;
+  executable: string;
+  storedExecutable: string;
+  startDir: string;
+  launchOptions: string;
+  shortcutPath: string;
+};
+
+export type LiveShortcutList = {
+  endpoint: string;
+  targetTitle: string;
+  shortcuts: LiveShortcut[];
+  warnings: string[];
+};
+
+export type LiveShortcutDraft = {
+  name: string;
+  executable: string;
+  startDir: string;
+  launchOptions: string;
+  compatibilityTool: string;
+};
+
+export type LiveShortcutWriteResult = {
+  appId: number;
+  verified: boolean;
+  shortcut: LiveShortcut | null;
+  warnings: string[];
+};
+
+export type LiveArtworkFailure = {
+  category: string;
+  message: string;
+};
+
+export type LiveArtworkResult = {
+  appId: number;
+  applied: string[];
+  failed: LiveArtworkFailure[];
+  verified: boolean;
+  staleMetadata?: boolean;
+  warnings: string[];
+};
+
 export type SteamCatalogPhase =
   | "idle"
   | "loading"

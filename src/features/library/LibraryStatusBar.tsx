@@ -16,6 +16,8 @@ type LibraryStatusBarProps = {
   onApplyOfficialArtwork: () => void;
   applyingArtwork: boolean;
   artworkProgress: { completed: number; total: number } | null;
+  artworkLoading: boolean;
+  onReviewImport: () => void;
 };
 
 export function LibraryStatusBar({
@@ -30,6 +32,8 @@ export function LibraryStatusBar({
   onApplyOfficialArtwork,
   applyingArtwork,
   artworkProgress,
+  artworkLoading,
+  onReviewImport,
 }: LibraryStatusBarProps) {
   const status = scanning
     ? `Scanning approved folders · ${progress?.directoriesVisited ?? 0} folders · ${
@@ -62,10 +66,10 @@ export function LibraryStatusBar({
     <footer className="flex min-h-11 shrink-0 items-center gap-3 border-t border-line bg-sunken px-4 py-0.5 text-[11px] md:px-6">
       <span className="flex shrink-0 items-center gap-1.5 text-fg-muted">
         <Icon name="shield" className="size-3.5 text-fg-faint" />
-        <span>Read-only</span>
+        <span>Protected writes</span>
       </span>
       <span className="hidden shrink-0 text-fg-faint sm:inline">
-        No Steam writes
+        Confirmation required
       </span>
 
       <span
@@ -131,8 +135,15 @@ export function LibraryStatusBar({
       <Button
         variant="secondary"
         size="sm"
-        disabled
-        title="Import is not implemented in this read-only build"
+        onClick={onReviewImport}
+        disabled={selectedCount === 0 || artworkLoading}
+        title={
+          selectedCount === 0
+            ? "Select at least one new game first"
+            : artworkLoading
+              ? "Loading saved artwork"
+              : "Review the selected games before adding them to Steam"
+        }
       >
         Review import
       </Button>

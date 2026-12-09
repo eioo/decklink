@@ -1,24 +1,79 @@
-//! Steam Store artwork asset paths and choice construction.
+//! Steam artwork asset paths and choice construction.
 //!
-//! Newer Store items place each image under an opaque hashed directory, so the
-//! paths must come from Steam rather than being assembled from fixed filenames.
+//! Newer Store and PICS items place each image under an opaque hashed
+//! directory, so the paths must come from Steam rather than being assembled
+//! from fixed filenames.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::artwork::model::{
     ArtworkAsset, ArtworkCategory, ArtworkChoice, ArtworkGame, ArtworkProvider, CandidateArtwork,
 };
 
-use super::{IMAGE_BASE, MAX_ASSET_PATH_LENGTH, StoreError};
+use super::{COMMUNITY_IMAGE_BASE, IMAGE_BASE, MAX_ASSET_PATH_LENGTH, StoreError};
 
 /// Steam's current asset paths. Newer apps store each asset under a hashed
 /// directory, so fixed filenames such as `header.jpg` are no longer reliable.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+///
+/// `icon` is the community-icon filename from Steam; `icon_ico` is the legacy
+/// `clienticon` `.ico` fallback. Neither is library art.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct SteamArtworkAssets {
     pub portrait: Option<String>,
     pub landscape: Option<String>,
     pub hero: Option<String>,
     pub logo: Option<String>,
+    pub icon: Option<String>,
+    pub icon_ico: Option<String>,
+}
+
+impl SteamArtworkAssets {
+    pub fn is_empty(&self) -> bool {
+        self.portrait.is_none()
+            && self.landscape.is_none()
+            && self.hero.is_none()
+            && self.logo.is_none()
+            && self.icon.is_none()
+            && self.icon_ico.is_none()
+    }
+
+    pub fn has_missing_categories(&self) -> bool {
+        self.portrait.is_none()
+            || self.landscape.is_none()
+            || self.hero.is_none()
+            || self.logo.is_none()
+            || (self.icon.is_none() && self.icon_ico.is_none())
+    }
+
+    pub fn fill_missing_from(&mut self, other: &Self) {
+        self.portrait = self.portrait.take().or_else(|| other.portrait.clone());
+        self.landscape = self.landscape.take().or_else(|| other.landscape.clone());
+        self.hero = self.hero.take().or_else(|| other.hero.clone());
+        self.logo = self.logo.take().or_else(|| other.logo.clone());
+        self.icon = self.icon.take().or_else(|| other.icon.clone());
+        self.icon_ico = self.icon_ico.take().or_else(|| other.icon_ico.clone());
+    }
+
+    /// Whether every stored path or icon hash is one DeckLink accepts.
+    pub fn is_valid(&self) -> bool {
+        [
+            self.portrait.as_deref(),
+            self.landscape.as_deref(),
+            self.hero.as_deref(),
+            self.logo.as_deref(),
+        ]
+        .into_iter()
+        .all(|value| value.is_none_or(validate_library_path))
+            && self
+                .icon
+                .as_deref()
+                .is_none_or(|value| validate_icon_file(value).is_some())
+            && self
+                .icon_ico
+                .as_deref()
+                .is_none_or(|value| validate_icon_file(value).is_some())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,6 +113,8 @@ struct BrowseAssets {
     library_hero: Option<String>,
     #[serde(default)]
     library_hero_2x: Option<String>,
+    #[serde(default)]
+    community_icon: Option<String>,
 }
 
 pub(super) fn parse_artwork_assets(
@@ -121,17 +178,21 @@ pub(super) fn parse_artwork_assets(
     } else {
         Some("logo.png".to_owned())
     };
+    let icon =
+        validated_icon_hash(assets.community_icon.as_deref()).map(|hash| format!("{hash}.jpg"));
 
-    if portrait.is_none() && landscape.is_none() && hero.is_none() {
-        return Err(StoreError::NoOfficialArtwork);
-    }
-
-    Ok(SteamArtworkAssets {
+    let value = SteamArtworkAssets {
         portrait,
         landscape,
         hero,
         logo,
-    })
+        icon,
+        icon_ico: None,
+    };
+    if value.is_empty() {
+        return Err(StoreError::NoOfficialArtwork);
+    }
+    Ok(value)
 }
 
 fn validated_first(value: Option<&str>, allowed_files: &[&str]) -> Option<String> {
@@ -153,7 +214,7 @@ fn validate_asset_path(value: &str, allowed_files: &[&str]) -> Option<String> {
         [hash, file] => (Some(*hash), *file),
         _ => return None,
     };
-    if !allowed_files.contains(&file) {
+    if !allowed_files.contains(&file) && !is_localized_variant(file, allowed_files) {
         return None;
     }
     if let Some(hash) = hash
@@ -164,6 +225,74 @@ fn validate_asset_path(value: &str, allowed_files: &[&str]) -> Option<String> {
 
     Some(value.to_owned())
 }
+
+fn is_localized_variant(file: &str, allowed_files: &[&str]) -> bool {
+    let Some((stem, extension)) = file.rsplit_once('.') else {
+        return false;
+    };
+    let (stem, high_resolution) = match stem.strip_suffix("_2x") {
+        Some(stem) => (stem, true),
+        None => (stem, false),
+    };
+    let Some((stem, locale)) = stem.rsplit_once('_') else {
+        return false;
+    };
+    if locale.len() < 2
+        || locale.len() > 24
+        || !locale
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        return false;
+    }
+    let normalized = format!(
+        "{stem}{}.{extension}",
+        if high_resolution { "_2x" } else { "" }
+    );
+    allowed_files.contains(&normalized.as_str())
+}
+
+pub(super) fn validate_library_path(value: &str) -> bool {
+    validate_asset_path(value, SUPPORTED_LIBRARY_FILES).is_some()
+}
+
+fn validate_icon_hash(value: &str) -> Option<String> {
+    let value = value.trim();
+    if value.len() == 40 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        Some(value.to_owned())
+    } else {
+        None
+    }
+}
+
+pub(super) fn validated_icon_hash(value: Option<&str>) -> Option<String> {
+    value.and_then(validate_icon_hash)
+}
+
+fn validate_icon_file(value: &str) -> Option<String> {
+    let value = value.trim();
+    let hash = value
+        .strip_suffix(".jpg")
+        .or_else(|| value.strip_suffix(".ico"))?;
+    validate_icon_hash(hash)
+}
+
+const SUPPORTED_LIBRARY_FILES: &[&str] = &[
+    "library_600x900.jpg",
+    "library_600x900_2x.jpg",
+    "library_capsule.jpg",
+    "library_capsule_2x.jpg",
+    "header.jpg",
+    "header_2x.jpg",
+    "library_header.jpg",
+    "library_header_2x.jpg",
+    "library_hero.jpg",
+    "library_hero_2x.jpg",
+    "hero_capsule.jpg",
+    "capsule_616x353.jpg",
+    "logo.png",
+    "logo_2x.png",
+];
 
 pub fn official_artwork(
     candidate_id: &str,
@@ -190,12 +319,19 @@ fn official_choices(app_id: u64, assets: &SteamArtworkAssets) -> Vec<ArtworkChoi
         (ArtworkCategory::Landscape, assets.landscape.as_deref()),
         (ArtworkCategory::Hero, assets.hero.as_deref()),
         (ArtworkCategory::Logo, assets.logo.as_deref()),
+        (
+            ArtworkCategory::Icon,
+            assets.icon.as_deref().or(assets.icon_ico.as_deref()),
+        ),
     ]
     .into_iter()
-    .filter_map(|(category, file)| {
-        let file = file?;
-        let url = asset_url(app_id, file);
-        let (width, height, mime) = dimensions(file);
+    .filter_map(|(category, value)| {
+        let value = value?;
+        let url = match category {
+            ArtworkCategory::Icon => community_icon_url(app_id, value),
+            _ => asset_url(app_id, value),
+        };
+        let (width, height, mime) = dimensions(value, category);
         let category_id = match category {
             ArtworkCategory::Portrait => 1,
             ArtworkCategory::Landscape => 2,
@@ -221,20 +357,66 @@ fn official_choices(app_id: u64, assets: &SteamArtworkAssets) -> Vec<ArtworkChoi
     .collect()
 }
 
-fn dimensions(file: &str) -> (u32, u32, &'static str) {
-    match file.rsplit('/').next().unwrap_or(file) {
+fn dimensions(value: &str, category: ArtworkCategory) -> (u32, u32, &'static str) {
+    if category == ArtworkCategory::Icon {
+        return if value.ends_with(".ico") {
+            (256, 256, "image/x-icon")
+        } else {
+            (32, 32, "image/jpeg")
+        };
+    }
+
+    let file = value.rsplit('/').next().unwrap_or(value);
+    let file = normalized_file_name(file);
+    match file.as_str() {
         "library_600x900.jpg" => (600, 900, "image/jpeg"),
         "library_capsule.jpg" => (300, 450, "image/jpeg"),
         "library_capsule_2x.jpg" => (600, 900, "image/jpeg"),
         "library_600x900_2x.jpg" => (1200, 1800, "image/jpeg"),
         "header.jpg" => (460, 215, "image/jpeg"),
         "header_2x.jpg" => (920, 430, "image/jpeg"),
+        "library_header.jpg" => (460, 215, "image/jpeg"),
+        "library_header_2x.jpg" => (920, 430, "image/jpeg"),
         "library_hero.jpg" => (1920, 620, "image/jpeg"),
         "library_hero_2x.jpg" => (3840, 1240, "image/jpeg"),
+        "logo.png" => (640, 360, "image/png"),
+        "logo_2x.png" => (1280, 360, "image/png"),
         _ => (640, 360, "image/png"),
     }
 }
 
+fn normalized_file_name(file: &str) -> String {
+    let Some((stem, extension)) = file.rsplit_once('.') else {
+        return file.to_owned();
+    };
+    let (stem, high_resolution) = match stem.strip_suffix("_2x") {
+        Some(stem) => (stem, true),
+        None => (stem, false),
+    };
+    let suffix = if high_resolution { "_2x" } else { "" };
+    let exact = format!("{stem}{suffix}.{extension}");
+    if SUPPORTED_LIBRARY_FILES.contains(&exact.as_str()) {
+        return exact;
+    }
+    if let Some((stem, locale)) = stem.rsplit_once('_')
+        && locale.len() >= 2
+        && locale.len() <= 24
+        && locale
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        let localized = format!("{stem}{suffix}.{extension}");
+        if SUPPORTED_LIBRARY_FILES.contains(&localized.as_str()) {
+            return localized;
+        }
+    }
+    exact
+}
+
 fn asset_url(app_id: u64, file: &str) -> String {
     format!("{IMAGE_BASE}{app_id}/{file}")
+}
+
+fn community_icon_url(app_id: u64, file: &str) -> String {
+    format!("{COMMUNITY_IMAGE_BASE}{app_id}/{file}")
 }

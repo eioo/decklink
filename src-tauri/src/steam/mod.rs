@@ -1,12 +1,15 @@
 //! Steam integration primitives.
 //!
-//! M0 only contains a read-only binary KeyValues parser and the shortcut
-//! AppID convention. No module in this crate writes to Steam userdata yet.
+//! The offline modules read Steam userdata without writing. The `live` module
+//! talks to a running Steam client through its local CEF debugger, with
+//! validated read operations and explicit-confirmation writes that verify by
+//! reading the result back.
 
 pub mod app_id;
 pub mod binary_vdf;
 pub mod compatibility;
 pub mod files;
+pub mod live;
 pub mod login_users;
 pub mod shortcuts;
 pub mod targets;

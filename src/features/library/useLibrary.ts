@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useScanRoots } from "../discovery/useScanRoots";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
@@ -30,6 +30,107 @@ function libraryFromSnapshot(snapshot: DiscoverySnapshot): LibrarySnapshot {
   };
 }
 
+function unquotePath(value: string): string {
+  return value.replace(/^"(.*)"$/, "$1");
+}
+
+async function withLiveSteamStatus(
+  api: DeckLinkApi,
+  library: LibrarySnapshot,
+): Promise<LibrarySnapshot> {
+  if (
+    !library.candidates.some(
+      (candidate) =>
+        candidate.status === "discovered" || candidate.status === "in-steam",
+    )
+  ) {
+    return library;
+  }
+
+  try {
+    const live = await api.listLiveShortcuts();
+    const executables = new Set(
+      live.shortcuts.map((shortcut) => unquotePath(shortcut.executable)),
+    );
+    const hasInSteam = library.candidates.some(
+      (candidate) => candidate.status === "in-steam",
+    );
+    // A successful live list is authoritative, but only reconcile removals
+    // when the list is non-empty and every entry has a readable executable.
+    // That avoids clearing statuses while Steam is still populating details.
+    const canReconcile =
+      live.warnings.length === 0 &&
+      live.shortcuts.every(
+        (shortcut) => unquotePath(shortcut.executable).trim().length > 0,
+      ) &&
+      (live.shortcuts.length > 0 || !hasInSteam);
+
+    let changed = false;
+    const candidates = library.candidates.map((candidate) => {
+      if (
+        candidate.status !== "discovered" &&
+        candidate.status !== "in-steam"
+      ) {
+        return candidate;
+      }
+
+      const isLive = executables.has(unquotePath(candidate.executable));
+      if (isLive) {
+        if (candidate.status === "in-steam") {
+          return candidate;
+        }
+        changed = true;
+        return { ...candidate, status: "in-steam" as const };
+      }
+
+      if (candidate.status === "in-steam" && canReconcile) {
+        changed = true;
+        return { ...candidate, status: "discovered" as const };
+      }
+
+      return candidate;
+    });
+
+    return changed ? { ...library, candidates } : library;
+  } catch {
+    // Live Steam is optional. Keep the library usable when it is closed or
+    // its debugging interface is unavailable.
+    return library;
+  }
+}
+
+function mergeKnownInSteam(
+  previous: LibrarySnapshot | null,
+  next: LibrarySnapshot,
+): LibrarySnapshot {
+  if (!previous) {
+    return next;
+  }
+
+  const inSteam = new Set(
+    previous.candidates
+      .filter((candidate) => candidate.status === "in-steam")
+      .map((candidate) => unquotePath(candidate.executable)),
+  );
+  if (inSteam.size === 0) {
+    return next;
+  }
+
+  let changed = false;
+  const candidates = next.candidates.map((candidate) => {
+    if (
+      candidate.status !== "discovered" ||
+      !inSteam.has(unquotePath(candidate.executable))
+    ) {
+      return candidate;
+    }
+    changed = true;
+    return { ...candidate, status: "in-steam" as const };
+  });
+
+  return changed ? { ...next, candidates } : next;
+}
+
 export function useLibrary(api: DeckLinkApi) {
   const [state, setState] = useState<LibraryState>(initialState);
   const [reloadToken, setReloadToken] = useState(0);
@@ -37,6 +138,27 @@ export function useLibrary(api: DeckLinkApi) {
   const [job, setJob] = useState<ScanJob | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const libraryRef = useRef<LibrarySnapshot | null>(null);
+
+  useEffect(() => {
+    libraryRef.current = state.library;
+  }, [state.library]);
+
+  const applyLiveStatus = useCallback(
+    (library: LibrarySnapshot) => {
+      void withLiveSteamStatus(api, library).then((enriched) => {
+        if (enriched === library) {
+          return;
+        }
+        setState((previous) =>
+          previous.library === library
+            ? { ...previous, library: enriched }
+            : previous,
+        );
+      });
+    },
+    [api],
+  );
 
   useEffect(() => {
     let active = true;
@@ -46,6 +168,7 @@ export function useLibrary(api: DeckLinkApi) {
       .then((library) => {
         if (active) {
           setState({ library, loading: false, error: null });
+          applyLiveStatus(library);
         }
       })
       .catch((error: unknown) => {
@@ -61,7 +184,7 @@ export function useLibrary(api: DeckLinkApi) {
     return () => {
       active = false;
     };
-  }, [api, reloadToken]);
+  }, [api, applyLiveStatus, reloadToken]);
 
   const applyScanStatus = useCallback(
     async (status: ScanJob) => {
@@ -72,6 +195,7 @@ export function useLibrary(api: DeckLinkApi) {
         } catch {
           library = libraryFromSnapshot(status.snapshot);
         }
+        library = mergeKnownInSteam(libraryRef.current, library);
 
         setState({
           library,
@@ -90,11 +214,12 @@ export function useLibrary(api: DeckLinkApi) {
                     : "candidates"
                 }.`,
         );
+        applyLiveStatus(library);
       } else {
         setScanError(status.error ?? "The scan stopped before returning results.");
       }
     },
-    [api],
+    [api, applyLiveStatus],
   );
 
   useEffect(() => {
@@ -147,11 +272,16 @@ export function useLibrary(api: DeckLinkApi) {
     setReloadToken((token) => token + 1);
   }, []);
 
-  const applyLibrary = useCallback((library: LibrarySnapshot, message: string) => {
-    setState({ library, loading: false, error: null });
-    setScanError(null);
-    setNotice(message);
-  }, []);
+  const applyLibrary = useCallback(
+    (library: LibrarySnapshot, message: string) => {
+      const merged = mergeKnownInSteam(libraryRef.current, library);
+      setState({ library: merged, loading: false, error: null });
+      setScanError(null);
+      setNotice(message);
+      applyLiveStatus(merged);
+    },
+    [applyLiveStatus],
+  );
 
   const addExecutable = useCallback(
     async (path: string) => {
@@ -176,6 +306,32 @@ export function useLibrary(api: DeckLinkApi) {
     },
     [api, applyLibrary],
   );
+
+  const markImported = useCallback((ids: ReadonlySet<string>) => {
+    if (ids.size === 0) {
+      return;
+    }
+
+    setState((previous) => {
+      if (!previous.library) {
+        return previous;
+      }
+      return {
+        ...previous,
+        library: {
+          ...previous.library,
+          candidates: previous.library.candidates.map((candidate) =>
+            ids.has(candidate.id)
+              ? { ...candidate, status: "in-steam" as const }
+              : candidate,
+          ),
+        },
+      };
+    });
+    setNotice(
+      `Added ${ids.size} ${ids.size === 1 ? "game" : "games"} to Steam.`,
+    );
+  }, []);
 
   const startScan = useCallback(async () => {
     if (roots.roots.length === 0) {
@@ -225,6 +381,7 @@ export function useLibrary(api: DeckLinkApi) {
     addExecutable,
     saveCandidate,
     removeManualCandidate,
+    markImported,
     scanning,
     progress: job?.progress ?? null,
     scanError,

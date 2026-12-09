@@ -11,13 +11,18 @@ use serde::Deserialize;
 use url::Url;
 
 mod assets;
+mod official;
+mod pics;
 
 use assets::parse_artwork_assets;
 pub use assets::{SteamArtworkAssets, official_artwork};
+pub use official::OfficialArtworkClient;
 
 const SEARCH_BASE: &str = "https://store.steampowered.com/api/storesearch/";
 const BROWSE_BASE: &str = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
 const IMAGE_BASE: &str = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/";
+const COMMUNITY_IMAGE_BASE: &str =
+    "https://shared.fastly.steamstatic.com/community_assets/images/apps/";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;

@@ -18,11 +18,16 @@ use crate::artwork::model::{
     CandidateArtwork, OfficialArtworkSource, validate_candidate_artwork, validate_candidate_id,
     validate_query,
 };
-use crate::artwork::steam_store::{SteamStoreClient, SteamStoreMatch, official_artwork};
+use crate::artwork::steam_store::{
+    OfficialArtworkClient, SteamStoreClient, SteamStoreMatch, official_artwork,
+};
 use crate::catalog::CatalogState;
 use crate::catalog::ensure_loaded;
 use crate::catalog::matcher::{SteamCandidate, strict_key};
 use crate::discovery::manual::validate_title;
+use crate::steam::live::errors::LiveError;
+use crate::steam::live::models::LiveArtworkResult;
+use crate::steam::live::service as live_service;
 use crate::storage::artwork_preferences::{
     ARTWORK_PREFERENCES_FILE_NAME, load_artwork_preferences, save_artwork_preferences,
 };
@@ -30,6 +35,7 @@ use crate::storage::artwork_selections::{
     ARTWORK_SELECTIONS_FILE_NAME, load_candidate_artwork, remove_candidate_artwork,
     save_candidate_artwork as save_selections, upsert_candidate_artwork,
 };
+use crate::storage::steam_pics::STEAM_PICS_CACHE_FILE_NAME;
 
 use super::catalog::confirmed_match;
 use super::discovery::DiscoveryState;
@@ -239,7 +245,8 @@ pub async fn apply_official_artwork(
                 },
             };
 
-            let client = SteamStoreClient::production().map_err(|error| error.to_string())?;
+            let client = OfficialArtworkClient::production(steam_pics_cache_path(&app)?)
+                .map_err(|error| error.to_string())?;
             let assets = client
                 .fetch_artwork_assets(matched.app_id)
                 .await
@@ -446,6 +453,136 @@ pub fn clear_candidate_artwork(
     Ok(values)
 }
 
+/// Apply the artwork saved for one candidate to its live non-Steam shortcut.
+#[tauri::command]
+pub async fn apply_live_artwork(
+    app: AppHandle,
+    state: State<'_, ArtworkState>,
+    candidate_id: String,
+    app_id: u32,
+    confirm: bool,
+) -> Result<LiveArtworkResult, LiveError> {
+    if !confirm {
+        return Err(LiveError::confirmation_required());
+    }
+    validate_candidate_id(&candidate_id).map_err(LiveError::invalid_request)?;
+
+    let artwork = {
+        let _guard = state.selections_lock.lock().map_err(|_| {
+            LiveError::new(
+                "steam_artwork_selection_unavailable",
+                "The artwork selection lock is unavailable.",
+                true,
+            )
+        })?;
+        load_artwork(&app)
+            .map_err(|message| {
+                LiveError::new("steam_artwork_selection_unavailable", message, true)
+            })?
+            .into_iter()
+            .find(|value| value.candidate_id == candidate_id)
+    }
+    .ok_or_else(|| {
+        LiveError::new(
+            "steam_artwork_missing",
+            "No artwork is selected for this game.",
+            false,
+        )
+    })?;
+
+    let icon_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| {
+            LiveError::new(
+                "steam_artwork_icon_unavailable",
+                format!("Could not resolve the app data directory: {error}"),
+                true,
+            )
+        })?
+        .join("shortcut-icons");
+    let image_cache_dir = steam_artwork_image_cache_path(&app)?;
+    let home = super::steam::live_home()?;
+
+    let mut result = live_service::apply_artwork(
+        &home,
+        app_id,
+        &artwork,
+        &icon_dir,
+        &image_cache_dir,
+        confirm,
+    )
+    .await?;
+
+    if result.stale_metadata && artwork.provider == ArtworkProvider::SteamStore {
+        match refresh_official_artwork(&app, state.inner(), &artwork).await {
+            Ok(refreshed) => {
+                let mut retry = live_service::apply_artwork(
+                    &home,
+                    app_id,
+                    &refreshed,
+                    &icon_dir,
+                    &image_cache_dir,
+                    confirm,
+                )
+                .await?;
+                retry.warnings.insert(
+                    0,
+                    "Refreshed stale Steam artwork metadata and reapplied the artwork.".to_owned(),
+                );
+                return Ok(retry);
+            }
+            Err(error) => result.warnings.push(format!(
+                "Steam artwork metadata could not be refreshed: {}",
+                error.message
+            )),
+        }
+    }
+
+    Ok(result)
+}
+
+async fn refresh_official_artwork(
+    app: &AppHandle,
+    state: &ArtworkState,
+    artwork: &CandidateArtwork,
+) -> Result<CandidateArtwork, LiveError> {
+    let app_id = u32::try_from(artwork.game.id)
+        .map_err(|_| LiveError::invalid_request("Invalid App ID."))?;
+    let client = OfficialArtworkClient::production(
+        steam_pics_cache_path(app).map_err(LiveError::invalid_request)?,
+    )
+    .map_err(|error| {
+        LiveError::new(
+            "steam_artwork_metadata_unavailable",
+            error.to_string(),
+            true,
+        )
+    })?;
+    let _ = client.invalidate(u64::from(app_id));
+    let assets = client
+        .fetch_artwork_assets(u64::from(app_id))
+        .await
+        .map_err(|error| {
+            LiveError::new(
+                "steam_artwork_metadata_unavailable",
+                error.to_string(),
+                true,
+            )
+        })?;
+    let refreshed = official_artwork(
+        &artwork.candidate_id,
+        &SteamStoreMatch {
+            app_id: u64::from(app_id),
+            name: artwork.game.name.clone(),
+        },
+        &assets,
+    );
+    validate_candidate_artwork(&refreshed).map_err(LiveError::invalid_request)?;
+    persist_artwork(app, state, refreshed.clone()).map_err(LiveError::invalid_request)?;
+    Ok(refreshed)
+}
+
 fn require_key(app: &AppHandle, state: &ArtworkState) -> Result<String, String> {
     ensure_credentials_loaded(app, state)?;
     state
@@ -555,6 +692,27 @@ fn credentials_path(app: &AppHandle) -> Result<PathBuf, String> {
         .app_config_dir()
         .map_err(|error| format!("Could not resolve the app config directory: {error}"))?;
     Ok(directory.join(CREDENTIALS_FILE_NAME))
+}
+
+fn steam_pics_cache_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| format!("Could not resolve the app cache directory: {error}"))?;
+    Ok(directory.join(STEAM_PICS_CACHE_FILE_NAME))
+}
+
+fn steam_artwork_image_cache_path(app: &AppHandle) -> Result<PathBuf, LiveError> {
+    app.path()
+        .app_cache_dir()
+        .map(|directory| directory.join("steam-artwork-images"))
+        .map_err(|error| {
+            LiveError::new(
+                "steam_artwork_cache_unavailable",
+                format!("Could not resolve the app cache directory: {error}"),
+                true,
+            )
+        })
 }
 
 fn load_artwork(app: &AppHandle) -> Result<Vec<CandidateArtwork>, String> {

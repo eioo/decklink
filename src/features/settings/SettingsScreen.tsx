@@ -281,7 +281,7 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
 
           <SettingsSection
             title="Diagnostics"
-            description="Read-only build information."
+            description="Build information and write capabilities."
           >
             <dl className="grid gap-x-6 text-[13px] sm:grid-cols-2">
               <div className="flex items-center justify-between gap-4 border-b border-line-subtle py-2">
@@ -292,7 +292,13 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
               </div>
               <div className="flex items-center justify-between gap-4 border-b border-line-subtle py-2">
                 <dt className="text-fg-faint">Steam writes</dt>
-                <dd className="font-medium text-warning">Disabled</dd>
+                <dd
+                  className={`font-medium ${
+                    appInfo?.steamWritesEnabled ? "text-success" : "text-warning"
+                  }`}
+                >
+                  {appInfo?.steamWritesEnabled ? "Live client" : "Disabled"}
+                </dd>
               </div>
               <div className="flex items-center justify-between gap-4 border-b border-line-subtle py-2">
                 <dt className="text-fg-faint">Steam metadata</dt>
@@ -306,12 +312,13 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
           </SettingsSection>
         </div>
 
-        <div className="mt-6 rounded-md border border-warning/25 bg-warning/5 px-3.5 py-2.5 text-xs text-fg-muted">
-          <p className="font-medium text-warning">Not available yet</p>
+        <div className="mt-6 rounded-md border border-line-subtle bg-window px-3.5 py-2.5 text-xs text-fg-muted">
+          <p className="font-medium text-fg">Live import</p>
           <p className="mt-1 leading-relaxed">
-            Folder scanning, candidate review and artwork selection never
-            change Steam. Import, Steam artwork writes and backups are planned.
-            This build cannot change your Steam library.
+            Import uses the running Steam client with CEF remote debugging
+            enabled. DeckLink confirms each shortcut by reading it back.
+            Offline VDF import, Steam artwork writes and backups are not
+            available yet.
           </p>
         </div>
       </div>

@@ -106,7 +106,7 @@
   }
 }
 
-@keyframes catalog-progress-slide {
+@keyframes progress-slide {
   from {
     transform: translateX(-110%);
   }
@@ -116,7 +116,7 @@
 }
 
 @layer utilities {
-  .catalog-progress-indeterminate {
-    animation: catalog-progress-slide 1.35s ease-in-out infinite;
+  .progress-indeterminate {
+    animation: progress-slide 1.35s ease-in-out infinite;
   }
 }
