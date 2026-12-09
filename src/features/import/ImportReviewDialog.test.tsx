@@ -120,15 +120,22 @@ describe("ImportReviewDialog", () => {
     await user.click(add);
 
     await waitFor(() =>
-      expect(createLiveShortcut).toHaveBeenCalledWith({
-        name: "Lanternfall",
-        executable: lanternfall.executable,
-        startDir: lanternfall.workingDirectory,
-        launchOptions: "",
-        compatibilityTool: "",
-      }),
+      expect(createLiveShortcut).toHaveBeenCalledWith(
+        {
+          name: "Lanternfall",
+          executable: lanternfall.executable,
+          startDir: lanternfall.workingDirectory,
+          launchOptions: "",
+          compatibilityTool: "",
+        },
+        true,
+      ),
     );
-    expect(applyLiveArtwork).toHaveBeenCalledWith("candidate-lanternfall", 42);
+    expect(applyLiveArtwork).toHaveBeenCalledWith(
+      "candidate-lanternfall",
+      42,
+      true,
+    );
     expect(onImported).toHaveBeenCalledWith(new Set(["candidate-lanternfall"]));
     expect(
       await screen.findAllByText(
@@ -398,7 +405,7 @@ describe("ImportReviewDialog", () => {
     await user.click(update);
 
     await waitFor(() =>
-      expect(applyLiveArtwork).toHaveBeenCalledWith("candidate-aster", 7),
+      expect(applyLiveArtwork).toHaveBeenCalledWith("candidate-aster", 7, true),
     );
     expect(createLiveShortcut).not.toHaveBeenCalled();
     expect(onImported).not.toHaveBeenCalled();

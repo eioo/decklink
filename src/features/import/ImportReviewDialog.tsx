@@ -587,7 +587,7 @@ export function ImportReviewDialog({
       let artworkVerified: boolean;
       try {
         const artwork = await limitArtwork(() =>
-          api.applyLiveArtwork(id, appId),
+          api.applyLiveArtwork(id, appId, true),
         );
         artworkVerified = artwork.verified;
         if (artwork.applied.length > 0) {
@@ -641,7 +641,10 @@ export function ImportReviewDialog({
       }));
 
       try {
-        const result = await api.createLiveShortcut(importDraft(candidate));
+        const result = await api.createLiveShortcut(
+          importDraft(candidate),
+          true,
+        );
         imported.push(id);
         const itemWarnings = [...result.warnings];
         if (!result.verified && itemWarnings.length === 0) {
@@ -738,6 +741,7 @@ export function ImportReviewDialog({
             const artwork = await api.applyLiveArtwork(
               item.candidate.id,
               shortcut.appId,
+              true,
             );
             const artworkWarnings = [
               ...artwork.warnings,
