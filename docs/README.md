@@ -13,6 +13,7 @@ DeckLink is a lightweight, unofficial Steam Deck-first desktop utility that disc
 | [LOCAL_DISCOVERY.md](LOCAL_DISCOVERY.md) | Executable discovery and selection |
 | [DISCOVERY_DESIGN.md](DISCOVERY_DESIGN.md) | Installation, launch-target and evidence-based discovery plan |
 | [DISCOVERY_RULES.md](DISCOVERY_RULES.md) | Engine, runtime, helper, identity and PICS matching rules |
+| [DISCOVERY_BENCHMARKS.md](DISCOVERY_BENCHMARKS.md) | Measured discovery results against the structural fixture |
 | [STEAM_INTEGRATION.md](STEAM_INTEGRATION.md) | Safe shortcut and artwork writes |
 | [LIVE_STEAM_INTEGRATION.md](LIVE_STEAM_INTEGRATION.md) | Live CDP architecture, capabilities and setup |
 | [STEAM_API_RESEARCH.md](STEAM_API_RESEARCH.md) | Existing implementations, verified findings and open questions |
