@@ -255,6 +255,160 @@ describe("LibraryScreen", () => {
     );
   });
 
+  it("keeps ignored target decisions when helpers are hidden", async () => {
+    const user = userEvent.setup();
+    const ignored: Candidate = {
+      ...mockLibrary.candidates[0],
+      id: "candidate-aster-helper",
+      title: "Aster Helper",
+      executable: "/home/deck/Games/Aster/AsterHelper.exe",
+      role: "configuration-tool",
+      recommended: false,
+      ignored: true,
+    };
+    const library: LibrarySnapshot = {
+      ...mockLibrary,
+      candidates: [...mockLibrary.candidates, ignored],
+      installations: mockLibrary.installations?.map((installation) =>
+        installation.id === "aster"
+          ? {
+              ...installation,
+              targets: [...installation.targets, ignored.id],
+            }
+          : installation,
+      ),
+    };
+    const updateInstallation = vi.fn(async () => library);
+
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          listLibrary: async () => library,
+          updateInstallation,
+        })}
+      />,
+    );
+
+    const card = await screen.findByRole("article", { name: "Aster" });
+    expect(
+      screen.queryByRole("article", { name: "Aster Helper" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Show helpers" }),
+    ).toBeInTheDocument();
+
+    const target = within(card).getByLabelText(
+      "Launch target for Aster",
+    ) as HTMLSelectElement;
+    await user.selectOptions(target, "candidate-aster-alt");
+
+    await waitFor(() =>
+      expect(updateInstallation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "aster",
+          preferredTarget: expect.objectContaining({
+            id: "candidate-aster-alt",
+          }),
+          ignoredTargetIds: ["candidate-aster-helper"],
+        }),
+      ),
+    );
+  });
+
+  it("prunes a selection that disappears after a rescan", async () => {
+    const user = userEvent.setup();
+    const rescan: LibrarySnapshot = {
+      ...mockLibrary,
+      candidates: mockLibrary.candidates.filter(
+        (candidate) =>
+          candidate.id !== "candidate-aster" &&
+          candidate.id !== "candidate-aster-alt",
+      ),
+    };
+    const listLibrary = vi
+      .fn<() => Promise<LibrarySnapshot>>()
+      .mockResolvedValueOnce(mockLibrary)
+      .mockResolvedValue(rescan);
+
+    render(<LibraryScreen api={createTestApi({ listLibrary })} />);
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
+    expect(screen.getByText("1 game selected")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review import" }),
+    ).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Scan games" }));
+
+    expect(await screen.findByText("0 games selected")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review import" }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole("article", { name: "Aster" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("restores the previous target and selection when saving fails", async () => {
+    const user = userEvent.setup();
+    const alternate: Candidate = {
+      ...mockLibrary.candidates[0],
+      id: "candidate-aster-alt-test",
+      title: "Aster Alt Test",
+      executable: "/home/deck/Games/Aster/AsterAlt.exe",
+      recommended: false,
+    };
+    const library: LibrarySnapshot = {
+      ...mockLibrary,
+      candidates: [...mockLibrary.candidates, alternate],
+      installations: mockLibrary.installations?.map((installation) =>
+        installation.id === "aster"
+          ? {
+              ...installation,
+              targets: [...installation.targets, alternate.id],
+            }
+          : installation,
+      ),
+    };
+    const updateInstallation = vi.fn(async () => {
+      throw new Error("Steam is read-only");
+    });
+
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          listLibrary: async () => library,
+          updateInstallation,
+        })}
+      />,
+    );
+
+    const card = await screen.findByRole("article", { name: "Aster" });
+    await user.click(
+      within(card).getByRole("checkbox", { name: "Select Aster" }),
+    );
+    const target = within(card).getByLabelText(
+      "Launch target for Aster",
+    ) as HTMLSelectElement;
+    expect(target.value).toBe("candidate-aster");
+
+    await user.selectOptions(target, alternate.id);
+
+    expect(await screen.findByText("Steam is read-only")).toBeInTheDocument();
+    const restored = await screen.findByRole("article", { name: "Aster" });
+    expect(
+      within(restored).getByLabelText("Launch target for Aster"),
+    ).toHaveValue("candidate-aster");
+    expect(
+      within(restored).getByRole("checkbox", { name: "Select Aster" }),
+    ).toBeChecked();
+    expect(screen.getByText("1 game selected")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("article", { name: "Aster Alt Test" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("renders the mock library and reports selection", async () => {
     const user = userEvent.setup();
     render(<LibraryScreen api={apiWith()} />);
