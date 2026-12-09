@@ -2,7 +2,8 @@
 
 Status: complete. This file is the working checklist for the M1 item "Steam
 target/account confirmation and duplicate/in-Steam indicators" and the
-follow-up requirement to group Library cards by installation.
+follow-up requirement to group Library cards by installation. Implemented in
+commit `8ffe036`.
 
 Implemented:
 
