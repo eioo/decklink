@@ -88,7 +88,7 @@ Check an item only when the fix and its regression test are merged.
 
 - [ ] Q1 — synchronise cached-library writes; unique temp names
 - [ ] Q2 — one executable/title identity rule shared by Rust and preview
-- [ ] Q3 — define candidate vs installation title precedence
+- [x] Q3 — define candidate vs installation title precedence
 - [ ] Q4 — decompose `ImportReviewDialog`
 - [ ] Q5 — decompose `offline_import`
 - [ ] Q6 — shared dialog shell and focus trap

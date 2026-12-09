@@ -34,7 +34,9 @@ pub fn merge_library(
         if let Some(title) = &decision.title {
             installations[installation_index].title = title.clone();
             for candidate in &mut candidates {
-                if candidate.installation_id == decision.id {
+                if candidate.installation_id == decision.id
+                    && !has_candidate_override(candidate, candidate_overrides)
+                {
                     candidate.title = title.clone();
                 }
             }
@@ -145,6 +147,12 @@ pub fn merge_library(
     });
     installations.sort_by(|left, right| left.title.cmp(&right.title));
     (candidates, installations)
+}
+
+fn has_candidate_override(candidate: &ScanCandidate, overrides: &[CandidateOverride]) -> bool {
+    overrides
+        .iter()
+        .any(|edit| edit.id == candidate.id || edit.executable == candidate.executable)
 }
 
 fn push_reason(candidate: &mut ScanCandidate, reason: &str) {
@@ -304,6 +312,100 @@ mod tests {
             evidence: Vec::new(),
             provisional: true,
         }
+    }
+
+    fn edited_candidate(id: &str, executable: &str, title: &str) -> CandidateOverride {
+        CandidateOverride {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            executable: executable.to_owned(),
+            working_directory: "/games".to_owned(),
+            launch_options: String::new(),
+            compatibility_tool: None,
+            kind: ExecutableKind::WindowsPe,
+            manual: false,
+        }
+    }
+
+    fn titled_installation(title: &str) -> InstallationOverride {
+        InstallationOverride {
+            id: "aster".to_owned(),
+            root_id: "/games".to_owned(),
+            root: "Aster".to_owned(),
+            title: Some(title.to_owned()),
+            preferred_target: None,
+            alternative_target_ids: Vec::new(),
+            ignored_target_ids: Vec::new(),
+            app_id: None,
+            sgdb_game_id: None,
+            sgdb_name: None,
+            confirmed: false,
+        }
+    }
+
+    #[test]
+    fn candidate_titles_take_precedence_over_installation_titles() {
+        let scan = vec![
+            scanned("/games/Aster/Aster.exe"),
+            scanned("/games/Aster/Other.exe"),
+        ];
+        let installations = vec![installation()];
+        let edits = vec![
+            edited_candidate(
+                "/games/Aster/Aster.exe",
+                "/games/Aster/Aster.exe",
+                "Edited Aster",
+            ),
+            edited_candidate("override-other", "/games/Aster/Other.exe", "Edited Other"),
+        ];
+
+        let (candidates, installations) = merge_library(
+            &scan,
+            &installations,
+            &edits,
+            &[titled_installation("Confirmed Aster")],
+        );
+
+        assert_eq!(installations[0].title, "Confirmed Aster");
+        assert_eq!(
+            candidates
+                .iter()
+                .find(|candidate| candidate.id == "/games/Aster/Aster.exe")
+                .expect("id-matched candidate")
+                .title,
+            "Edited Aster"
+        );
+        assert_eq!(
+            candidates
+                .iter()
+                .find(|candidate| candidate.id == "/games/Aster/Other.exe")
+                .expect("executable-matched candidate")
+                .title,
+            "Edited Other"
+        );
+    }
+
+    #[test]
+    fn installation_titles_still_apply_without_candidate_overrides() {
+        let scan = vec![
+            scanned("/games/Aster/Aster.exe"),
+            scanned("/games/Aster/Other.exe"),
+        ];
+        let installations = vec![installation()];
+
+        let (candidates, installations) = merge_library(
+            &scan,
+            &installations,
+            &[],
+            &[titled_installation("Confirmed Aster")],
+        );
+
+        assert_eq!(installations[0].title, "Confirmed Aster");
+        assert!(
+            candidates
+                .iter()
+                .all(|candidate| candidate.title == "Confirmed Aster")
+        );
     }
 
     #[test]
