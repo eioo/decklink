@@ -1,4 +1,5 @@
 name: Publish Steam catalog
+run-name: Publish Steam catalog
 
 on:
   schedule:
@@ -34,7 +35,7 @@ jobs:
       - name: Read previous manifest
         env:
           MANIFEST_URL: https://eioo.github.io/decklink/manifest.json
-          BOOTSTRAP: ${{ inputs.bootstrap || false }}
+          BOOTSTRAP: ${{ github.event.inputs.bootstrap || 'false' }}
         run: |
           set -euo pipefail
           status=$(curl -sS --retry 3 --max-time 60 -o previous.json -w '%{http_code}' "$MANIFEST_URL")
