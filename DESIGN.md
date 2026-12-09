@@ -1,0 +1,656 @@
+---
+name: DeckLink
+description: A quiet graphite desktop library companion for local games and Steam.
+colors:
+  window: "#1B1E23"
+  surface: "#23272E"
+  raised: "#2C323B"
+  sunken: "#171A1F"
+  line: "#3B424C"
+  lineSubtle: "#2E343D"
+  lineHover: "#4B535F"
+  fg: "#EFF0F1"
+  fgMuted: "#9BA6B3"
+  fgFaint: "#8A94A1"
+  accent: "#3DAEE9"
+  accentHover: "#5CC0F2"
+  accentPressed: "#2A96CE"
+  accentInk: "#0B1116"
+  success: "#65C18C"
+  warning: "#E5B567"
+  danger: "#E07979"
+  focus: "#66C6F5"
+typography:
+  pageTitle:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "20px"
+    fontWeight: 600
+    lineHeight: 1.4
+    letterSpacing: "-0.025em"
+  sectionTitle:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: 1.5
+  dialogTitle:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "18px"
+    fontWeight: 600
+    lineHeight: 1.556
+  cardTitle:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.3
+  body:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.5
+  compact:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.625
+  metadata:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "11px"
+    fontWeight: 400
+    lineHeight: 1.4
+  label:
+    fontFamily: 'system-ui, "Noto Sans", "Cantarell", "Segoe UI", sans-serif'
+    fontSize: "12px"
+    fontWeight: 500
+    lineHeight: 1.4
+rounded:
+  sm: "4px"
+  md: "6px"
+  lg: "8px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "20px"
+  xxl: "24px"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accentInk}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
+    height: "40px"
+  button-primary-hover:
+    backgroundColor: "{colors.accentHover}"
+    textColor: "{colors.accentInk}"
+  button-primary-active:
+    backgroundColor: "{colors.accentPressed}"
+    textColor: "{colors.accentInk}"
+  button-secondary:
+    backgroundColor: "transparent"
+    textColor: "{colors.fgMuted}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
+    height: "40px"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.fgMuted}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
+    height: "40px"
+  button-danger:
+    backgroundColor: "transparent"
+    textColor: "{colors.danger}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
+    height: "40px"
+  input:
+    backgroundColor: "{colors.window}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.md}"
+    padding: "0 12px"
+    height: "40px"
+  input-search:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.md}"
+    padding: "0 12px 0 32px"
+    height: "40px"
+  nav-item:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.md}"
+    padding: "0 10px"
+    height: "40px"
+  card:
+    backgroundColor: "transparent"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.md}"
+  cover-slot:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.fgFaint}"
+    rounded: "{rounded.md}"
+  status-rail:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.fgFaint}"
+    height: "44px"
+  checkbox:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accentInk}"
+    rounded: "{rounded.sm}"
+    size: "18px"
+  filter-segment:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.accent}"
+    rounded: "{rounded.sm}"
+    height: "36px"
+  dialog:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.lg}"
+---
+
+# Design System: DeckLink
+
+## Overview
+
+**Creative North Star: "Graphite Deck"**
+
+DeckLink is a quiet desktop library companion that sits beside KDE Plasma and
+SteamOS. The game library is the interface; DeckLink is the frame around it. The
+visual world is cool graphite, one Steam-like blue, system typography and
+portrait game art. It should feel like a native utility that belongs on a Steam
+Deck desktop, not a web dashboard wearing dark colours.
+
+The system is built on restraint. Surfaces are flat, separators are hairlines,
+and a single accent does the work of action, selection and focus. Game covers are
+the only saturated, image-led surface; the chrome stays neutral so the library
+carries the identity. Depth comes from tonal layering, not shadows. Every state
+is named with text, not colour alone.
+
+The shell is a full-height flex layout with a 200px sidebar, a precise header and
+toolbar, an independently scrolling library shelf and a persistent 44px status
+rail. The primary composition is 1280×800; the Tauri window minimum is 960×600.
+Settings are flat sections separated by whitespace and hairlines. The game
+editor is a compact modal. This build is read-only: safety, scan state and
+selection live in one rail, and Settings carries one contextual notice.
+
+The token source of truth is the Tailwind `@theme` block in `src/styles.css`.
+This document is the usage contract; it does not introduce a second palette.
+
+### Design Influences
+
+- **KDE Breeze:** the native operating-system title bar, system fonts with Noto
+  Sans and Cantarell, flat panels separated by 1px lines, compact desktop
+  density, 40px controls, quiet selection tint and modest corner radii. DeckLink
+  follows Breeze's restraint, not its full colour scheme.
+- **SteamOS and the Steam library:** Steam signal blue, 1280×800 Deck Desktop
+  Mode, portrait capsule-style covers, a shelf of games rather than a dashboard
+  of cards, and the language `In Steam` for existing shortcuts. The game art is
+  treated as the product's visual identity.
+- **Deliberately not copied:** Steam Big Picture, custom window chrome, a
+  controller-first console shell, oversized marketing cards, or any implication
+  that DeckLink is an official Valve application.
+
+**Key Characteristics:**
+- Native OS title bar and a compact desktop shell.
+- One blue accent for primary action, selection, focus and the brand mark.
+- Flat graphite surfaces, 1px separators and modest 6px corners.
+- Portrait 2:3 covers, a neutral cover slot and one status line per card.
+- A persistent, non-overlapping 44px status rail.
+- Flat settings sections and a compact modal editor.
+- Sentence case throughout; no tracked uppercase labels.
+- 40px controls and visible 40×40 targets; no hover-only actions.
+
+## Colors
+
+The palette is a cool graphite range with one confident blue and three semantic
+status colours. It is restrained rather than monochrome: the accent does real
+work on primary actions, selection and focus, while green, amber and red only
+describe state.
+
+### Primary
+
+- **Steam Signal Blue** (`accent`, `#3DAEE9`): Primary actions, selected card
+  borders, checked controls, active filter and view segments, selected
+  navigation icons, the link mark and the `New` status. Hover is
+  `#5CC0F2`; pressed is `#2A96CE`.
+- **Accent Ink** (`accentInk`, `#0B1116`): Text, checkmarks and icons placed
+  directly on the accent.
+
+### Neutral
+
+- **Window Graphite** (`window`, `#1B1E23`): Application ground, sidebar,
+  header, toolbar, the editor's field wells and the unchecked checkbox track.
+- **Panel Graphite** (`surface`, `#23272E`): Content blocks, list rows, settings
+  surfaces and the hover fill for quiet controls.
+- **Raised Graphite** (`raised`, `#2C323B`): Selected navigation, active filter
+  segments, the selected-count chip, hover fills and the editor dialog.
+- **Sunken Graphite** (`sunken`, `#171A1F`): Search field, segmented-control
+  wells, the status rail, the fallback cover and the cover-action ground.
+- **Hairline** (`line`, `#3B424C`): Standard 1px borders and the status-rail top
+  edge.
+- **Quiet Hairline** (`lineSubtle`, `#2E343D`): Internal dividers, header and
+  footer separators, and low-emphasis separation.
+- **Hover Hairline** (`lineHover`, `#4B535F`): Hover border for cards, inputs and
+  scrollbar thumbs.
+- **Primary Text** (`fg`, `#EFF0F1`): Titles, values and active labels.
+- **Muted Text** (`fgMuted`, `#9BA6B3`): Secondary labels, row descriptions,
+  unselected navigation and quiet button text.
+- **Faint Text** (`fgFaint`, `#8A94A1`): Context lines, counters, platform
+  labels, placeholders and low-priority metadata.
+
+### Status
+
+- **In Steam Green** (`success`, `#65C18C`): An existing Steam shortcut.
+- **Review Amber** (`warning`, `#E5B567`): Needs review, detection warnings,
+  unavailable write status and the Settings limitation notice.
+- **Unavailable Red** (`danger`, `#E07979`): Unreadable or unavailable items,
+  destructive actions and errors.
+
+### Semantic Usage
+
+| Meaning | Token | Appearance |
+| --- | --- | --- |
+| New / discovered | `accent` | Blue dot plus `New` |
+| In Steam | `success` | Green dot plus `In Steam` |
+| Needs review | `warning` | Amber dot plus `Needs review` |
+| Unavailable | `danger` | Red dot plus `Unavailable` |
+| Selected | `accent` | 1px card border, checked box, list tint, active filter text, selected nav icon |
+| Focus | `focus` | 2px outline with 2px offset |
+| Read-only | `fgFaint` | Shield icon plus `Read-only` |
+| Disabled | `fgFaint` | Buttons at 60% opacity, checkboxes at 40%, `not-allowed` cursor |
+| Error | `danger` | Danger border and tint, warning icon, explicit recovery action |
+
+### Named Rules
+
+**The One Accent Rule.** Steam blue is the only interface accent. Use it for
+primary actions, selection, focus and the brand mark; never add a second accent
+for decoration. Status green, amber and red are semantic only.
+
+**The Game Art Leads Rule.** Covers are the only saturated, image-led surface.
+Chrome stays graphite, and the fallback cover is a neutral slot rather than a
+colourful placeholder.
+
+**The Status Is Never Color-Only Rule.** Every state pairs its dot or icon with
+a label: `New`, `In Steam`, `Needs review` or `Unavailable`. Selection and focus
+use shape and outline as well as the accent.
+
+## Typography
+
+**Display Font:** system-ui with Noto Sans, Cantarell and Segoe UI fallbacks.
+**Body Font:** the same system stack.
+**Label/Mono Font:** the system stack for labels; the system monospace stack is
+reserved for executable paths and launch arguments.
+
+**Character:** compact, neutral and native. The hierarchy comes from weight, size
+and spacing, not display faces, letterspacing or uppercase. Text is always
+sentence case. Paths and flags are data, so they may use monospace; headings and
+controls never do.
+
+### Hierarchy
+
+- **Page title** (600, 20px, 1.4, -0.025em): Library and Settings. Tight
+  tracking, no uppercase.
+- **Dialog title** (600, 18px, 1.556): The edit dialog only.
+- **Section title** (600, 16px, 1.5): Settings sections, empty-state headings and
+  the DeckLink wordmark.
+- **Compact text** (400, 14px, 1.625): Empty-state descriptions and the compact
+  mobile wordmark.
+- **Body / control** (400–500, 13px, 1.5): Buttons, inputs, list rows and
+  descriptive copy.
+- **Card title** (600, 13px, 1.3): One line with ellipsis; the full title lives
+  in the editor.
+- **Label** (500, 12px, 1.4): Field labels and the header context line.
+- **Metadata** (400, 11px, 1.4): Card status, platform labels, counters and
+  status-rail messages. The selected count uses tabular numerals.
+
+### Named Rules
+
+**The Sentence Case Rule.** Headings, labels and buttons are sentence case. No
+tracked uppercase eyebrows.
+
+**The Paths Are Data Rule.** Monospace appears only for executable paths and
+launch arguments. It is never a costume for "technical".
+
+## Layout
+
+The app is a full-height flex shell with a native OS title bar. At 768px and
+wider, a 200px sidebar carries the link mark, the DeckLink wordmark and the
+Library and Settings navigation. Below 768px, a compact top bar replaces it.
+
+The main column has four fixed bands: header, toolbar, an independently
+scrollable content area and a 44px status rail. The rail takes its own row and
+never overlays the grid, card metadata or recovery actions. The Library header
+contains the page title, a context line, two secondary actions and one blue
+primary action. The toolbar combines search, the segmented filter, Select all
+new and the grid/list switch. Both rows wrap at narrow widths instead of
+shrinking controls below 40px.
+
+The Library grid uses `repeat(auto-fill, minmax(160px, 1fr))` with 16px column
+gaps and 20px row gaps. At 1280px this yields five covers; at the 960px window
+minimum, four. Covers keep a 2:3 aspect ratio. List mode uses 56–64px rows with a
+32px thumbnail, title, metadata and the same selection and edit actions. Settings
+uses a centered bounded column (`max-width: 768px`) with 24px vertical section
+rhythm. The editor uses a centered 576px maximum-width dialog.
+
+### Spacing and Controls
+
+- The spacing base is 4px. Repeated steps are 8px, 12px, 16px, 20px and 24px;
+  page padding is 16px, rising to 24px at `md`.
+- Controls are 40px high by default; compact rail and segmented controls are
+  36px. Selection and edit targets are 40×40px. The status rail is at least
+  44px. The sidebar is 200px.
+- Library content caps at 1500px, Settings at 768px and the editor at 576px.
+- Settings sections are separated by 24px of vertical rhythm and a 1px divider,
+  not by nesting.
+
+### Scrolling
+
+Content areas scroll independently; the header, toolbar and status rail do not.
+Scrollbars are thin (10px), with a transparent track, a `line` thumb with an 8px
+radius and a `lineHover` thumb on hover. The caret and text-selection tint use
+the accent; text selection is accent at 32% with primary text.
+
+### Responsive Behavior
+
+| Width | Behavior |
+| --- | --- |
+| 1280×800 (primary) | 200px sidebar, five covers, full header and toolbar, all status-rail text |
+| 960×600 (window minimum) | 200px sidebar, four covers, header actions may wrap below the title |
+| 768–959px | sidebar remains; header and toolbar wrap; grid reflows by the 160px minimum |
+| below 768px | sidebar becomes a compact top bar with the mark, wordmark and visible nav labels |
+| below 640px | search becomes full width; `No Steam writes` and the secondary warning hide; diagnostics collapse to one column |
+
+### Steam Deck Compatibility
+
+The shipping target is Steam Deck Desktop Mode at 1280×800 logical pixels with
+mouse, touch and keyboard. The layout keeps five covers visible, 40px targets,
+native window chrome and no hover-only actions. The status rail stays in normal
+flow, and content scrolls independently so the action bands remain reachable.
+
+Gamepad navigation is not implemented. Do not describe the app as
+controller-first or add spatial-focus behaviour until it is designed and tested
+in WebKit on real hardware.
+
+### Named Rules
+
+**The Rail Owns the Edge Rule.** Read-only state, scan progress, warnings and
+selection live in the bottom status rail. It is in normal flow and never floats
+over content.
+
+**The Five-Cover Shelf Rule.** Start at 160px minimum card width. The grid should
+show five covers at the primary 1280px width and four at the 960px minimum, not
+four oversized cards with hidden titles.
+
+**The 40-Pixel Control Rule.** Buttons, inputs, selection targets and edit
+targets are at least 40px in their smallest dimension. Labels do not shrink away
+to keep a row from wrapping.
+
+## Elevation & Depth
+
+The system is flat at rest. Depth comes from tonal layering and 1px borders:
+window → surface → raised, with sunken wells for search, the status rail and the
+fallback cover. There are no glows, coloured halos or zero-offset shadows.
+
+Translucency is used only as a quiet state tint, never as glass: the editor
+overlay is window at 85%, cover controls are sunken at 90%, list selection is
+accent at 10%, error surfaces are danger at 10%, and the Settings limitation
+notice is warning at 5%. There is no backdrop blur.
+
+### Shadow Vocabulary
+
+- **Dialog** (`0 18px 48px rgba(0, 0, 0, 0.5)`): The only shadow in the system,
+  used to lift the modal editor above the page.
+
+### Named Rules
+
+**The Flat-by-Default Rule.** Surfaces are flat. A shadow appears only on the
+modal, where it communicates elevation rather than decoration.
+
+## Shapes
+
+Corners are modest and functional: 4px for checkboxes, active filter segments and
+the selected-count chip; 6px for buttons, inputs, cards, navigation items, list
+surfaces and panels; 8px for the editor dialog and the empty-state icon well.
+Borders are always 1px. Pills are not part of the system; no fully rounded
+buttons or navigation items.
+
+The cover is a 2:3 portrait in a single 1px outer border with no inner frame.
+The status rail is a full-width band with a single top border. The sidebar is a
+flat panel with a single right border. Icons share a rounded 1.6px stroke;
+working sizes are 14–20px, 48px for the fallback cover mark.
+
+**The Modest Corner Rule.** Use 6px by default and 8px only for the dialog and
+the empty-state icon well. A larger radius must earn its place; it does not exist
+for decoration.
+
+**The One-Pixel Border Rule.** Separation is a 1px hairline. Do not thicken
+borders, add inner frames or stack a border on a border to create emphasis.
+
+## Components
+
+### Buttons
+
+Buttons are compact desktop controls with a clear primary action and quiet
+secondary actions.
+
+- **Shape:** 40px high, 6px radius, 13px medium text, 16px icon, 8px gap. The
+  compact size is 36px high with 12px text.
+- **Primary:** Steam blue fill, accent-ink text, 16px horizontal padding. One per
+  region: `Scan games`, `Add folder` in an empty state, or `Save changes`.
+- **Secondary:** transparent with a 1px hairline border and muted text; hover
+  raises the surface. Used for `Add folder`, `Add executable` and
+  `Review import`.
+- **Ghost:** transparent with muted text; hover raises the surface. Used for
+  `Select all new`, `Clear`, `Cancel` and `Remove manual selection`.
+- **Danger:** transparent with red text; hover adds a danger tint. Used for
+  `Cancel scan`, `Remove` and the confirmed manual removal.
+- **Icon-only:** 40×40px with a centered 16px icon for dialog close and list-row
+  edit. The grid card uses a 40×40 cover overlay with a 20px pencil.
+- **Hover / Active:** primary lightens on hover and darkens when pressed;
+  secondary and ghost gain a surface fill and primary text.
+- **Focus:** the global 2px `focus` outline with a 2px offset.
+- **Disabled:** 60% opacity with faint text; a disabled primary also swaps its
+  fill to raised. The disabled `Review import` keeps a title explaining that
+  import is not implemented.
+- **Copy:** sentence case; no uppercase transforms.
+
+### Search and Inputs
+
+- **Search:** 40px high, sunken background, 1px hairline border, 6px radius,
+  13px text and a leading 16px search icon. It grows to 320px and becomes full
+  width below 640px.
+- **Editor fields:** 40px high, window background inside the raised dialog, 1px
+  hairline border, 6px radius and 12px horizontal padding.
+- **Path fields:** the executable, working directory and launch arguments use
+  the system monospace stack at 12px. Display name uses the normal UI stack.
+- **Hover / Focus:** the border shifts to `lineHover` on hover and to `accent` on
+  focus, with the global 2px focus outline still visible.
+- **Placeholder:** faint text. Placeholders never carry information that
+  disappears once the field is filled.
+
+### Filters and View Switch
+
+- **Shape:** a 6px container with a sunken background, 1px border and 2px
+  padding. Filter segments are 36px high with 4px radius and 12px medium text.
+- **Selected:** raised graphite with accent text. Unselected segments are muted
+  and gain primary text on hover. `aria-pressed` carries the state.
+- **View switch:** the same construction with 36×36 icon-only buttons for grid
+  and list. No pill geometry.
+
+### Navigation
+
+- **Desktop:** a 200px flat sidebar with a 1px right border. The mark is a link
+  icon in a 28px accent-tinted square. Nav items are 40px high with 6px radius;
+  selected items use raised graphite, primary text and an accent icon.
+- **Mobile:** a top bar under 768px with a 24px mark, the wordmark and two 40px
+  nav buttons. Labels stay visible; no icon-only navigation.
+
+### Library Card
+
+- **Shape:** a 2:3 cover in a 6px-radius container with a 1px border. The border
+  is `line` at rest, `lineHover` on hover and `accent` when selected.
+- **Cover overlays:** both actions are visible at rest. The selection target is
+  40×40px at the top-left with an 18px checkbox centered inside; the edit target
+  is 40×40px at the top-right with a 20px pencil. Both sit on a sunken 90% tint.
+  Do not hide them until hover.
+- **Body:** one 13px semibold title with ellipsis and one 11px status line, for
+  example `• New` or `• In Steam`. The compact list row carries the platform
+  inline with the status; the grid card's cover footer carries the platform and
+  the `Manual` label.
+- **Excluded from the card:** full paths, confidence labels and discovery
+  reasons. Those belong in the editor.
+- **Unavailable:** the cover art drops to 55% opacity; the platform footer keeps
+  full contrast and the edit action remains. Only `New` / discovered games are
+  selectable, so unavailable and needs-review checkboxes are disabled.
+- **Click behaviour:** the card body toggles selection for selectable games, but
+  clicks on buttons, links, inputs or labels do not. Text selection is respected.
+
+### Cover Slot
+
+- **Surface:** sunken graphite inside the card's single 1px border; no inner
+  frame.
+- **Mark:** the gamepad-2 line icon at 48px in faint text.
+- **Footer:** a 1px top border, a translucent surface fill and an 11px platform
+  label; a `Manual` label appears when applicable.
+- **Forbidden:** initials, gradients, decorative artwork and fake screenshots.
+  Real covers replace the slot when artwork is available.
+
+### List Row
+
+- **Container:** a bordered surface with divided rows. Rows are 56–64px high with
+  12px horizontal and 8px vertical padding.
+- **State:** selected rows use an accent 10% tint; hover uses a raised 40% tint.
+  The status badge is always dot plus label.
+- **Content:** 40px selection target, 32px cover thumbnail, 13px title, 11px
+  platform and status line, and a 40px ghost edit button at the end.
+
+### Status Rail
+
+- **Shape:** full-width, at least 44px high, sunken background, 1px top border
+  and 11px text. Horizontal padding is 16px, rising to 24px at `md`.
+- **Left:** shield icon, `Read-only`, and `No Steam writes`. The helper text
+  hides below 640px; the shield and `Read-only` remain.
+- **Middle:** scan counts, the latest notice, warnings or the last scan time.
+  Warnings are amber and may sit beside the notice without replacing it. Scan
+  progress reports folder, file and candidate counts, never a fake percentage.
+- **Right:** a raised selected-count chip with tabular numerals, a compact
+  `Clear` ghost button when nonzero, and a disabled compact `Review import`
+  secondary button with a title explaining that import is not implemented.
+- **Live regions:** the message and selection count use `aria-live="polite"`.
+
+### Editor Dialog
+
+- **Shape:** 576px maximum width, raised graphite, 8px radius, 1px border and the
+  single dialog shadow. Maximum height is the viewport minus 32px; it scrolls.
+  The overlay is window at 85%, without blur.
+- **Header:** 18px title, one line of platform/manual context and one faint line
+  of discovery reasons. Close is a 40px ghost icon button.
+- **Fields:** Display name, Executable, Working directory and Launch arguments.
+  The executable row pairs a monospace input with a `Browse` secondary button.
+- **Footer:** `Remove manual selection` on the left for manual candidates;
+  `Cancel` and primary `Save changes` on the right. Removal requires a second
+  confirmation.
+- **Focus:** the title field receives focus; Tab is trapped; Escape closes;
+  focus returns to the invoking control.
+
+### Settings Rows
+
+- Settings sections are flat and separated by 1px hairlines and whitespace, not
+  nested cards.
+- Steam installations use one 6px bordered surface per installation, with a
+  header row for `Native Steam` or `Flatpak Steam`, the path and a quiet
+  `Read only` label. Accounts sit in divided rows.
+- Scan roots use one divided surface with a destructive `Remove` action per row.
+- Diagnostics use a two-column definition grid with hairline dividers and a
+  single-column fallback below 640px.
+- One bottom notice carries the read-only limitation; installation status labels
+  and the disabled Steam-writes value are data, not repeated banners.
+
+### Empty States and Errors
+
+- **Empty state:** centered, bounded to 448px, with a 44px rounded-8 icon well,
+  a 16px title, 14px muted description and up to two 40px actions. It says what
+  happened and what to do next.
+- **Error banner:** danger 30% border, danger 10% fill, a 16px warning icon, a
+  13px title, 12px muted message and a danger `Try again` action. Errors name the
+  problem and offer recovery; they do not become generic.
+- **Inline errors:** compact danger-tinted rows inside dialogs or settings. They
+  never replace the persistent status rail.
+
+### Interaction States
+
+- **Hover:** primary buttons lighten; secondary, ghost and danger gain a surface
+  or semantic tint; cards and inputs shift their border to `lineHover`; list
+  rows and nav items gain a raised or surface fill. Hover never reveals an
+  otherwise hidden action.
+- **Focus:** every focusable control uses the 2px `focus` outline with a 2px
+  offset. Inputs additionally shift their border to accent. The skip link becomes
+  visible on focus. The dialog traps focus and restores it on close.
+- **Selection:** selected cards get a 1px accent border and a checked accent box;
+  selected list rows get an accent 10% tint; active filters and view segments get
+  a raised fill and accent text; selected navigation gets a raised fill, primary
+  text and an accent icon. The status rail always states the selected count.
+- **Pressed:** the primary button darkens to `accentPressed`; no transform or
+  scale is used.
+- **Disabled:** buttons drop to 60% opacity and faint text; selection checkboxes
+  drop to 40%, with a `not-allowed` cursor. Only discovered games are selectable,
+  so unavailable and needs-review checkboxes are inert. Disabled actions keep
+  explanatory text or a title.
+- **Loading:** the library uses pulsing skeleton cards; scanning uses a pulsing
+  accent dot and live counts in the rail. Skeleton and scan animation are
+  suppressed under reduced motion.
+- **Unavailable / error:** the status stays a dot plus label, the cover dims, and
+  the edit action remains available. Errors use the danger tint and a recovery
+  action.
+- **Reduced motion:** transitions and animations collapse to near-zero duration
+  under `prefers-reduced-motion`.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** follow this document and the tokens in `src/styles.css` for every new
+  screen; reuse shared components instead of restyling from scratch.
+- **Do** use Steam blue only for primary actions, selection, focus and the brand
+  mark.
+- **Do** keep the 160px minimum grid and show five covers at 1280px and four at
+  960px.
+- **Do** keep the status rail in normal flow and consolidate read-only, scan and
+  selection state there.
+- **Do** use sentence case, one title line and one metadata line per card.
+- **Do** keep selection and edit targets at 40×40px, buttons and inputs at 40px,
+  compact controls at 36px, and the status rail at 44px.
+- **Do** use the neutral cover slot with the gamepad-2 line icon until real
+  covers exist.
+- **Do** keep the native OS title bar and the existing keyboard and focus
+  behaviour.
+- **Do** move paths, confidence and discovery reasons into the editor.
+- **Do** pair every status with text and a dot or icon.
+
+### Don't (design anti-patterns)
+
+- **Don't** use decorative gradients, glass, blur, glows, gradient text or
+  initials.
+- **Don't** add a second accent or use semantic green, amber and red as
+  decoration.
+- **Don't** use pill buttons, fully rounded navigation or tracked uppercase
+  eyebrow labels.
+- **Don't** nest cards or wrap every settings section in a card.
+- **Don't** use full paths, confidence labels or reason chips on library cards.
+- **Don't** use colour alone to communicate status.
+- **Don't** float the status rail over content or hide recovery actions.
+- **Don't** repeat the read-only warning in the header, sidebar and every panel.
+- **Don't** fake window controls or imply that this build writes to Steam.
+- **Don't** enlarge the library into a marketing-card grid or hide card titles to
+  make covers bigger.
+- **Don't** make actions hover-only or shrink targets below 40px.
+- **Don't** exceed the established radius scale, thicken borders, or add shadows
+  outside the dialog.
+- **Don't** invent scan percentages, confidence scores or import behaviour that
+  the read-only build does not implement.
+- **Don't** add font or icon dependencies; icons are authored inline SVG in the
+  shared 1.6px stroke system.
+- **Don't** redesign or reinterpret the established visual direction without an
+  explicit brief; extend it.

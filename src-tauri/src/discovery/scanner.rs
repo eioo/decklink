@@ -1,0 +1,344 @@
+//! Bounded, cancellable filesystem discovery.
+//!
+//! The walker never follows symlinks, never executes a discovered file, and
+//! stops after configurable depth, entry and candidate limits. Partial results
+//! are returned with warnings rather than discarded.
+
+use std::collections::HashSet;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
+
+use crate::storage::scan_roots::ScanRoot;
+
+use super::candidate::{CandidateDraft, ScanCandidate, build_draft, finalize};
+use super::executable::detect_executable;
+
+const MAX_WARNINGS: usize = 50;
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
+
+#[derive(Debug, Clone, Copy)]
+pub struct ScanLimits {
+    pub max_entries: u64,
+    pub max_depth: usize,
+    pub max_candidates: usize,
+}
+
+impl Default for ScanLimits {
+    fn default() -> Self {
+        Self {
+            max_entries: 100_000,
+            max_depth: 12,
+            max_candidates: 2_000,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanProgress {
+    pub directories_visited: u64,
+    pub entries_visited: u64,
+    pub files_inspected: u64,
+    pub candidates_found: u64,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanStats {
+    pub directories_visited: u64,
+    pub entries_visited: u64,
+    pub files_inspected: u64,
+    pub candidates_found: u64,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscoverySnapshot {
+    pub scanned_at: String,
+    pub root_ids: Vec<String>,
+    pub candidates: Vec<ScanCandidate>,
+    pub warnings: Vec<String>,
+    pub truncated: bool,
+    pub cancelled: bool,
+    pub stats: ScanStats,
+}
+
+pub fn scan_roots<F>(roots: &[ScanRoot], cancel: &AtomicBool, report: F) -> DiscoverySnapshot
+where
+    F: FnMut(&ScanProgress),
+{
+    scan_roots_with_limits(roots, cancel, ScanLimits::default(), report)
+}
+
+pub fn scan_roots_with_limits<F>(
+    roots: &[ScanRoot],
+    cancel: &AtomicBool,
+    limits: ScanLimits,
+    mut report: F,
+) -> DiscoverySnapshot
+where
+    F: FnMut(&ScanProgress),
+{
+    let started = Instant::now();
+    let mut progress = ScanProgress::default();
+    let mut last_report = Instant::now();
+    let mut warnings = WarningBuffer::default();
+    let mut drafts: Vec<CandidateDraft> = Vec::new();
+    let mut seen = HashSet::new();
+    let mut cancelled = false;
+    let mut depth_limited = false;
+    let mut entry_limited = false;
+    let mut candidate_limited = false;
+
+    'scan: for root in roots {
+        let root_path = PathBuf::from(&root.id);
+        if !root_path.is_dir() {
+            warnings.push(format!("Scan root is no longer available: {}", root.path));
+            continue;
+        }
+
+        let mut stack = vec![(root_path.clone(), 0_usize)];
+
+        while let Some((directory, depth)) = stack.pop() {
+            if cancel.load(Ordering::Relaxed) {
+                cancelled = true;
+                break 'scan;
+            }
+
+            progress.directories_visited = progress.directories_visited.saturating_add(1);
+
+            let iterator = match fs::read_dir(&directory) {
+                Ok(iterator) => iterator,
+                Err(error) => {
+                    warnings.push(format!("Could not read {}: {error}", directory.display()));
+                    continue;
+                }
+            };
+
+            let mut entries = Vec::new();
+            for item in iterator {
+                if cancel.load(Ordering::Relaxed) {
+                    cancelled = true;
+                    break 'scan;
+                }
+                if progress.entries_visited >= limits.max_entries {
+                    entry_limited = true;
+                    break 'scan;
+                }
+
+                progress.entries_visited = progress.entries_visited.saturating_add(1);
+                match item {
+                    Ok(entry) => entries.push(entry),
+                    Err(error) => warnings.push(format!(
+                        "Could not read an entry in {}: {error}",
+                        directory.display()
+                    )),
+                }
+                maybe_report(&mut progress, started, &mut last_report, &mut report);
+            }
+
+            entries.sort_by_key(|entry| entry.file_name());
+
+            for entry in entries {
+                if cancel.load(Ordering::Relaxed) {
+                    cancelled = true;
+                    break 'scan;
+                }
+
+                let file_type = match entry.file_type() {
+                    Ok(file_type) => file_type,
+                    Err(error) => {
+                        warnings.push(format!(
+                            "Could not inspect {}: {error}",
+                            entry.path().display()
+                        ));
+                        continue;
+                    }
+                };
+
+                if file_type.is_symlink() {
+                    continue;
+                }
+
+                if file_type.is_dir() {
+                    if depth < limits.max_depth {
+                        stack.push((entry.path(), depth + 1));
+                    } else {
+                        depth_limited = true;
+                    }
+                    continue;
+                }
+
+                if !file_type.is_file() {
+                    continue;
+                }
+
+                progress.files_inspected = progress.files_inspected.saturating_add(1);
+
+                let path = entry.path();
+                let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+                    warnings.push(format!(
+                        "Skipped a file with a non-UTF-8 name in {}.",
+                        directory.display()
+                    ));
+                    continue;
+                };
+
+                let metadata = match fs::symlink_metadata(&path) {
+                    Ok(metadata) => metadata,
+                    Err(error) => {
+                        warnings.push(format!("Could not inspect {}: {error}", path.display()));
+                        continue;
+                    }
+                };
+                if metadata.file_type().is_symlink() || !metadata.is_file() {
+                    continue;
+                }
+
+                let kind = match detect_executable(&path, file_name, &metadata) {
+                    Ok(Some(kind)) => kind,
+                    Ok(None) => continue,
+                    Err(error) => {
+                        warnings.push(format!("Could not inspect {}: {error}", path.display()));
+                        continue;
+                    }
+                };
+
+                let canonical = match fs::canonicalize(&path) {
+                    Ok(canonical) => canonical,
+                    Err(error) => {
+                        warnings.push(format!(
+                            "Could not resolve the executable {}: {error}",
+                            path.display()
+                        ));
+                        continue;
+                    }
+                };
+
+                if !seen.insert(canonical.clone()) {
+                    continue;
+                }
+
+                let relative = path.strip_prefix(&root_path).unwrap_or(&path);
+                let Some(relative_text) = relative.to_str() else {
+                    warnings.push(format!(
+                        "Skipped a file with a non-UTF-8 path under {}.",
+                        root_path.display()
+                    ));
+                    continue;
+                };
+
+                let Some(draft) =
+                    build_draft(&root.id, &root_path, &path, &canonical, relative_text, kind)
+                else {
+                    warnings.push(format!(
+                        "Skipped an unsupported path under {}.",
+                        root_path.display()
+                    ));
+                    continue;
+                };
+
+                drafts.push(draft);
+                progress.candidates_found = progress.candidates_found.saturating_add(1);
+                maybe_report(&mut progress, started, &mut last_report, &mut report);
+
+                if drafts.len() >= limits.max_candidates {
+                    candidate_limited = true;
+                    break 'scan;
+                }
+            }
+        }
+    }
+
+    if entry_limited {
+        warnings.push(format!(
+            "Scan stopped after {} directory entries; some games may be missing.",
+            limits.max_entries
+        ));
+    }
+    if candidate_limited {
+        warnings.push(format!(
+            "Scan stopped after {} candidates; some games may be missing.",
+            limits.max_candidates
+        ));
+    }
+    if depth_limited {
+        warnings.push(format!(
+            "Folders deeper than {} levels were skipped.",
+            limits.max_depth
+        ));
+    }
+
+    progress.elapsed_ms = started.elapsed().as_millis() as u64;
+    report(&progress);
+
+    DiscoverySnapshot {
+        scanned_at: OffsetDateTime::now_utc()
+            .format(&Rfc3339)
+            .unwrap_or_default(),
+        root_ids: roots.iter().map(|root| root.id.clone()).collect(),
+        candidates: finalize(drafts),
+        warnings: warnings.finish(),
+        truncated: entry_limited || candidate_limited || depth_limited,
+        cancelled,
+        stats: ScanStats {
+            directories_visited: progress.directories_visited,
+            entries_visited: progress.entries_visited,
+            files_inspected: progress.files_inspected,
+            candidates_found: progress.candidates_found,
+            elapsed_ms: progress.elapsed_ms,
+        },
+    }
+}
+
+fn maybe_report<F>(
+    progress: &mut ScanProgress,
+    started: Instant,
+    last_report: &mut Instant,
+    report: &mut F,
+) where
+    F: FnMut(&ScanProgress),
+{
+    progress.elapsed_ms = started.elapsed().as_millis() as u64;
+    if last_report.elapsed() >= PROGRESS_INTERVAL {
+        report(progress);
+        *last_report = Instant::now();
+    }
+}
+
+#[derive(Debug, Default)]
+struct WarningBuffer {
+    items: Vec<String>,
+    suppressed: u64,
+}
+
+impl WarningBuffer {
+    fn push(&mut self, warning: String) {
+        if self.items.len() < MAX_WARNINGS {
+            self.items.push(warning);
+        } else {
+            self.suppressed = self.suppressed.saturating_add(1);
+        }
+    }
+
+    fn finish(mut self) -> Vec<String> {
+        if self.suppressed > 0 {
+            self.items.push(format!(
+                "{} additional warnings were omitted.",
+                self.suppressed
+            ));
+        }
+        self.items
+    }
+}
+
+#[cfg(test)]
+mod tests;

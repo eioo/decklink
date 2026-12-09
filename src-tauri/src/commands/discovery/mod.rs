@@ -1,0 +1,65 @@
+//! Read-only discovery commands and job state.
+//!
+//! The command surface is split by responsibility: roots, scan jobs and the
+//! merged library/edit view. Shared state and local settings paths live here.
+
+pub mod library;
+pub mod roots;
+pub mod scan;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use tauri::{AppHandle, Manager};
+
+use crate::storage::candidate_overrides::{
+    CANDIDATE_OVERRIDES_FILE_NAME, CandidateOverride, load_candidate_overrides,
+    save_candidate_overrides,
+};
+use crate::storage::scan_roots::{SCAN_ROOTS_FILE_NAME, ScanRoot, load_scan_roots};
+
+#[derive(Default)]
+pub struct DiscoveryState {
+    jobs: Arc<Mutex<HashMap<String, scan::ScanJobRecord>>>,
+    roots_lock: Mutex<()>,
+    overrides_lock: Mutex<()>,
+}
+
+fn roots_path(app: &AppHandle) -> Result<PathBuf, String> {
+    config_path(app, SCAN_ROOTS_FILE_NAME)
+}
+
+fn overrides_path(app: &AppHandle) -> Result<PathBuf, String> {
+    config_path(app, CANDIDATE_OVERRIDES_FILE_NAME)
+}
+
+fn config_path(app: &AppHandle, file_name: &str) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| format!("Could not resolve the app config directory: {error}"))?;
+    Ok(directory.join(file_name))
+}
+
+fn load_roots(app: &AppHandle) -> Result<Vec<ScanRoot>, String> {
+    let path = roots_path(app)?;
+    load_scan_roots(&path).map_err(|error| format!("{error}"))
+}
+
+fn load_overrides(app: &AppHandle) -> Result<Vec<CandidateOverride>, String> {
+    let path = overrides_path(app)?;
+    load_candidate_overrides(&path).map_err(|error| format!("{error}"))
+}
+
+fn save_overrides(app: &AppHandle, overrides: &[CandidateOverride]) -> Result<(), String> {
+    let path = overrides_path(app)?;
+    save_candidate_overrides(&path, overrides).map_err(|error| format!("{error}"))
+}
+
+fn home_directory() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .filter(|path| path.is_dir())
+}

@@ -1,0 +1,239 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { DeckLinkApi } from "../../lib/ipc/contract";
+import { mockLibrary } from "../../lib/ipc/mockLibrary";
+import { createTestApi } from "../../test/api";
+import type { Candidate, CandidateEdit, LibrarySnapshot } from "../../types/library";
+import { LibraryScreen } from "./LibraryScreen";
+
+function apiWith(
+  listLibrary: () => Promise<LibrarySnapshot> = async () => mockLibrary,
+): DeckLinkApi {
+  return createTestApi({ listLibrary });
+}
+
+describe("LibraryScreen", () => {
+  it("renders the mock library and reports selection", async () => {
+    const user = userEvent.setup();
+    render(<LibraryScreen api={apiWith()} />);
+
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(screen.getByText("9 games")).toBeInTheDocument();
+
+    const aster = screen.getByRole("checkbox", { name: "Select Aster" });
+    const hollowKnight = screen.getByRole("checkbox", {
+      name: "Select Velvet Comet",
+    });
+
+    expect(aster).toBeEnabled();
+    expect(hollowKnight).toBeDisabled();
+
+    await user.click(aster);
+    expect(screen.getByText("1 game selected")).toBeInTheDocument();
+
+    await user.click(aster);
+    expect(screen.getByText("0 games selected")).toBeInTheDocument();
+  });
+
+  it("filters with search and clears an empty result", async () => {
+    const user = userEvent.setup();
+    render(<LibraryScreen api={apiWith()} />);
+
+    await screen.findByText("Aster");
+    const search = screen.getByRole("searchbox", { name: "Search library" });
+
+    await user.type(search, "lanternfall");
+    expect(screen.queryByText("Aster")).not.toBeInTheDocument();
+    expect(screen.getByText("Lanternfall")).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "no such game");
+    expect(await screen.findByText("No games match")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(search).toHaveValue("");
+  });
+
+  it("selects every importable game in the current view", async () => {
+    const user = userEvent.setup();
+    render(<LibraryScreen api={apiWith()} />);
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("button", { name: "Select all new" }));
+
+    expect(screen.getByText("6 games selected")).toBeInTheDocument();
+  });
+
+  it("adds an approved folder and scans the result", async () => {
+    const user = userEvent.setup();
+    const addScanRoot = vi.fn(async (path: string) => [{ id: path, path }]);
+    const listScanRoots = vi.fn(async () => []);
+
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          chooseScanFolder: async () => "/home/deck/More Games",
+          listScanRoots,
+          addScanRoot,
+        })}
+      />,
+    );
+
+    await screen.findByText("Aster");
+    await waitFor(() => expect(listScanRoots).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await waitFor(() =>
+      expect(addScanRoot).toHaveBeenCalledWith("/home/deck/More Games"),
+    );
+    expect(await screen.findByText(/1 approved folder/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Scan games" }));
+    expect(
+      await screen.findByText("Scan finished: 9 candidates."),
+    ).toBeInTheDocument();
+  });
+
+  it("adds a manually selected executable", async () => {
+    const user = userEvent.setup();
+    const manual: Candidate = {
+      id: "/home/deck/Manual/Manual.exe",
+      rootId: "manual",
+      title: "Manual",
+      executable: "/home/deck/Manual/Manual.exe",
+      workingDirectory: "/home/deck/Manual",
+      kind: "windows-pe",
+      confidence: "high",
+      reasons: ["Manually selected executable"],
+      status: "discovered",
+      launchOptions: "",
+      manual: true,
+    };
+    const addManualExecutable = vi.fn(async () => ({
+      ...mockLibrary,
+      candidates: [...mockLibrary.candidates, manual],
+    }));
+
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          chooseExecutable: async () => manual.executable,
+          addManualExecutable,
+        })}
+      />,
+    );
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("button", { name: "Add executable" }));
+
+    await waitFor(() =>
+      expect(addManualExecutable).toHaveBeenCalledWith(manual.executable),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Manual" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Executable added to the library."),
+    ).toBeInTheDocument();
+  });
+
+  it("edits a candidate's display name and launch arguments", async () => {
+    const user = userEvent.setup();
+    const updateCandidate = vi.fn(async (edit: CandidateEdit) => ({
+      ...mockLibrary,
+      candidates: mockLibrary.candidates.map((candidate) =>
+        candidate.id === edit.id
+          ? {
+              ...candidate,
+              title: edit.title,
+              launchOptions: edit.launchOptions,
+            }
+          : candidate,
+      ),
+    }));
+
+    render(<LibraryScreen api={createTestApi({ updateCandidate })} />);
+
+    await screen.findByText("Aster");
+    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Edit Aster" });
+    const name = screen.getByRole("textbox", { name: "Display name" });
+    await user.clear(name);
+    await user.type(name, "Aster Prime");
+    await user.type(
+      screen.getByRole("textbox", { name: /Launch arguments/ }),
+      "-windowed",
+    );
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(updateCandidate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "candidate-aster",
+          title: "Aster Prime",
+          launchOptions: "-windowed",
+          executable: "/home/deck/Games/Aster/Aster.exe",
+          workingDirectory: "/home/deck/Games/Aster",
+        }),
+      ),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Aster Prime" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Saved Aster Prime.")).toBeInTheDocument();
+    expect(dialog).not.toBeInTheDocument();
+  });
+
+  it("switches between the cover grid and compact list", async () => {
+    const user = userEvent.setup();
+    render(<LibraryScreen api={apiWith()} />);
+
+    await screen.findByText("Aster");
+    expect(
+      screen.queryByRole("list", { name: "Game list" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "List view" }));
+    expect(
+      screen.getByRole("list", { name: "Game list" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Grid view" }));
+    expect(
+      screen.queryByRole("list", { name: "Game list" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a loading state while the library is pending", () => {
+    render(
+      <LibraryScreen api={apiWith(() => new Promise<LibrarySnapshot>(() => {}))} />,
+    );
+
+    expect(screen.getByText("Loading library")).toBeInTheDocument();
+  });
+
+  it("shows an error and retries", async () => {
+    const user = userEvent.setup();
+    const listLibrary = vi
+      .fn<() => Promise<LibrarySnapshot>>()
+      .mockRejectedValueOnce(new Error("Preview unavailable"))
+      .mockResolvedValue(mockLibrary);
+
+    render(<LibraryScreen api={apiWith(listLibrary)} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Preview unavailable",
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(listLibrary).toHaveBeenCalledTimes(2);
+  });
+});

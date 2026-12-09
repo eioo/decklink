@@ -1,0 +1,497 @@
+import { useMemo, useState } from "react";
+import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { ErrorBanner } from "../../components/ErrorBanner";
+import { Icon } from "../../components/Icon";
+import { SearchField } from "../../components/SearchField";
+import type { DeckLinkApi } from "../../lib/ipc/contract";
+import { errorMessage } from "../../lib/errors";
+import type { Candidate } from "../../types/library";
+import { CandidateEditor } from "./CandidateEditor";
+import { LibraryCard } from "./LibraryCard";
+import { LibraryRow } from "./LibraryRow";
+import { LibraryStatusBar } from "./LibraryStatusBar";
+import {
+  filterCandidates,
+  isSelectable,
+  libraryFilters,
+  toggleSelection,
+  type LibraryFilter,
+} from "./libraryFilters";
+import { useLibrary } from "./useLibrary";
+
+const noCandidates: Candidate[] = [];
+
+const scannedAtFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+function formatScannedAt(value: string | null | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : scannedAtFormatter.format(date);
+}
+
+type LibraryView = "grid" | "list";
+
+type LibraryScreenProps = {
+  api: DeckLinkApi;
+};
+
+function LibrarySkeleton() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-4 gap-y-5"
+    >
+      <span className="sr-only">Loading library</span>
+      {Array.from({ length: 10 }, (_, index) => (
+        <div key={index} className="motion-safe:animate-pulse">
+          <div className="aspect-[2/3] rounded-md border border-line bg-surface" />
+          <div className="mt-2 h-3 w-2/3 rounded bg-surface" />
+          <div className="mt-1.5 h-2.5 w-1/2 rounded bg-surface" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function LibraryScreen({ api }: LibraryScreenProps) {
+  const {
+    library,
+    loading,
+    error,
+    reload,
+    roots,
+    rootsBusy,
+    rootsError,
+    addRoot,
+    startScan,
+    cancelScan,
+    addExecutable,
+    saveCandidate,
+    removeManualCandidate,
+    scanning,
+    progress,
+    scanError,
+    notice,
+  } = useLibrary(api);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<LibraryFilter>("all");
+  const [view, setView] = useState<LibraryView>("grid");
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const [executableError, setExecutableError] = useState<string | null>(null);
+  const [addingExecutable, setAddingExecutable] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const candidates = library?.candidates ?? noCandidates;
+  const editing = candidates.find((candidate) => candidate.id === editingId);
+  const scannedAt = formatScannedAt(library?.scannedAt);
+  const visible = useMemo(
+    () => filterCandidates(candidates, query, filter),
+    [candidates, query, filter],
+  );
+  const visibleSelectable = useMemo(
+    () => visible.filter(isSelectable),
+    [visible],
+  );
+  const allVisibleSelected =
+    visibleSelectable.length > 0 &&
+    visibleSelectable.every((candidate) => selected.has(candidate.id));
+  const filtersActive = query.trim().length > 0 || filter !== "all";
+
+  const warningMessage =
+    library?.warnings
+      .filter((warning) => !warning.startsWith("No scan has been run yet"))
+      .join(" · ") ?? "";
+  const baseMessage = notice
+    ? notice
+    : warningMessage
+      ? warningMessage
+      : scannedAt
+        ? `Scanned ${scannedAt}`
+        : roots.length === 0
+          ? "Choose a games folder to begin"
+          : "Ready to scan";
+  const secondaryWarning = notice && warningMessage ? warningMessage : null;
+
+  function toggle(candidate: Candidate) {
+    setSelected((previous) => toggleSelection(previous, candidate));
+  }
+
+  function toggleAllVisible() {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      for (const candidate of visibleSelectable) {
+        if (allVisibleSelected) {
+          next.delete(candidate.id);
+        } else {
+          next.add(candidate.id);
+        }
+      }
+      return next;
+    });
+  }
+
+  function resetFilters() {
+    setQuery("");
+    setFilter("all");
+  }
+
+  async function addFolder() {
+    setFolderError(null);
+    try {
+      const path = await api.chooseScanFolder();
+      if (path) {
+        await addRoot(path);
+      }
+    } catch (caught) {
+      setFolderError(errorMessage(caught, "Could not open the folder picker."));
+    }
+  }
+
+  async function addExecutableManually() {
+    setExecutableError(null);
+    setAddingExecutable(true);
+    try {
+      const path = await api.chooseExecutable();
+      if (path) {
+        await addExecutable(path);
+      }
+    } catch (caught) {
+      setExecutableError(
+        errorMessage(caught, "Could not add that executable."),
+      );
+    } finally {
+      setAddingExecutable(false);
+    }
+  }
+
+  const hasErrors =
+    error ||
+    scanError ||
+    folderError ||
+    executableError ||
+    rootsError;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="shrink-0 border-b border-line-subtle bg-window px-4 pt-5 pb-4 md:px-6">
+        <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight text-fg">
+              Library
+            </h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-fg-muted">
+              <span className="text-fg-faint">
+                {library?.target.label ?? "Local folders"}
+              </span>
+              <span aria-hidden="true" className="text-fg-faint">
+                ·
+              </span>
+              <span>
+                {candidates.length}{" "}
+                {candidates.length === 1 ? "game" : "games"}
+              </span>
+              <span aria-hidden="true" className="text-fg-faint">
+                ·
+              </span>
+              <span>
+                {roots.length} approved{" "}
+                {roots.length === 1 ? "folder" : "folders"}
+              </span>
+              {scannedAt ? (
+                <>
+                  <span aria-hidden="true" className="text-fg-faint">
+                    ·
+                  </span>
+                  <span>Scanned {scannedAt}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => void addFolder()}
+              disabled={rootsBusy}
+            >
+              <Icon name="folder" className="size-4" />
+              {rootsBusy ? "Updating…" : "Add folder"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void addExecutableManually()}
+              disabled={addingExecutable}
+            >
+              <Icon name="file-plus" className="size-4" />
+              {addingExecutable ? "Adding…" : "Add executable"}
+            </Button>
+            {scanning ? (
+              <Button variant="danger" onClick={() => void cancelScan()}>
+                <Icon name="close" className="size-4" />
+                Cancel scan
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={() => void startScan()}
+                disabled={roots.length === 0}
+                title={
+                  roots.length === 0
+                    ? "Add and approve a games folder first"
+                    : "Discover games in the approved folders"
+                }
+              >
+                <Icon name="refresh" className="size-4" />
+                Scan games
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="shrink-0 border-b border-line-subtle bg-window px-4 py-2.5 md:px-6">
+        {/* Accent selection: same 40px wells, but the active segment names itself in Steam blue */}
+        <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center gap-2">
+          <SearchField value={query} onChange={setQuery} />
+
+          <div
+            role="group"
+            aria-label="Filter library"
+            className="flex items-center rounded-md border border-line bg-sunken p-0.5"
+          >
+            {libraryFilters.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={filter === option.id}
+                onClick={() => setFilter(option.id)}
+                className={`h-9 rounded px-3 text-xs font-medium transition-colors ${
+                  filter === option.id
+                    ? "bg-raised text-accent"
+                    : "text-fg-muted hover:text-fg"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            {filtersActive ? (
+              <p className="text-[11px] text-fg-faint">{visible.length} shown</p>
+            ) : null}
+            {visibleSelectable.length > 0 ? (
+              <Button variant="ghost" onClick={toggleAllVisible}>
+                {allVisibleSelected ? "Deselect all" : "Select all new"}
+              </Button>
+            ) : null}
+            <div
+              role="group"
+              aria-label="Library view"
+              className="flex items-center rounded-md border border-line bg-sunken p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={view === "grid"}
+                aria-label="Grid view"
+                title="Grid view"
+                onClick={() => setView("grid")}
+                className={`flex size-9 items-center justify-center rounded transition-colors ${
+                  view === "grid"
+                    ? "bg-raised text-accent"
+                    : "text-fg-muted hover:text-fg"
+                }`}
+              >
+                <Icon name="grid" className="size-4" />
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "list"}
+                aria-label="List view"
+                title="List view"
+                onClick={() => setView("list")}
+                className={`flex size-9 items-center justify-center rounded transition-colors ${
+                  view === "list"
+                    ? "bg-raised text-accent"
+                    : "text-fg-muted hover:text-fg"
+                }`}
+              >
+                <Icon name="list" className="size-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[1500px] px-4 py-4 md:px-6">
+          {hasErrors ? (
+            <div className="mb-3 space-y-2">
+              {error ? (
+                <ErrorBanner
+                  title="Library unavailable"
+                  message={error}
+                  onRetry={reload}
+                />
+              ) : null}
+              {scanError ? (
+                <ErrorBanner
+                  title="Scan failed"
+                  message={scanError}
+                  onRetry={() => void startScan()}
+                />
+              ) : null}
+              {folderError ? (
+                <ErrorBanner
+                  title="Folder action failed"
+                  message={folderError}
+                  onRetry={() => void addFolder()}
+                />
+              ) : null}
+              {executableError ? (
+                <ErrorBanner
+                  title="Executable action failed"
+                  message={executableError}
+                  onRetry={() => void addExecutableManually()}
+                />
+              ) : null}
+              {rootsError ? (
+                <ErrorBanner
+                  title="Scan roots unavailable"
+                  message={rootsError}
+                  onRetry={() => void addFolder()}
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          <div aria-busy={loading}>
+            {loading && !library ? (
+              <LibrarySkeleton />
+            ) : !library ? null : scanning && candidates.length === 0 ? (
+              <div
+                role="status"
+                className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted"
+              >
+                <span className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
+                Scanning approved folders…
+              </div>
+            ) : library && candidates.length === 0 ? (
+              <EmptyState
+                title={
+                  roots.length === 0
+                    ? "Bring your local games into Steam"
+                    : "No games found in these folders"
+                }
+                description={
+                  roots.length === 0
+                    ? "Choose a folder you own. DeckLink looks for Windows .exe and Linux executables and never runs them."
+                    : "The approved folders did not contain a readable Windows or Linux executable. Add another folder or choose an executable manually."
+                }
+                icon={roots.length === 0 ? "folder" : "search"}
+                action={
+                  roots.length === 0 ? (
+                    <>
+                      <Button
+                        variant="primary"
+                        onClick={() => void addFolder()}
+                      >
+                        <Icon name="folder" className="size-4" />
+                        Add folder
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => void addExecutableManually()}
+                      >
+                        <Icon name="file-plus" className="size-4" />
+                        Add executable
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      onClick={() => void startScan()}
+                      disabled={scanning}
+                    >
+                      <Icon name="refresh" className="size-4" />
+                      Scan games
+                    </Button>
+                  )
+                }
+              />
+            ) : visible.length === 0 ? (
+              <EmptyState
+                title="No games match"
+                description="Try a different search or filter."
+                icon="search"
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={resetFilters}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : view === "grid" ? (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-4 gap-y-5">
+                {visible.map((candidate) => (
+                  <LibraryCard
+                    key={candidate.id}
+                    candidate={candidate}
+                    selected={selected.has(candidate.id)}
+                    onToggle={toggle}
+                    onEdit={(value) => setEditingId(value.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <ul
+                aria-label="Game list"
+                className="overflow-hidden rounded-md border border-line bg-surface"
+              >
+                {visible.map((candidate) => (
+                  <LibraryRow
+                    key={candidate.id}
+                    candidate={candidate}
+                    selected={selected.has(candidate.id)}
+                    onToggle={toggle}
+                    onEdit={(value) => setEditingId(value.id)}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+
+        </div>
+      </div>
+
+      <LibraryStatusBar
+        selectedCount={selected.size}
+        onClear={() => setSelected(new Set())}
+        message={baseMessage}
+        warning={secondaryWarning}
+        scanning={scanning}
+        progress={progress}
+      />
+
+      {editing ? (
+        <CandidateEditor
+          api={api}
+          candidate={editing}
+          onClose={() => setEditingId(null)}
+          onSave={saveCandidate}
+          onRemoveManual={removeManualCandidate}
+        />
+      ) : null}
+    </div>
+  );
+}
