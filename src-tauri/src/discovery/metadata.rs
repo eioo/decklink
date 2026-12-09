@@ -66,6 +66,7 @@ pub fn inspect_metadata(path: &Path, file_name: &str, kind: ExecutableKind) -> E
         ExecutableKind::LinuxElf | ExecutableKind::AppImage => {
             inspect_elf(path, file_name, kind).unwrap_or_default()
         }
+        ExecutableKind::Script => ExecutableMetadata::default(),
     }
 }
 

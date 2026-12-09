@@ -363,6 +363,7 @@ fn kind_label(kind: ExecutableKind) -> &'static str {
         ExecutableKind::WindowsPe => "Windows PE executable",
         ExecutableKind::LinuxElf => "Linux ELF executable",
         ExecutableKind::AppImage => "Linux AppImage",
+        ExecutableKind::Script => "Script launcher",
     }
 }
 

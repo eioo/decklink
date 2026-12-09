@@ -19,6 +19,7 @@ pub enum ExecutableKind {
     WindowsPe,
     LinuxElf,
     AppImage,
+    Script,
 }
 
 /// Returns the executable kind when the file name, permissions and header all
@@ -93,6 +94,21 @@ fn inspect_elf(path: &Path) -> io::Result<bool> {
     // ET_EXEC and ET_DYN (position-independent executables). ET_REL objects
     // and shared libraries without an executable bit are rejected elsewhere.
     Ok(matches!(object_type, 2 | 3))
+}
+
+/// Optional manual launcher support. The scanner does not auto-discover shell
+/// scripts; a user may select an executable script with a shebang explicitly.
+pub fn detect_script_launcher(
+    path: &Path,
+    file_name: &str,
+    metadata: &Metadata,
+) -> io::Result<Option<ExecutableKind>> {
+    let lower = file_name.to_ascii_lowercase();
+    if !lower.ends_with(".sh") || !is_executable(metadata) {
+        return Ok(None);
+    }
+    let bytes = read_prefix(path, 128)?;
+    Ok(bytes.starts_with(b"#!").then_some(ExecutableKind::Script))
 }
 
 fn inspect_appimage(path: &Path) -> io::Result<bool> {
@@ -184,6 +200,29 @@ mod tests {
         let metadata = fs::metadata(&truncated).expect("metadata");
         assert_eq!(
             detect_executable(&truncated, "truncated.exe", &metadata).expect("inspect"),
+            None
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn accepts_only_shebang_scripts_as_manual_launchers() {
+        let directory = TempDir::new().expect("temp directory");
+        let script = directory.path().join("start.sh");
+        fs::write(&script, b"#!/bin/sh\nexec ./game\n").expect("script fixture");
+        set_executable(&script);
+        let metadata = fs::metadata(&script).expect("metadata");
+        assert_eq!(
+            detect_script_launcher(&script, "start.sh", &metadata).expect("inspect"),
+            Some(ExecutableKind::Script)
+        );
+
+        let text = directory.path().join("notes.sh");
+        fs::write(&text, b"not a script").expect("text fixture");
+        set_executable(&text);
+        let metadata = fs::metadata(&text).expect("metadata");
+        assert_eq!(
+            detect_script_launcher(&text, "notes.sh", &metadata).expect("inspect"),
             None
         );
     }

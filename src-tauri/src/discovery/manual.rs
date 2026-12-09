@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use super::candidate::build_draft;
-use super::executable::{ExecutableKind, detect_executable};
+use super::executable::{ExecutableKind, detect_executable, detect_script_launcher};
 use super::metadata::inspect_metadata;
 
 pub const MAX_TITLE_CHARACTERS: usize = 120;
@@ -21,8 +21,8 @@ pub struct ManualExecutable {
     pub kind: ExecutableKind,
 }
 
-/// Validates a manually selected file without executing it. Only a plausible
-/// Windows PE or Linux ELF executable is accepted.
+/// Validates a manually selected file without executing it. A plausible
+/// Windows PE, Linux ELF/AppImage or executable shebang script is accepted.
 pub fn inspect_manual_executable(input: &Path) -> Result<ManualExecutable, String> {
     if !input.is_absolute() {
         return Err("Choose an absolute executable path.".to_owned());
@@ -53,14 +53,19 @@ pub fn inspect_manual_executable(input: &Path) -> Result<ManualExecutable, Strin
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| "The selected executable name is not valid UTF-8.".to_owned())?;
-    let kind = detect_executable(input, file_name, &metadata)
+    let kind = match detect_executable(input, file_name, &metadata)
         .map_err(|error| format!("Could not inspect {}: {error}", input.display()))?
-        .ok_or_else(|| {
-            format!(
-                "{} is not a readable Windows PE or Linux ELF executable.",
-                input.display()
-            )
-        })?;
+    {
+        Some(kind) => kind,
+        None => detect_script_launcher(input, file_name, &metadata)
+            .map_err(|error| format!("Could not inspect {}: {error}", input.display()))?
+            .ok_or_else(|| {
+                format!(
+                    "{} is not a readable Windows PE, Linux ELF/AppImage or script launcher.",
+                    input.display()
+                )
+            })?,
+    };
 
     let working_directory = input
         .parent()
