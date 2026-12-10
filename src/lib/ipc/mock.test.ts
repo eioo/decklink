@@ -136,6 +136,157 @@ describe("mock IPC", () => {
     expect(tools.some((tool) => tool.label === "Proton 9.0")).toBe(true);
   });
 
+  it("reports app-id collisions and plan duplicates instead of dropping them", async () => {
+    const api = createMockApi();
+    const created = await api.createLiveShortcut(
+      {
+        name: "Existing Game",
+        executable: "/home/deck/Games/Existing/game",
+        startDir: "/home/deck/Games/Existing",
+        launchOptions: "",
+        compatibilityTool: "",
+      },
+      true,
+    );
+
+    const plan = await api.planOfflineImport([
+      {
+        name: "Plan Duplicate",
+        executable: "/home/deck/Games/Plan/game",
+        startDir: "/home/deck/Games/Plan",
+        launchOptions: "",
+        compatibilityTool: "",
+      },
+      {
+        name: "Plan Duplicate Again",
+        executable: "/home/deck/Games/Plan/game",
+        startDir: "/home/deck/Games/Plan",
+        launchOptions: "",
+        compatibilityTool: "",
+      },
+    ]);
+    expect(plan.shortcuts).toHaveLength(1);
+    expect(plan.skipped.map((value) => value.reason)).toEqual([
+      "duplicate_in_plan",
+    ]);
+
+    const outcome = await api.applyOfflineImport(
+      {
+        targetPath: plan.targetPath,
+        expectedFingerprint: plan.expectedFingerprint,
+        shortcuts: [
+          {
+            name: "App Id Collision",
+            executable: "/home/deck/Games/Collision/game",
+            startDir: "/home/deck/Games/Collision",
+            launchOptions: "",
+            storedExecutable: '"/home/deck/Games/Collision/game"',
+            appId: created.appId,
+          },
+          {
+            name: "First Planned",
+            executable: "/home/deck/Games/First/game",
+            startDir: "/home/deck/Games/First",
+            launchOptions: "",
+            storedExecutable: '"/home/deck/Games/First/game"',
+            appId: 900,
+          },
+          {
+            name: "Same Executable",
+            executable: "/home/deck/Games/First/game",
+            startDir: "/home/deck/Games/First",
+            launchOptions: "",
+            storedExecutable: '"/home/deck/Games/First/game"',
+            appId: 901,
+          },
+        ],
+        skipped: [],
+        warnings: [],
+      },
+      true,
+    );
+
+    expect(outcome.added).toHaveLength(1);
+    expect(outcome.skipped.map((value) => value.reason)).toEqual([
+      "app_id_collision",
+      "duplicate_in_plan",
+    ]);
+  });
+
+  it("uses a confirmed Steam match when applying official artwork", async () => {
+    const api = createMockApi();
+    const before = await api.applyOfficialArtwork("candidate-aster", "Aster");
+    expect(before.kind).toBe("applied");
+    if (before.kind === "applied") {
+      expect(
+        before.artworks.find((value) => value.candidateId === "candidate-aster")
+          ?.game.id,
+      ).not.toBe(1145360);
+    }
+
+    await api.steamConfirmMatch("candidate-aster", 1145360);
+    const after = await api.applyOfficialArtwork("candidate-aster", "Aster");
+    expect(after.kind).toBe("applied");
+    if (after.kind === "applied") {
+      expect(
+        after.artworks.find((value) => value.candidateId === "candidate-aster")
+          ?.game.id,
+      ).toBe(1145360);
+    }
+  });
+
+  it("applies alternative and ignored target decisions to installations", async () => {
+    const api = createMockApi();
+    const preferredTarget = {
+      id: "candidate-aster",
+      executable: "/home/deck/Games/Aster/Aster.exe",
+      workingDirectory: "/home/deck/Games/Aster",
+      kind: "windows-pe" as const,
+      title: "Aster",
+    };
+    const base = {
+      id: "aster",
+      title: "Aster",
+      preferredTarget,
+      appId: null,
+      sgdbGameId: null,
+      sgdbName: null,
+      confirmed: true,
+    };
+
+    const alternative = await api.updateInstallation({
+      ...base,
+      alternativeTargetIds: ["candidate-aster-alt"],
+      ignoredTargetIds: [],
+    });
+    const alternativeInstallation = alternative.installations?.find(
+      (value) => value.id === "aster",
+    );
+    expect(alternativeInstallation?.targets).toEqual(
+      expect.arrayContaining(["candidate-aster", "candidate-aster-alt"]),
+    );
+    expect(
+      alternative.candidates.find(
+        (value) => value.id === "candidate-aster-alt",
+      ),
+    ).toMatchObject({ ignored: false, auxiliary: false, recommended: false });
+    expect(
+      alternative.candidates.find((value) => value.id === "candidate-aster"),
+    ).toMatchObject({ ignored: false, recommended: true });
+
+    const ignored = await api.updateInstallation({
+      ...base,
+      alternativeTargetIds: [],
+      ignoredTargetIds: ["candidate-aster", "candidate-aster-alt"],
+    });
+    expect(
+      ignored.candidates.find((value) => value.id === "candidate-aster"),
+    ).toMatchObject({ ignored: false, auxiliary: false, recommended: true });
+    expect(
+      ignored.candidates.find((value) => value.id === "candidate-aster-alt"),
+    ).toMatchObject({ ignored: true, auxiliary: true, recommended: false });
+  });
+
   it("adds, edits and removes a manual executable in the preview", async () => {
     const api = createMockApi();
     const path = "/home/deck/Games/Manual/Manual.exe";

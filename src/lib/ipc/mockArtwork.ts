@@ -121,9 +121,10 @@ function previewAppId(title: string): number {
 export function mockOfficialArtwork(
   candidateId: string,
   title: string,
+  appId = previewAppId(title),
 ): CandidateArtwork {
   const game: ArtworkGame = {
-    id: previewAppId(title),
+    id: appId,
     name: title,
     releaseDate: null,
     types: ["steam-store"],
