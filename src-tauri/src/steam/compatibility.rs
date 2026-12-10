@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::files::read_bounded;
-use super::targets::detect_overview;
+use super::targets::installation_roots;
 use super::text_vdf::parse_document;
 
 const MAX_MANIFEST_BYTES: u64 = 512 * 1024;
@@ -26,11 +26,9 @@ pub struct CompatibilityTool {
 /// Finds Proton builds in `steamapps/common` and custom tools in
 /// `compatibilitytools.d` for every detected Steam installation.
 pub fn detect_compatibility_tools(home: &Path) -> Vec<CompatibilityTool> {
-    let overview = detect_overview(home);
     let mut tools = BTreeMap::new();
 
-    for installation in overview.installations {
-        let root = Path::new(&installation.path);
+    for root in installation_roots(home) {
         read_common_tools(&root.join("steamapps").join("common"), &mut tools);
         read_custom_tools(&root.join("compatibilitytools.d"), &mut tools);
     }
