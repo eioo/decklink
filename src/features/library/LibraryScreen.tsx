@@ -9,6 +9,10 @@ import type { ScanRootsController } from "../discovery/useScanRoots";
 import { ImportReviewDialog } from "../import/ImportReviewDialog";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
+import {
+  formatBatchSummary,
+  formatNamedBatchItems,
+} from "../../lib/batchSummary";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate, Installation } from "../../types/library";
 import type { SteamCatalogStatus } from "../../types/steam";
@@ -307,25 +311,23 @@ export function LibraryScreen({
     const parts = [
       applied === 0
         ? "No official artwork was applied."
-        : applied === targets.length
-          ? `Applied official artwork to ${applied} ${
-              applied === 1 ? "game" : "games"
-            }.`
-          : `Applied official artwork to ${applied} of ${targets.length} games.`,
+        : formatBatchSummary({
+            action: "Applied official artwork to",
+            completed: applied,
+            total: targets.length,
+            includeTotal: applied !== targets.length,
+          }),
     ];
-    if (ambiguous.length > 0) {
-      parts.push(
-        `Needs a Steam match: ${ambiguous.slice(0, 3).join(", ")}${
-          ambiguous.length > 3 ? ` and ${ambiguous.length - 3} more` : ""
-        }.`,
-      );
+    const ambiguousSummary = formatNamedBatchItems(
+      "Needs a Steam match",
+      ambiguous,
+    );
+    if (ambiguousSummary) {
+      parts.push(ambiguousSummary);
     }
-    if (failed.length > 0) {
-      parts.push(
-        `Failed: ${failed.slice(0, 3).join(", ")}${
-          failed.length > 3 ? ` and ${failed.length - 3} more` : ""
-        }.`,
-      );
+    const failedSummary = formatNamedBatchItems("Failed", failed);
+    if (failedSummary) {
+      parts.push(failedSummary);
     }
     setArtworkMessage(parts.join(" "));
     setApplyingArtwork(false);

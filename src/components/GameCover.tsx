@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Icon } from "./Icon";
-import { kindLabel } from "../features/library/libraryFilters";
+import { kindLabel } from "../lib/libraryPresentation";
 import type { Candidate } from "../types/library";
 import type { CandidateArtwork } from "../types/artwork";
 

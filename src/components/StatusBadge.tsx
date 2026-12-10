@@ -1,5 +1,5 @@
 import type { CandidateStatus } from "../types/library";
-import { statusMeta } from "../features/library/libraryFilters";
+import { statusMeta } from "../lib/libraryPresentation";
 
 type StatusBadgeProps = {
   status: CandidateStatus;
