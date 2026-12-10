@@ -106,7 +106,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q18 — surface unreadable recovery journals
 - [x] Q19 — split scanner and finalise
 - [x] Q20 — parallelise/prefetch independent I/O
-- [ ] Q21 — CI gate and risky-write regression tests landed; oversized screen suites remain
+- [x] Q21 — CI gate, risky-write regression tests and oversized screen suites split
 - [x] Q22 — preserve ignored targets when changing launch target
 - [x] Q23 — prune selection and use the real count in the rail
 - [x] Q24 — roll back optimistic target changes on failure
@@ -941,11 +941,10 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
   aggregation and a cached-image mock-CDP apply with no network access. The
   command-level Steam Store refresh condition is covered, but the network
   refresh/reapply itself is not exercised.
-- **Q21 remains open for the screen-suite size only.** The suites have grown
-  further since the review (`LibraryScreen.test.tsx` is now 1,013 lines,
-  `ImportReviewDialog.test.tsx` 534 and `SettingsScreen.test.tsx` 430). Splitting
-  them by concern and introducing shared fixture factories is still pending and
-  was deliberately left out of the risky-write test task.
+- **The oversized screen suites are now split.** Library tests cover browsing
+  and selection, live status and scanning, and editing and artwork; import tests
+  cover live/artwork and offline, with shared fixture support in each feature and
+  every file under 500 lines.
 - **The frontend test API no longer duplicates the IPC surface.** `createTestApi`
   spreads `createMockApi` and is typed as `DeckLinkApi`, so drift is a compile
   error rather than a silently missing method. No extra test was needed.
