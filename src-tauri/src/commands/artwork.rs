@@ -5,7 +5,7 @@
 //! returned to the webview and never attached to image requests.
 
 use std::path::PathBuf;
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -66,6 +66,47 @@ pub struct ArtworkState {
     /// lock.
     credentials_init: Mutex<()>,
     selections_lock: Mutex<()>,
+    /// Long-lived HTTP clients so commands reuse one connection pool instead of
+    /// rebuilding a client per call. Construction is lazy because it can fail.
+    grid_client: OnceLock<SteamGridDbClient>,
+    store_client: OnceLock<SteamStoreClient>,
+    official_client: Mutex<Option<(PathBuf, Arc<OfficialArtworkClient>)>>,
+}
+
+impl ArtworkState {
+    fn grid_client(&self) -> Result<&SteamGridDbClient, String> {
+        if let Some(client) = self.grid_client.get() {
+            return Ok(client);
+        }
+        let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+        Ok(self.grid_client.get_or_init(|| client))
+    }
+
+    fn store_client(&self) -> Result<&SteamStoreClient, String> {
+        if let Some(client) = self.store_client.get() {
+            return Ok(client);
+        }
+        let client = SteamStoreClient::production().map_err(|error| error.to_string())?;
+        Ok(self.store_client.get_or_init(|| client))
+    }
+
+    fn official_client(&self, cache_path: PathBuf) -> Result<Arc<OfficialArtworkClient>, String> {
+        let mut cached = self
+            .official_client
+            .lock()
+            .map_err(|_| "The artwork client lock is unavailable.".to_owned())?;
+        if let Some((path, client)) = cached.as_ref()
+            && path == &cache_path
+        {
+            return Ok(Arc::clone(client));
+        }
+        let client = Arc::new(
+            OfficialArtworkClient::production(cache_path.clone())
+                .map_err(|error| error.to_string())?,
+        );
+        *cached = Some((cache_path, Arc::clone(&client)));
+        Ok(client)
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -179,7 +220,7 @@ pub async fn test_artwork_key(
     state: State<'_, ArtworkState>,
 ) -> Result<(), String> {
     let key = require_key(&app, state.inner())?;
-    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    let client = state.inner().grid_client()?;
     client
         .search_games(&key, "Aster")
         .await
@@ -195,7 +236,7 @@ pub async fn search_artwork_games(
 ) -> Result<Vec<ArtworkGame>, String> {
     let query = validate_query(&query)?;
     let key = require_key(&app, state.inner())?;
-    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    let client = state.inner().grid_client()?;
     client
         .search_games(&key, query)
         .await
@@ -210,7 +251,7 @@ pub async fn list_artwork(
     category: ArtworkCategory,
 ) -> Result<Vec<ArtworkAsset>, String> {
     let key = require_key(&app, state.inner())?;
-    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    let client = state.inner().grid_client()?;
     client
         .list_artwork(&key, game_id, category)
         .await
@@ -241,16 +282,19 @@ pub async fn apply_official_artwork(
                     app_id: u64::from(app_id),
                     name: query.clone(),
                 },
-                None => match resolve_steam_match(&app, catalog.inner(), &query).await? {
-                    ResolvedSteam::Match(value) => value,
-                    ResolvedSteam::NeedsMatch(candidates) => {
-                        return Ok(OfficialArtworkOutcome::NeedsMatch { candidates });
+                None => {
+                    match resolve_steam_match(&app, state.inner(), catalog.inner(), &query).await? {
+                        ResolvedSteam::Match(value) => value,
+                        ResolvedSteam::NeedsMatch(candidates) => {
+                            return Ok(OfficialArtworkOutcome::NeedsMatch { candidates });
+                        }
                     }
-                },
+                }
             };
 
-            let client = OfficialArtworkClient::production(steam_pics_cache_path(&app)?)
-                .map_err(|error| error.to_string())?;
+            let client = state
+                .inner()
+                .official_client(steam_pics_cache_path(&app)?)?;
             let assets = client
                 .fetch_artwork_assets(matched.app_id)
                 .await
@@ -276,6 +320,7 @@ enum ResolvedSteam {
 
 async fn resolve_steam_match(
     app: &AppHandle,
+    state: &ArtworkState,
     catalog: &CatalogState,
     query: &str,
 ) -> Result<ResolvedSteam, String> {
@@ -292,7 +337,7 @@ async fn resolve_steam_match(
                 return Ok(ResolvedSteam::NeedsMatch(candidates));
             }
             crate::catalog::matcher::SteamResolution::NotFound { candidates } => {
-                match find_store_match(query).await {
+                match find_store_match(state, query).await {
                     Ok(value) => return Ok(ResolvedSteam::Match(value)),
                     Err(error) => {
                         if !candidates.is_empty() {
@@ -305,11 +350,13 @@ async fn resolve_steam_match(
             crate::catalog::matcher::SteamResolution::CatalogUnavailable => {}
         }
     }
-    find_store_match(query).await.map(ResolvedSteam::Match)
+    find_store_match(state, query)
+        .await
+        .map(ResolvedSteam::Match)
 }
 
-async fn find_store_match(query: &str) -> Result<SteamStoreMatch, String> {
-    let client = SteamStoreClient::production().map_err(|error| error.to_string())?;
+async fn find_store_match(state: &ArtworkState, query: &str) -> Result<SteamStoreMatch, String> {
+    let client = state.store_client()?;
     client
         .find_exact_match(query)
         .await
@@ -323,7 +370,7 @@ async fn steamgriddb_official_artwork(
     query: &str,
 ) -> Result<CandidateArtwork, String> {
     let key = require_key(app, state)?;
-    let client = SteamGridDbClient::production().map_err(|error| error.to_string())?;
+    let client = state.grid_client()?;
     let games = client
         .search_games(&key, query)
         .await
@@ -548,16 +595,9 @@ async fn refresh_official_artwork(
 ) -> Result<CandidateArtwork, LiveError> {
     let app_id = u32::try_from(artwork.game.id)
         .map_err(|_| LiveError::invalid_request("Invalid App ID."))?;
-    let client = OfficialArtworkClient::production(
-        steam_pics_cache_path(app).map_err(LiveError::invalid_request)?,
-    )
-    .map_err(|error| {
-        LiveError::new(
-            "steam_artwork_metadata_unavailable",
-            error.to_string(),
-            true,
-        )
-    })?;
+    let client = state
+        .official_client(steam_pics_cache_path(app).map_err(LiveError::invalid_request)?)
+        .map_err(|error| LiveError::new("steam_artwork_metadata_unavailable", error, true))?;
     let _ = client.invalidate(u64::from(app_id));
     let assets = client
         .fetch_artwork_assets(u64::from(app_id))
@@ -736,6 +776,25 @@ mod tests {
         assert!(validate_key("short").is_err());
         assert!(validate_key("0123456789abcdef\n0123456789abcdef").is_err());
         assert!(validate_key(&"a".repeat(KEY_MAX_LENGTH + 1)).is_err());
+    }
+
+    #[test]
+    fn reuses_one_client_per_service_and_cache_path() {
+        let state = ArtworkState::default();
+        assert!(std::ptr::eq(
+            state.grid_client().expect("grid client"),
+            state.grid_client().expect("grid client")
+        ));
+        assert!(std::ptr::eq(
+            state.store_client().expect("store client"),
+            state.store_client().expect("store client")
+        ));
+
+        let directory = tempfile::TempDir::new().expect("temp directory");
+        let path = directory.path().join("steam-pics.bin");
+        let first = state.official_client(path.clone()).expect("official");
+        let second = state.official_client(path).expect("official");
+        assert!(Arc::ptr_eq(&first, &second));
     }
 
     #[test]

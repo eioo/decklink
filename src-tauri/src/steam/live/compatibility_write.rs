@@ -135,13 +135,14 @@ async fn wait_for_selection(
     app_id: u32,
     expected: Option<&str>,
 ) -> Result<ManagerState, LiveError> {
-    let mut state = compatibility::read_manager(target, app_id).await?;
+    let mut session = connection::Session::open(target).await?;
+    let mut state = compatibility::read_manager_with(&mut session, app_id).await?;
     for attempt in 0..15 {
         if state.selected_tool_name.as_deref() == expected {
             return Ok(state);
         }
         tokio::time::sleep(Duration::from_millis(150)).await;
-        state = compatibility::read_manager(target, app_id).await?;
+        state = compatibility::read_manager_with(&mut session, app_id).await?;
         if attempt == 14 {
             break;
         }

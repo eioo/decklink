@@ -150,12 +150,24 @@ pub struct ManagerState {
 }
 
 pub async fn read_manager(target: &CdpTarget, app_id: u32) -> Result<ManagerState, LiveError> {
+    let mut session = connection::Session::open(target).await?;
+    read_manager_with(&mut session, app_id).await
+}
+
+pub(crate) async fn read_manager_with(
+    session: &mut connection::Session,
+    app_id: u32,
+) -> Result<ManagerState, LiveError> {
     let body = r#"
 return (async () => await __decklinkReadCompatManager(__DECKLINK_APP_ID__))();
 "#
     .replace("__DECKLINK_APP_ID__", &app_id.to_string());
     let script = js::with_compat_helpers(&body);
-    let value = connection::evaluate(target, &script, READ_TIMEOUT).await?;
+    let value = session.evaluate(&script, READ_TIMEOUT).await?;
+    parse_manager(value)
+}
+
+fn parse_manager(value: serde_json::Value) -> Result<ManagerState, LiveError> {
     let wire: ManagerWire = serde_json::from_value(value).map_err(|error| {
         LiveError::invalid_response(format!(
             "Steam returned an unexpected compatibility manager response: {error}"

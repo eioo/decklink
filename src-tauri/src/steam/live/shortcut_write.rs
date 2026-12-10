@@ -369,12 +369,13 @@ async fn wait_for_matching_shortcut(
     app_id: u32,
     draft: &ValidatedShortcut,
 ) -> Result<Option<LiveShortcut>, LiveError> {
+    let mut session = connection::Session::open(target).await?;
     let mut last = None;
     for attempt in 0..15 {
         if attempt > 0 {
             tokio::time::sleep(VERIFY_DELAY).await;
         }
-        if let Some(shortcut) = shortcuts::read_one(target, app_id).await? {
+        if let Some(shortcut) = shortcuts::read_one_with(&mut session, app_id).await? {
             if matches_draft(&shortcut, draft) {
                 return Ok(Some(shortcut));
             }
@@ -385,11 +386,15 @@ async fn wait_for_matching_shortcut(
 }
 
 async fn wait_for_absence(target: &CdpTarget, app_id: u32) -> Result<bool, LiveError> {
+    let mut session = connection::Session::open(target).await?;
     for attempt in 0..8 {
         if attempt > 0 {
             tokio::time::sleep(VERIFY_DELAY).await;
         }
-        if shortcuts::read_one(target, app_id).await?.is_none() {
+        if shortcuts::read_one_with(&mut session, app_id)
+            .await?
+            .is_none()
+        {
             return Ok(true);
         }
     }

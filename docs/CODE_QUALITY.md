@@ -105,7 +105,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q17 — remove redundant confidence fields
 - [ ] Q18 — surface unreadable recovery journals
 - [ ] Q19 — split scanner and finalise
-- [ ] Q20 — parallelise/prefetch independent I/O
+- [x] Q20 — parallelise/prefetch independent I/O
 - [ ] Q21 — CI gate landed; risky-write regression tests remain
 - [x] Q22 — preserve ignored targets when changing launch target
 - [x] Q23 — prune selection and use the real count in the rail
@@ -623,6 +623,19 @@ creates the seam for per-root parallelism later.
 
 None of these are correctness bugs. They are the difference between "works on a
 fixture" and "feels immediate on a Deck".
+
+### Additional findings from Q20
+
+- `commands/artwork.rs` `steamgriddb_official_artwork` still requests the five
+  SteamGridDB categories one after another. The calls are independent, but they
+  share one API key, so any future parallelism should use the same small bound
+  and the shared client rather than the unbounded `join_all` first suggested.
+  It was left serial here because the per-key request budget is not documented
+  in the repo.
+- `catalog/matcher/prepared.rs` constructs `CatalogIndex` field by field, so
+  every index field must be added in two places. The new `app_ids` map is
+  derived from `entries` on load to keep that duplication contained; a single
+  `CatalogIndex::from_entries` constructor would remove it entirely.
 
 ### Q21. Test and CI gaps
 
