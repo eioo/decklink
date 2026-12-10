@@ -239,17 +239,12 @@ pub fn read_shortcuts_for_target(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => {
             return Err(format!(
-                "Could not read shortcuts file at {}: {error}",
-                path.display()
+                "Could not read shortcuts for the selected Steam account: {error}"
             ));
         }
     };
-    let shortcuts = read_shortcuts(&bytes).map_err(|error| {
-        format!(
-            "Could not parse shortcuts file at {}: {error}",
-            path.display()
-        )
-    })?;
+    let shortcuts = read_shortcuts(&bytes)
+        .map_err(|error| format!("Could not parse the selected account's shortcuts: {error}"))?;
 
     Ok(shortcuts
         .into_iter()
@@ -585,7 +580,7 @@ mod tests {
     }
 
     #[test]
-    fn reports_the_selected_account_read_error_before_resolving() {
+    fn keeps_each_target_functions_error_copy() {
         let home = TempDir::new().expect("temp home");
         let root = native_root(home.path());
         write_shortcuts(&root, "1", b"not a shortcuts file");
@@ -604,7 +599,10 @@ mod tests {
 
         let read_error =
             read_shortcuts_for_target(home.path(), &selection).expect_err("unreadable shortcuts");
-        assert_eq!(read_error, path_error);
+        assert!(
+            read_error.contains("Could not parse the selected account's shortcuts:"),
+            "{read_error}"
+        );
     }
 
     #[test]
