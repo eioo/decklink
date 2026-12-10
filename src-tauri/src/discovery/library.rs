@@ -5,6 +5,7 @@ use std::path::Path;
 pub use super::merge::merge_library;
 
 use crate::storage::candidate_overrides::CandidateOverride;
+use crate::storage::installation_overrides::InstallationOverride;
 
 use super::candidate::{CandidateStatus, ScanCandidate};
 use super::metadata::ExecutableMetadata;
@@ -42,16 +43,25 @@ pub fn merge_candidates(
 /// Resolves whether an id survives the scan/override merge without building
 /// the full library.
 ///
-/// This mirrors [`merge_candidates`]: scanned candidates keep their id, and a
-/// manual override contributes its own id only when it is not already present.
-/// A non-manual override never creates a candidate.
+/// This mirrors what the merge can contribute as a candidate id: scanned
+/// candidates keep their id, a manual override adds its own id, and an
+/// installation decision synthesizes an unavailable candidate for its
+/// preferred target. A non-manual, non-preferred override never creates a
+/// candidate.
 pub fn candidate_exists(
     scan_candidates: &[ScanCandidate],
     overrides: &[CandidateOverride],
+    installation_decisions: &[InstallationOverride],
     id: &str,
 ) -> bool {
     scan_candidates.iter().any(|candidate| candidate.id == id)
         || overrides.iter().any(|edit| edit.manual && edit.id == id)
+        || installation_decisions.iter().any(|decision| {
+            decision
+                .preferred_target
+                .as_ref()
+                .is_some_and(|target| target.id == id)
+        })
 }
 
 fn apply_override(candidate: &mut ScanCandidate, edit: &CandidateOverride) {
@@ -136,6 +146,7 @@ fn push_reason(candidate: &mut ScanCandidate, reason: &str) {
 mod tests {
     use super::*;
     use crate::discovery::executable::ExecutableKind;
+    use crate::storage::installation_overrides::TargetAnchor;
     use tempfile::TempDir;
 
     fn scanned(id: &str) -> ScanCandidate {
@@ -262,11 +273,22 @@ mod tests {
         assert!(candidate_exists(
             &scan,
             &overrides,
+            &[],
             "/games/Aster/Aster.exe"
         ));
-        assert!(candidate_exists(&[], &overrides, "/chosen/Manual.exe"));
-        assert!(!candidate_exists(&[], &overrides, "/not/scanned/Edit.exe"));
-        assert!(!candidate_exists(&scan, &overrides, "/missing/Aster.exe"));
+        assert!(candidate_exists(&[], &overrides, &[], "/chosen/Manual.exe"));
+        assert!(!candidate_exists(
+            &[],
+            &overrides,
+            &[],
+            "/not/scanned/Edit.exe"
+        ));
+        assert!(!candidate_exists(
+            &scan,
+            &overrides,
+            &[],
+            "/missing/Aster.exe"
+        ));
     }
 
     #[test]
@@ -277,9 +299,52 @@ mod tests {
         assert!(candidate_exists(
             &scan,
             &overrides,
+            &[],
             "/games/Aster/Aster.exe"
         ));
-        assert!(!candidate_exists(&scan, &overrides, "override-only-id"));
+        assert!(!candidate_exists(
+            &scan,
+            &overrides,
+            &[],
+            "override-only-id"
+        ));
+    }
+
+    #[test]
+    fn installation_preferred_targets_exist_without_a_scanned_candidate() {
+        let decisions = [InstallationOverride {
+            id: "aster".to_owned(),
+            root_id: "/games".to_owned(),
+            root: "/games/Aster".to_owned(),
+            title: Some("Aster".to_owned()),
+            preferred_target: Some(TargetAnchor {
+                id: "/games/Aster/Missing.exe".to_owned(),
+                executable: "/games/Aster/Missing.exe".to_owned(),
+                working_directory: "/games/Aster".to_owned(),
+                kind: ExecutableKind::WindowsPe,
+                title: Some("Aster".to_owned()),
+            }),
+            alternative_target_ids: Vec::new(),
+            ignored_target_ids: Vec::new(),
+            app_id: None,
+            sgdb_game_id: None,
+            sgdb_name: None,
+            confirmed: true,
+        }];
+
+        assert!(candidate_exists(
+            &[],
+            &[],
+            &decisions,
+            "/games/Aster/Missing.exe"
+        ));
+        assert!(!candidate_exists(
+            &[],
+            &[],
+            &decisions,
+            "/games/Aster/Other.exe"
+        ));
+        assert!(!candidate_exists(&[], &[], &[], "/games/Aster/Missing.exe"));
     }
 
     #[test]

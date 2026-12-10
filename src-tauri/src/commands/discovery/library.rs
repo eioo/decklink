@@ -354,10 +354,11 @@ pub(crate) fn build_library(
     })
 }
 
-/// Resolves whether one candidate id survives the current scan/override merge.
+/// Resolves whether one candidate id exists in the merged library.
 ///
 /// Unlike [`build_library`] this performs no Steam shortcut matching, no
-/// installation decision merge and no serialization.
+/// materialization of installation decisions and no serialization; preferred
+/// targets are checked directly instead of being synthesized as candidates.
 pub(crate) fn candidate_exists(
     app: &AppHandle,
     state: &DiscoveryState,
@@ -365,11 +366,17 @@ pub(crate) fn candidate_exists(
 ) -> Result<bool, String> {
     let latest = current_snapshot(app, state)?;
     let overrides = load_overrides(app)?;
+    let installation_decisions = load_installation_decisions(app)?;
     let scan_candidates = latest
         .as_ref()
         .map(|snapshot| snapshot.candidates.as_slice())
         .unwrap_or(&[]);
-    Ok(candidate_exists_in(scan_candidates, &overrides, id))
+    Ok(candidate_exists_in(
+        scan_candidates,
+        &overrides,
+        &installation_decisions,
+        id,
+    ))
 }
 
 fn current_snapshot(
