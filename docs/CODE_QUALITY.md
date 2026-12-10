@@ -104,7 +104,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q16 — single credential-cache lock
 - [x] Q17 — remove redundant confidence fields
 - [x] Q18 — surface unreadable recovery journals
-- [ ] Q19 — split scanner and finalise
+- [x] Q19 — split scanner and finalise
 - [x] Q20 — parallelise/prefetch independent I/O
 - [ ] Q21 — CI gate landed; risky-write regression tests remain
 - [x] Q22 — preserve ignored targets when changing launch target
@@ -895,6 +895,16 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
   preview neither creates the placeholder nor preserves the previous
   recommendation. The confirmed Q7 divergences are fixed, but this merge edge
   remains unmirrored.
+
+### Additional findings from Q19
+
+- **The layout pass and the entry decision read `file_type()` independently.**
+  The scanner records directory contents from one `DirEntry::file_type()` call
+  and then decides traversal from a second call in the same iteration
+  (`scanner.rs`). A file that changes type between the two reads can make the
+  recorded `LayoutIndex` disagree with what the walker actually visits. This is
+  pre-existing and left unchanged; the extraction only makes the two reads
+  explicit. Caching the first `FileType` per entry would remove the window.
 
 ### Additional findings from Q14
 

@@ -213,6 +213,129 @@ fn applies_depth_entry_and_candidate_limits() {
     );
 }
 
+fn decide(
+    path: &Path,
+    root: &ScanRoot,
+    seen: &mut HashSet<PathBuf>,
+) -> (EntryDecision, Vec<String>) {
+    let directory = path.parent().expect("parent directory");
+    let entry = fs::read_dir(directory)
+        .expect("read directory")
+        .filter_map(Result::ok)
+        .find(|entry| entry.path() == path)
+        .expect("entry");
+    let file_type = entry.file_type().expect("file type");
+    let mut warnings = WarningBuffer::default();
+    let mut context = EntryContext {
+        directory,
+        root,
+        root_path: Path::new(&root.id),
+        seen,
+    };
+    let decision = consider_entry(&entry, file_type, &mut context, &mut warnings);
+    (decision, warnings.finish())
+}
+
+#[test]
+fn entry_decision_separates_files_directories_and_ignored_directories() {
+    let directory = TempDir::new().expect("temp directory");
+    let games = directory.path().join("Games");
+    fs::create_dir_all(games.join(".git")).expect("hidden directory");
+    fs::create_dir_all(games.join("Aster")).expect("game directory");
+    fs::write(games.join("Aster/readme.txt"), b"hello").expect("text fixture");
+    let root = root(&games);
+    let mut seen = HashSet::new();
+
+    let (hidden, _) = decide(&games.join(".git"), &root, &mut seen);
+    assert!(matches!(hidden, EntryDecision::IgnoredDirectory));
+
+    let (game_directory, _) = decide(&games.join("Aster"), &root, &mut seen);
+    assert!(matches!(game_directory, EntryDecision::Directory));
+
+    let (text, warnings) = decide(&games.join("Aster/readme.txt"), &root, &mut seen);
+    assert!(matches!(
+        text,
+        EntryDecision::File {
+            metadata_bytes_read: 0
+        }
+    ));
+    assert!(warnings.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn entry_decision_skips_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let directory = TempDir::new().expect("temp directory");
+    let games = directory.path().join("Games");
+    write_pe(&games.join("Aster/Aster.exe"));
+    symlink(games.join("Aster/Aster.exe"), games.join("Aster/link.exe")).expect("symlink");
+    let root = root(&games);
+    let mut seen = HashSet::new();
+
+    let (decision, _) = decide(&games.join("Aster/link.exe"), &root, &mut seen);
+    assert!(matches!(decision, EntryDecision::Skip));
+}
+
+#[test]
+fn entry_decision_accepts_a_valid_executable_once() {
+    let directory = TempDir::new().expect("temp directory");
+    let games = directory.path().join("Games");
+    write_pe(&games.join("Aster/Aster.exe"));
+    let root = root(&games);
+    let path = games.join("Aster/Aster.exe");
+    let mut seen = HashSet::new();
+
+    let (first, _) = decide(&path, &root, &mut seen);
+    let EntryDecision::Candidate {
+        draft,
+        metadata_bytes_read,
+    } = first
+    else {
+        panic!("expected a candidate, got {first:?}");
+    };
+    assert_eq!(draft.relative_path, "Aster/Aster.exe");
+    assert_eq!(draft.kind, ExecutableKind::WindowsPe);
+    assert_eq!(metadata_bytes_read, draft.metadata.bytes_read);
+
+    let (duplicate, _) = decide(&path, &root, &mut seen);
+    assert!(matches!(
+        duplicate,
+        EntryDecision::File {
+            metadata_bytes_read: 0
+        }
+    ));
+}
+
+#[test]
+fn candidate_limit_still_stops_the_walk_after_extraction() {
+    let directory = TempDir::new().expect("temp directory");
+    let games = directory.path().join("Games");
+    write_pe(&games.join("one.exe"));
+    write_pe(&games.join("two.exe"));
+
+    let snapshot = scan_roots_with_limits(
+        &[root(&games)],
+        &AtomicBool::new(false),
+        ScanLimits {
+            max_entries: 100,
+            max_depth: 12,
+            max_candidates: 1,
+        },
+        |_| {},
+    );
+
+    assert_eq!(snapshot.candidates.len(), 1);
+    assert!(snapshot.truncated);
+    assert!(
+        snapshot
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("candidates"))
+    );
+}
+
 #[test]
 fn reports_unavailable_roots() {
     let directory = TempDir::new().expect("temp directory");
