@@ -94,7 +94,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q6 — shared dialog shell and focus trap
 - [ ] Q7 — one IPC bridge/fake; lazy-load preview; remove release mocks
 - [ ] Q8 — one owner for scan roots and catalog status; shared async hook
-- [ ] Q9 — stop rebuilding the library for id checks
+- [x] Q9 — stop rebuilding the library for id checks
 - [ ] Q10 — cheap target-path resolution
 - [x] Q11 — typed import statuses and skip reasons
 - [x] Q12 — remove or wire `filterCandidates`

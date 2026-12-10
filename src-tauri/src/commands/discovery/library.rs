@@ -8,7 +8,12 @@ use tauri::{AppHandle, State};
 use crate::discovery::candidate::ScanCandidate;
 use crate::discovery::duplicates::{ShortcutMatch, match_shortcuts};
 use crate::discovery::executable::ExecutableKind;
-use crate::discovery::library::{merge_candidates, merge_library};
+use crate::discovery::installation_edit::{
+    InstallationEditContext, InstallationEditRequest, apply_installation_edit,
+};
+use crate::discovery::library::{
+    candidate_exists as candidate_exists_in, merge_candidates, merge_library,
+};
 use crate::discovery::manual::{
     inspect_manual_executable, validate_launch_options, validate_title, validate_working_directory,
 };
@@ -19,9 +24,7 @@ use crate::steam::targets::{SteamShortcut, read_shortcuts_for_target};
 use crate::storage::candidate_overrides::{
     CandidateOverride, remove_candidate_override, upsert_candidate_override,
 };
-use crate::storage::installation_overrides::{
-    InstallationOverride, TargetAnchor, upsert_installation_override,
-};
+use crate::storage::installation_overrides::TargetAnchor;
 
 use super::{
     DiscoveryState, home_directory, load_cached_snapshot, load_installation_decisions,
@@ -228,66 +231,22 @@ pub fn update_installation(
         .lock()
         .map_err(|_| "The installation edit lock is unavailable.".to_owned())?;
 
-    if edit.id.trim().is_empty() || edit.id.chars().count() > 200 {
-        return Err("The installation identity is invalid.".to_owned());
-    }
-    if edit.alternative_target_ids.len() > 256 || edit.ignored_target_ids.len() > 256 {
-        return Err("Too many target decisions for one installation.".to_owned());
-    }
-    if edit
-        .app_id
-        .is_some_and(|app_id| app_id == 0 || app_id > u64::from(u32::MAX))
-    {
-        return Err("The local App ID is outside the Steam app range.".to_owned());
-    }
-    if edit.sgdb_game_id.is_some_and(|id| id == 0) {
-        return Err("The SteamGridDB game ID is invalid.".to_owned());
-    }
-    let title = match edit.title {
-        Some(title) if !title.trim().is_empty() => Some(validate_title(&title)?),
-        _ => None,
-    };
-
     let latest = current_snapshot(&app, &state)?;
     let mut decisions = load_installation_decisions(&app)?;
     let existing = decisions
         .iter()
         .find(|decision| decision.id == edit.id)
         .cloned();
-    let installation = latest
-        .as_ref()
-        .and_then(|snapshot| {
-            snapshot
-                .installations
-                .iter()
-                .find(|installation| installation.id == edit.id)
-        })
-        .cloned();
-    let (root_id, root) = installation
-        .as_ref()
-        .map(|installation| (installation.root_id.clone(), installation.root.clone()))
-        .or_else(|| {
-            existing
-                .as_ref()
-                .map(|decision| (decision.root_id.clone(), decision.root.clone()))
-        })
-        .ok_or_else(|| "The installation is no longer in the library.".to_owned())?;
-
-    if let Some(target) = &edit.preferred_target
-        && (target.id.trim().is_empty()
-            || target.executable.trim().is_empty()
-            || target.working_directory.trim().is_empty())
-    {
-        return Err("The preferred target is malformed.".to_owned());
-    }
-
-    upsert_installation_override(
-        &mut decisions,
-        InstallationOverride {
+    let installation = latest.as_ref().and_then(|snapshot| {
+        snapshot
+            .installations
+            .iter()
+            .find(|installation| installation.id == edit.id)
+    });
+    apply_installation_edit(
+        InstallationEditRequest {
             id: edit.id,
-            root_id,
-            root,
-            title,
+            title: edit.title,
             preferred_target: edit.preferred_target,
             alternative_target_ids: edit.alternative_target_ids,
             ignored_target_ids: edit.ignored_target_ids,
@@ -296,7 +255,12 @@ pub fn update_installation(
             sgdb_name: edit.sgdb_name,
             confirmed: edit.confirmed,
         },
-    );
+        InstallationEditContext {
+            installation,
+            existing_decision: existing.as_ref(),
+        },
+        &mut decisions,
+    )?;
     save_installation_decisions(&app, &decisions)?;
 
     build_library(&app, &state)
@@ -388,6 +352,31 @@ pub(crate) fn build_library(
         scanned_at: latest.map(|snapshot| snapshot.scanned_at),
         warnings,
     })
+}
+
+/// Resolves whether one candidate id exists in the merged library.
+///
+/// Unlike [`build_library`] this performs no Steam shortcut matching, no
+/// materialization of installation decisions and no serialization; preferred
+/// targets are checked directly instead of being synthesized as candidates.
+pub(crate) fn candidate_exists(
+    app: &AppHandle,
+    state: &DiscoveryState,
+    id: &str,
+) -> Result<bool, String> {
+    let latest = current_snapshot(app, state)?;
+    let overrides = load_overrides(app)?;
+    let installation_decisions = load_installation_decisions(app)?;
+    let scan_candidates = latest
+        .as_ref()
+        .map(|snapshot| snapshot.candidates.as_slice())
+        .unwrap_or(&[]);
+    Ok(candidate_exists_in(
+        scan_candidates,
+        &overrides,
+        &installation_decisions,
+        id,
+    ))
 }
 
 fn current_snapshot(

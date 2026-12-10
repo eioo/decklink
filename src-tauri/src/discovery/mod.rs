@@ -6,6 +6,7 @@ pub mod executable;
 pub mod finalize;
 pub mod grouping;
 pub mod identity;
+pub mod installation_edit;
 pub mod layout;
 pub mod library;
 pub mod manual;
