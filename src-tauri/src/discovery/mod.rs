@@ -16,3 +16,4 @@ pub mod model;
 pub mod roles;
 pub mod scanner;
 pub mod steam_validation;
+pub mod text;

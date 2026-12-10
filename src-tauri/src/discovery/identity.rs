@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use super::metadata::ExecutableMetadata;
 use super::model::{Confidence, Evidence, LocalIdentity};
+use super::text::fold_title;
 use crate::steam::files::read_bounded;
 use crate::steam::text_vdf;
 
@@ -194,8 +195,12 @@ fn read_matching_manifest(
             value.eq_ignore_ascii_case(root_name) || value.eq_ignore_ascii_case(installation_title)
         });
         let name_matches = manifest_name.as_deref().is_some_and(|value| {
-            normalize(value) == normalize(installation_title)
-                || normalize(value) == normalize(root_name)
+            // Deliberately the plain fold: this compares the manifest name
+            // verbatim against an installation title that is already cleaned.
+            // Using the decoration-stripping fold here would be a behavior
+            // change (see Q14 additional findings).
+            fold_title(value) == fold_title(installation_title)
+                || fold_title(value) == fold_title(root_name)
         });
         if directory_matches || name_matches {
             return Some(AppManifest {
@@ -257,8 +262,8 @@ fn find_gog_info(root_path: &Path, installation_title: &str) -> Option<GogInfo> 
             .or_else(|| value.get("rootGameId").and_then(json_string))?;
         let name = value.get("name").and_then(json_string);
         let matches = name.as_deref().is_none_or(|name| {
-            normalize(name) == normalize(installation_title)
-                || normalize(name).contains(&normalize(installation_title))
+            fold_title(name) == fold_title(installation_title)
+                || fold_title(name).contains(&fold_title(installation_title))
         });
         if matches {
             return Some(GogInfo { game_id, name });
@@ -298,8 +303,8 @@ fn find_game_ini_title(root_path: &Path, installation_title: &str) -> Option<Str
         }
     }
     title.filter(|value| {
-        normalize(value) == normalize(installation_title)
-            || normalize(installation_title).contains(&normalize(value))
+        fold_title(value) == fold_title(installation_title)
+            || fold_title(installation_title).contains(&fold_title(value))
     })
 }
 
@@ -385,14 +390,6 @@ fn parse_desktop_entry(text: &str) -> ParsedDesktopEntry {
         }
     }
     parsed
-}
-
-fn normalize(value: &str) -> String {
-    value
-        .chars()
-        .filter(|character| character.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
 }
 
 #[cfg(test)]

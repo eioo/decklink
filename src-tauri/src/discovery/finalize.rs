@@ -9,9 +9,8 @@ use super::grouping;
 use super::identity;
 use super::layout::{self, LayoutIndex};
 use super::model::{Confidence, Engine, Evidence, ExecutableRole, Installation};
-use super::roles::{
-    classify_role, clean_title, stem_matches_installation, wrapper_directory_match,
-};
+use super::roles::{classify_role, stem_matches_installation, wrapper_directory_match};
+use super::text::strip_title_decorations;
 
 pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> FinalizedDiscovery {
     let all_paths: Vec<String> = drafts
@@ -30,7 +29,7 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> Fin
 
     for (installation_root, drafts) in groups {
         let installation_id = grouping::installation_id(&installation_root);
-        let root_title = grouping::root_title(&installation_root, clean_title);
+        let root_title = grouping::root_title(&installation_root, strip_title_decorations);
         let paths: Vec<String> = drafts
             .iter()
             .map(|draft| draft.relative_path.clone())
