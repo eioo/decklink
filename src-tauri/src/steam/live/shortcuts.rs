@@ -114,8 +114,20 @@ pub struct ReadShortcuts {
 }
 
 pub async fn read_one(target: &CdpTarget, app_id: u32) -> Result<Option<LiveShortcut>, LiveError> {
+    let mut session = connection::Session::open(target).await?;
+    read_one_with(&mut session, app_id).await
+}
+
+pub(crate) async fn read_one_with(
+    session: &mut connection::Session,
+    app_id: u32,
+) -> Result<Option<LiveShortcut>, LiveError> {
     let script = read_one_script(app_id);
-    let value = connection::evaluate(target, &script, READ_TIMEOUT).await?;
+    let value = session.evaluate(&script, READ_TIMEOUT).await?;
+    parse_one(app_id, value)
+}
+
+fn parse_one(app_id: u32, value: serde_json::Value) -> Result<Option<LiveShortcut>, LiveError> {
     let wire: OneWire = serde_json::from_value(value).map_err(|error| {
         LiveError::invalid_response(format!(
             "Steam returned an unexpected shortcut response: {error}"

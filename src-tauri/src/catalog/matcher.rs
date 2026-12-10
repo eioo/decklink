@@ -93,6 +93,7 @@ entry_fields! {
 pub struct CatalogIndex {
     games: Vec<CatalogGame>,
     entries: Vec<Entry>,
+    app_ids: HashMap<u32, usize>,
     raw: HashMap<String, Vec<usize>>,
     strict: HashMap<String, Vec<usize>>,
     compact: HashMap<String, Vec<usize>>,
@@ -102,12 +103,15 @@ pub struct CatalogIndex {
 impl CatalogIndex {
     pub fn new(games: Vec<CatalogGame>) -> Self {
         let entries: Vec<Entry> = games.iter().map(entry).collect();
+        let mut app_ids: HashMap<u32, usize> = HashMap::new();
         let mut raw: HashMap<String, Vec<usize>> = HashMap::new();
         let mut strict: HashMap<String, Vec<usize>> = HashMap::new();
         let mut compact: HashMap<String, Vec<usize>> = HashMap::new();
         let mut relaxed_compact: HashMap<String, Vec<usize>> = HashMap::new();
 
         for (index, entry) in entries.iter().enumerate() {
+            // Keep the first occurrence, matching the old linear `find`.
+            app_ids.entry(entry.app_id).or_insert(index);
             push_unique(&mut raw, games[index].name.trim().to_owned(), index);
             push_unique(&mut strict, entry.strict.clone(), index);
             push_unique(&mut compact, entry.compact.clone(), index);
@@ -117,6 +121,7 @@ impl CatalogIndex {
         Self {
             games,
             entries,
+            app_ids,
             raw,
             strict,
             compact,
@@ -133,7 +138,7 @@ impl CatalogIndex {
     }
 
     pub fn game(&self, app_id: u32) -> Option<&CatalogGame> {
-        self.games.iter().find(|game| game.app_id == app_id)
+        self.app_ids.get(&app_id).map(|index| &self.games[*index])
     }
 
     pub fn resolve(&self, title: &str) -> SteamResolution {
@@ -494,6 +499,33 @@ mod tests {
             SteamResolution::Matched { candidate, method } => (candidate.app_id, method),
             other => panic!("expected matched, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn looks_up_games_by_app_id_without_scanning() {
+        let index = fixture();
+        assert_eq!(
+            index.game(1245620).map(|game| game.name.as_str()),
+            Some("ORBITAL ORCHARD™")
+        );
+        assert!(index.game(999_999).is_none());
+    }
+
+    #[test]
+    fn keeps_the_first_game_for_duplicate_app_ids() {
+        let index = CatalogIndex::new(vec![
+            CatalogGame {
+                app_id: 42,
+                name: "First".to_owned(),
+            },
+            CatalogGame {
+                app_id: 42,
+                name: "Second".to_owned(),
+            },
+        ]);
+
+        assert_eq!(index.game(42).map(|game| game.name.as_str()), Some("First"));
+        assert_eq!(index.len(), 2);
     }
 
     #[test]

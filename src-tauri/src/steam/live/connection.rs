@@ -8,9 +8,10 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
-use tokio_tungstenite::connect_async_with_config;
+use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async_with_config};
 
 use super::discovery::CdpTarget;
 use super::errors::LiveError;
@@ -18,75 +19,123 @@ use super::protocol::{evaluate_request, extract_value, parse_message};
 
 const MAX_CDP_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 
+/// One scoped debugging connection for a sequence of evaluations.
+///
+/// Opening a connection is cheap but not free, and polling loops used to pay
+/// the handshake cost on every attempt. A session reuses the socket while still
+/// applying the same per-evaluation timeout and response correlation.
+pub(crate) struct Session {
+    socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    next_id: u64,
+}
+
+impl Session {
+    pub(crate) async fn open(target: &CdpTarget) -> Result<Self, LiveError> {
+        let config = WebSocketConfig::default()
+            .max_message_size(Some(MAX_CDP_MESSAGE_BYTES))
+            .max_frame_size(Some(MAX_CDP_MESSAGE_BYTES));
+
+        let (socket, _) =
+            connect_async_with_config(target.websocket_url.as_str(), Some(config), true)
+                .await
+                .map_err(|error| {
+                    LiveError::connection_failed(format!(
+                        "Could not connect to Steam's debugging target: {error}"
+                    ))
+                })?;
+
+        Ok(Self { socket, next_id: 1 })
+    }
+
+    pub(crate) async fn evaluate(
+        &mut self,
+        expression: &str,
+        timeout: Duration,
+    ) -> Result<Value, LiveError> {
+        let id = self.next_id;
+        self.next_id = self.next_id.wrapping_add(1);
+        let request = evaluate_request(id, expression)?;
+
+        self.evaluate_encoded(request, id, timeout).await
+    }
+
+    async fn evaluate_encoded(
+        &mut self,
+        request: String,
+        id: u64,
+        timeout: Duration,
+    ) -> Result<Value, LiveError> {
+        tokio::time::timeout(timeout, self.evaluate_inner(request, id))
+            .await
+            .map_err(|_| LiveError::timeout())?
+    }
+
+    async fn evaluate_inner(&mut self, request: String, id: u64) -> Result<Value, LiveError> {
+        self.socket
+            .send(Message::Text(request.into()))
+            .await
+            .map_err(|error| {
+                LiveError::connection_failed(format!(
+                    "Could not send the request to Steam: {error}"
+                ))
+            })?;
+
+        loop {
+            let message = self
+                .socket
+                .next()
+                .await
+                .ok_or_else(|| {
+                    LiveError::connection_failed("Steam closed the debugging connection.")
+                })?
+                .map_err(|error| {
+                    LiveError::connection_failed(format!(
+                        "The Steam debugging connection failed: {error}"
+                    ))
+                })?;
+
+            match message {
+                Message::Text(text) => {
+                    if text.len() > MAX_CDP_MESSAGE_BYTES {
+                        return Err(LiveError::response_too_large());
+                    }
+                    let message = parse_message(text.as_str())?;
+                    if message.id == Some(id) {
+                        return extract_value(message);
+                    }
+                }
+                Message::Ping(payload) => {
+                    self.socket
+                        .send(Message::Pong(payload))
+                        .await
+                        .map_err(|error| {
+                            LiveError::connection_failed(format!(
+                                "Steam's debugging connection closed unexpectedly: {error}"
+                            ))
+                        })?;
+                }
+                Message::Close(_) => {
+                    return Err(LiveError::connection_failed(
+                        "Steam closed the debugging connection.",
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 pub async fn evaluate(
     target: &CdpTarget,
     expression: &str,
     timeout: Duration,
 ) -> Result<Value, LiveError> {
+    // Validate and encode before connecting, matching the one-shot error
+    // precedence: an oversized operation must not report a connection failure.
     let request = evaluate_request(1, expression)?;
-
-    tokio::time::timeout(timeout, evaluate_inner(target, request))
-        .await
-        .map_err(|_| LiveError::timeout())?
-}
-
-async fn evaluate_inner(target: &CdpTarget, request: String) -> Result<Value, LiveError> {
-    let config = WebSocketConfig::default()
-        .max_message_size(Some(MAX_CDP_MESSAGE_BYTES))
-        .max_frame_size(Some(MAX_CDP_MESSAGE_BYTES));
-
-    let (mut socket, _) =
-        connect_async_with_config(target.websocket_url.as_str(), Some(config), true)
-            .await
-            .map_err(|error| {
-                LiveError::connection_failed(format!(
-                    "Could not connect to Steam's debugging target: {error}"
-                ))
-            })?;
-
-    socket
-        .send(Message::Text(request.into()))
-        .await
-        .map_err(|error| {
-            LiveError::connection_failed(format!("Could not send the request to Steam: {error}"))
-        })?;
-
-    loop {
-        let message = socket
-            .next()
-            .await
-            .ok_or_else(|| LiveError::connection_failed("Steam closed the debugging connection."))?
-            .map_err(|error| {
-                LiveError::connection_failed(format!(
-                    "The Steam debugging connection failed: {error}"
-                ))
-            })?;
-
-        match message {
-            Message::Text(text) => {
-                if text.len() > MAX_CDP_MESSAGE_BYTES {
-                    return Err(LiveError::response_too_large());
-                }
-                let message = parse_message(text.as_str())?;
-                if message.id == Some(1) {
-                    return extract_value(message);
-                }
-            }
-            Message::Ping(payload) => {
-                socket.send(Message::Pong(payload)).await.map_err(|error| {
-                    LiveError::connection_failed(format!(
-                        "Steam's debugging connection closed unexpectedly: {error}"
-                    ))
-                })?;
-            }
-            Message::Close(_) => {
-                return Err(LiveError::connection_failed(
-                    "Steam closed the debugging connection.",
-                ));
-            }
-            _ => {}
-        }
-    }
+    let mut session = Session::open(target).await?;
+    session.next_id = 2;
+    session.evaluate_encoded(request, 1, timeout).await
 }
 
 #[cfg(test)]
@@ -197,6 +246,42 @@ mod tests {
             .expect("evaluation");
 
         assert_eq!(value, json!("right"));
+        join.await.expect("server task");
+    }
+
+    #[tokio::test]
+    async fn reuses_one_connection_for_a_sequence_of_evaluations() {
+        let (target, join) = target_with_server(|mut socket| async move {
+            for expected in 1_u64..=2 {
+                let id = read_request_id(&mut socket).await;
+                assert_eq!(id, expected);
+                socket
+                    .send(Message::Text(
+                        json!({"id":id,"result":{"result":{"value":expected}}})
+                            .to_string()
+                            .into(),
+                    ))
+                    .await
+                    .expect("response");
+            }
+        })
+        .await;
+
+        let mut session = Session::open(&target).await.expect("session");
+        assert_eq!(
+            session
+                .evaluate("true", Duration::from_secs(1))
+                .await
+                .expect("first evaluation"),
+            json!(1)
+        );
+        assert_eq!(
+            session
+                .evaluate("true", Duration::from_secs(1))
+                .await
+                .expect("second evaluation"),
+            json!(2)
+        );
         join.await.expect("server task");
     }
 

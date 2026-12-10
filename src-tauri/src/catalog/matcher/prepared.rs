@@ -201,9 +201,15 @@ pub fn decode(bytes: &[u8]) -> Result<CatalogIndex, CatalogFormatError> {
         return Err(invalid("The prepared catalog cache has trailing data."));
     }
 
+    let mut app_ids = HashMap::with_capacity(count);
+    for (index, entry) in entries.iter().enumerate() {
+        app_ids.entry(entry.app_id).or_insert(index);
+    }
+
     Ok(CatalogIndex {
         games,
         entries,
+        app_ids,
         raw,
         strict,
         compact,

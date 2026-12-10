@@ -10,14 +10,13 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use base64::Engine;
+use futures_util::stream::{self, StreamExt};
 use image::{ImageFormat, ImageReader, Limits};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use url::Url;
 
-use crate::artwork::model::{
-    ArtworkCategory, ArtworkChoice, CandidateArtwork, validate_asset_for_provider,
-};
+use crate::artwork::model::{ArtworkCategory, CandidateArtwork, validate_asset_for_provider};
 use crate::storage::atomic::write_atomic;
 
 use super::connection;
@@ -34,6 +33,7 @@ const APPLY_TIMEOUT: Duration = Duration::from_secs(35);
 const VERIFY_TIMEOUT: Duration = Duration::from_secs(10);
 const VERIFY_ATTEMPTS: usize = 12;
 const VERIFY_DELAY: Duration = Duration::from_millis(250);
+const ARTWORK_DOWNLOAD_CONCURRENCY: usize = 4;
 
 #[derive(Debug)]
 struct PreparedImage {
@@ -111,23 +111,52 @@ pub async fn apply(
     let mut applied_choices = 0_usize;
     let mut stale_metadata = false;
 
-    for choice in &artwork.choices {
+    // Independent downloads are prefetched together, but the Steam writes and
+    // verification below stay in the original serial choice order.
+    let mut downloadable = Vec::new();
+    for (index, choice) in artwork.choices.iter().enumerate() {
         expected += 1;
         if let Err(message) = validate_asset_for_provider(&choice.asset, artwork.provider) {
             failed.push(failure(choice.category, message));
             continue;
         }
+        downloadable.push(index);
+    }
+
+    let prefetched = prefetch_ordered(
+        artwork.choices.len(),
+        &downloadable,
+        ARTWORK_DOWNLOAD_CONCURRENCY,
+        |index| {
+            let choice = &artwork.choices[index];
+            download_and_prepare(
+                &client,
+                &choice.asset.url,
+                choice.category == ArtworkCategory::Icon,
+                cache_dir,
+            )
+        },
+    )
+    .await;
+
+    for (choice, prepared) in artwork.choices.iter().zip(prefetched) {
+        let Some(prepared) = prepared else {
+            continue;
+        };
 
         if choice.category == ArtworkCategory::Icon {
-            match apply_icon(target, &client, app_id, choice, icon_dir, cache_dir).await {
-                Ok(()) => {
-                    applied.push(choice.category.label().to_owned());
-                    applied_choices += 1;
-                    warnings.push(
-                        "Steam may need a library refresh or restart to show the new icon."
-                            .to_owned(),
-                    );
-                }
+            match prepared {
+                Ok(image) => match set_icon(target, app_id, &image.bytes, icon_dir).await {
+                    Ok(()) => {
+                        applied.push(choice.category.label().to_owned());
+                        applied_choices += 1;
+                        warnings.push(
+                            "Steam may need a library refresh or restart to show the new icon."
+                                .to_owned(),
+                        );
+                    }
+                    Err(message) => failed.push(failure(choice.category, message)),
+                },
                 Err(error) => {
                     stale_metadata |= error.not_found;
                     failed.push(failure(choice.category, error.message));
@@ -136,15 +165,14 @@ pub async fn apply(
             continue;
         }
 
-        let prepared =
-            match download_and_prepare(&client, &choice.asset.url, false, cache_dir).await {
-                Ok(image) => image,
-                Err(error) => {
-                    stale_metadata |= error.not_found;
-                    failed.push(failure(choice.category, error.message));
-                    continue;
-                }
-            };
+        let prepared = match prepared {
+            Ok(image) => image,
+            Err(error) => {
+                stale_metadata |= error.not_found;
+                failed.push(failure(choice.category, error.message));
+                continue;
+            }
+        };
 
         if let Err(message) = apply_slot(target, app_id, choice.category, &prepared).await {
             failed.push(failure(choice.category, message));
@@ -193,6 +221,33 @@ fn failure(category: ArtworkCategory, message: impl Into<String>) -> LiveArtwork
         category: category.label().to_owned(),
         message: message.into(),
     }
+}
+
+/// Runs `fetch` for the selected indexes with bounded concurrency and returns
+/// results in index order. Completion order never affects the output.
+async fn prefetch_ordered<T, F, Fut>(
+    count: usize,
+    indices: &[usize],
+    limit: usize,
+    fetch: F,
+) -> Vec<Option<T>>
+where
+    F: Fn(usize) -> Fut,
+    Fut: std::future::Future<Output = T>,
+{
+    let mut results: Vec<Option<T>> = (0..count).map(|_| None).collect();
+    let downloads = stream::iter(indices.iter().copied())
+        .map(|index| {
+            let future = fetch(index);
+            async move { (index, future.await) }
+        })
+        .buffer_unordered(limit.max(1));
+
+    futures_util::pin_mut!(downloads);
+    while let Some((index, value)) = downloads.next().await {
+        results[index] = Some(value);
+    }
+    results
 }
 
 async fn download_and_prepare(
@@ -349,20 +404,6 @@ async fn apply_slot(
     Ok(())
 }
 
-async fn apply_icon(
-    target: &CdpTarget,
-    client: &reqwest::Client,
-    app_id: u32,
-    choice: &ArtworkChoice,
-    icon_dir: &Path,
-    cache_dir: &Path,
-) -> Result<(), ImageFailure> {
-    let image = download_and_prepare(client, &choice.asset.url, true, cache_dir).await?;
-    set_icon(target, app_id, &image.bytes, icon_dir)
-        .await
-        .map_err(ImageFailure::message)
-}
-
 async fn set_icon(
     target: &CdpTarget,
     app_id: u32,
@@ -422,11 +463,12 @@ async fn verify_slot(
 }})()"#
     );
 
+    let mut session = connection::Session::open(target).await?;
     for attempt in 0..VERIFY_ATTEMPTS {
         if attempt > 0 {
             tokio::time::sleep(VERIFY_DELAY).await;
         }
-        let value = connection::evaluate(target, &script, VERIFY_TIMEOUT).await?;
+        let value = session.evaluate(&script, VERIFY_TIMEOUT).await?;
         let last: ArtworkUrls = serde_json::from_value(value).map_err(|error| {
             LiveError::invalid_response(format!(
                 "Steam returned an unexpected artwork response: {error}"
@@ -474,7 +516,57 @@ const APPLY_SLOT_BODY: &str = r#";
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
+
+    #[tokio::test]
+    async fn prefetch_preserves_index_order_and_bounds_concurrency() {
+        let active = Arc::new(AtomicUsize::new(0));
+        let peak = Arc::new(AtomicUsize::new(0));
+        let results = prefetch_ordered(5, &[4, 0, 3, 1], 2, |index| {
+            let active = Arc::clone(&active);
+            let peak = Arc::clone(&peak);
+            async move {
+                let running = active.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(running, Ordering::SeqCst);
+                // Earlier indexes finish first, so the output order cannot be
+                // explained by completion order alone.
+                tokio::time::sleep(Duration::from_millis(10 * (5 - index) as u64)).await;
+                active.fetch_sub(1, Ordering::SeqCst);
+                format!("value-{index}")
+            }
+        })
+        .await;
+
+        assert_eq!(peak.load(Ordering::SeqCst), 2);
+        assert_eq!(results[0].as_deref(), Some("value-0"));
+        assert_eq!(results[1].as_deref(), Some("value-1"));
+        assert!(results[2].is_none());
+        assert_eq!(results[3].as_deref(), Some("value-3"));
+        assert_eq!(results[4].as_deref(), Some("value-4"));
+    }
+
+    #[tokio::test]
+    async fn prefetch_treats_a_zero_limit_as_one() {
+        let active = Arc::new(AtomicUsize::new(0));
+        let peak = Arc::new(AtomicUsize::new(0));
+        let _ = prefetch_ordered(2, &[0, 1], 0, |index| {
+            let active = Arc::clone(&active);
+            let peak = Arc::clone(&peak);
+            async move {
+                let running = active.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(running, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                active.fetch_sub(1, Ordering::SeqCst);
+                index
+            }
+        })
+        .await;
+
+        assert_eq!(peak.load(Ordering::SeqCst), 1);
+    }
 
     #[test]
     fn rejects_non_image_bytes() {
