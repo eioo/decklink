@@ -138,9 +138,9 @@ Official links: https://v2.tauri.app/start/create-project/ ; https://v2.tauri.ap
   still validates and canonicalises it before persisting.
 - `src/features/discovery/useScanRoots.ts` and
   `src/features/library/useLibrary.ts` own roots, scan-job and edit state.
-  `CandidateEditor.tsx` provides the keyboard-operable details dialog with focus
-  restoration. Add executable, edit, remove manual selection, scan, progress,
-  cancellation and notices appear in the Library. On startup the Library
+  `GameInspector.tsx` provides the keyboard-operable details inspector with
+  focus restoration. Add executable, edit, remove manual selection, scan,
+  progress, cancellation and notices appear in the Library. On startup the Library
   auto-scans once after the cached library and roots load. Catalog opening and
   downloading continue in the background with status in the status rail; no
   modal blocks the library.
@@ -204,11 +204,11 @@ Official links: https://v2.tauri.app/start/create-project/ ; https://v2.tauri.ap
   `list_compatibility_tools`.
 - `src/features/artwork/ArtworkPicker.tsx` provides explicit match confirmation,
   five category tabs, debounced search, loading/empty/error states and selected
-  state. `CandidateEditor` opens it without allowing Escape to close both
-  dialogs. The editor places a larger portrait preview in a right-hand artwork
-  panel with `Choose artwork` and `Use official artwork`. Selected portrait
-  artwork renders in `GameCover`; the neutral gamepad fallback remains when no
-  image is chosen or loading fails.
+  state. The game inspector opens it without allowing Escape to close both the
+  picker and the inspector. The artwork section has a portrait preview,
+  `Choose artwork`, `Use official artwork` and `Delete artwork`. Selected
+  portrait artwork renders in `GameCover`; the deterministic neutral fallback
+  remains when no image is chosen or loading fails.
 - Settings has a persistent key workflow (`Save`, `Test`, `Replace`, `Clear`)
   and never shows the stored key again. The status badge and copy distinguish
   the system keyring, owner-only file fallback and session-only state.

@@ -8,8 +8,16 @@ import type { CandidateArtwork } from "../../types/artwork";
 import type { CandidateEdit } from "../../types/library";
 import { LibraryScreen } from "./libraryScreenTestSupport";
 
+async function openInspector(user: ReturnType<typeof userEvent.setup>, title: string) {
+  const card = await screen.findByRole("article", { name: title });
+  await user.click(
+    within(card).getByRole("button", { name: `Open details for ${title}` }),
+  );
+  return screen.getByRole("complementary", { name: "Game details" });
+}
+
 describe("LibraryScreen editing, artwork and report", () => {
-  it("edits a candidate's display name and launch arguments", async () => {
+  it("edits a candidate's display name and launch arguments in the inspector", async () => {
     const user = userEvent.setup();
     const updateCandidate = vi.fn(async (edit: CandidateEdit) => ({
       ...mockLibrary,
@@ -26,18 +34,17 @@ describe("LibraryScreen editing, artwork and report", () => {
 
     render(<LibraryScreen api={createTestApi({ updateCandidate })} />);
 
-    await screen.findByText("Aster");
-    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
-
-    const dialog = screen.getByRole("dialog", { name: "Edit Aster" });
-    const name = screen.getByRole("textbox", { name: "Display name" });
+    const inspector = await openInspector(user, "Aster");
+    const name = within(inspector).getByRole("textbox", { name: "Display name" });
     await user.clear(name);
     await user.type(name, "Aster Prime");
     await user.type(
-      screen.getByRole("textbox", { name: /Launch arguments/ }),
+      within(inspector).getByRole("textbox", { name: /Launch arguments/ }),
       "-windowed",
     );
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(
+      within(inspector).getByRole("button", { name: "Save changes" }),
+    );
 
     await waitFor(() =>
       expect(updateCandidate).toHaveBeenCalledWith(
@@ -51,10 +58,11 @@ describe("LibraryScreen editing, artwork and report", () => {
       ),
     );
     expect(
-      await screen.findByRole("heading", { name: "Aster Prime" }),
+      await within(
+        screen.getByRole("complementary", { name: "Game details" }),
+      ).findByRole("heading", { name: "Aster Prime" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Saved Aster Prime.")).toBeInTheDocument();
-    expect(dialog).not.toBeInTheDocument();
   });
 
   it("saves a Steam Play compatibility choice for Windows games only", async () => {
@@ -73,17 +81,19 @@ describe("LibraryScreen editing, artwork and report", () => {
 
     render(<LibraryScreen api={createTestApi({ updateCandidate })} />);
 
-    await screen.findByText("Aster");
-    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
-
-    const compatibility = await screen.findByLabelText(/Steam compatibility/);
+    const aster = await openInspector(user, "Aster");
+    const compatibility = within(aster).getByLabelText(
+      /Steam compatibility/,
+    );
     await waitFor(() =>
       expect(
-        screen.getByRole("option", { name: "Proton 9.0" }),
+        within(aster).getByRole("option", { name: "Proton 9.0" }),
       ).toBeInTheDocument(),
     );
     await user.selectOptions(compatibility, "proton_9");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(
+      within(aster).getByRole("button", { name: "Save changes" }),
+    );
 
     await waitFor(() =>
       expect(updateCandidate).toHaveBeenCalledWith(
@@ -93,19 +103,17 @@ describe("LibraryScreen editing, artwork and report", () => {
         }),
       ),
     );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Edit Aster" }),
-      ).not.toBeInTheDocument(),
-    );
 
-    await user.click(screen.getByRole("button", { name: "Edit Lanternfall" }));
+    await user.click(
+      within(aster).getByRole("button", { name: "Close game details" }),
+    );
+    const lanternfall = await openInspector(user, "Lanternfall");
     expect(
-      screen.queryByLabelText(/Steam compatibility/),
+      within(lanternfall).queryByLabelText(/Steam compatibility/),
     ).not.toBeInTheDocument();
   });
 
-  it("applies official Steam Store artwork from the editor", async () => {
+  it("applies official Steam Store artwork from the inspector", async () => {
     const user = userEvent.setup();
     const official = mockOfficialArtwork("candidate-aster", "Aster");
     const applyOfficialArtwork = vi.fn(async () => ({
@@ -115,10 +123,9 @@ describe("LibraryScreen editing, artwork and report", () => {
 
     render(<LibraryScreen api={createTestApi({ applyOfficialArtwork })} />);
 
-    await screen.findByText("Aster");
-    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+    const inspector = await openInspector(user, "Aster");
     await user.click(
-      screen.getByRole("button", { name: "Use official artwork" }),
+      within(inspector).getByRole("button", { name: "Use official artwork" }),
     );
 
     await waitFor(() =>
@@ -128,7 +135,9 @@ describe("LibraryScreen editing, artwork and report", () => {
       ),
     );
     expect(
-      await screen.findByText("Steam Store · 5 images selected"),
+      await within(
+        screen.getByRole("complementary", { name: "Game details" }),
+      ).findByText("Steam Store · 5 images selected"),
     ).toBeInTheDocument();
   });
 
@@ -148,7 +157,8 @@ describe("LibraryScreen editing, artwork and report", () => {
 
     render(<LibraryScreen api={createTestApi({ applyOfficialArtwork })} />);
 
-    await screen.findByText("Aster");
+    await screen.findByRole("article", { name: "Aster" });
+    await user.click(screen.getByRole("button", { name: "Select games" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Lanternfall" }));
     await user.click(
@@ -189,7 +199,8 @@ describe("LibraryScreen editing, artwork and report", () => {
 
     render(<LibraryScreen api={createTestApi({ applyOfficialArtwork })} />);
 
-    await screen.findByText("Aster");
+    await screen.findByRole("article", { name: "Aster" });
+    await user.click(screen.getByRole("button", { name: "Select games" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
     await user.click(
       screen.getByRole("button", { name: "Apply official artwork" }),
@@ -202,7 +213,7 @@ describe("LibraryScreen editing, artwork and report", () => {
     ).toBeInTheDocument();
   });
 
-  it("deletes artwork from the game editor", async () => {
+  it("deletes artwork from the inspector", async () => {
     const user = userEvent.setup();
     const existing = mockOfficialArtwork("candidate-aster", "Aster");
     const clearCandidateArtwork = vi.fn(async () => []);
@@ -216,20 +227,22 @@ describe("LibraryScreen editing, artwork and report", () => {
       />,
     );
 
-    await screen.findByText("Aster");
-    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+    const inspector = await openInspector(user, "Aster");
     expect(
-      await screen.findByText("Steam Store · 5 images selected"),
+      await within(inspector).findByText("Steam Store · 5 images selected"),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete artwork" }));
+    await user.click(
+      within(inspector).getByRole("button", { name: "Delete artwork" }),
+    );
 
     await waitFor(() =>
       expect(clearCandidateArtwork).toHaveBeenCalledWith("candidate-aster"),
     );
-    expect(await screen.findByText("No artwork selected.")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Delete artwork" }),
-    ).not.toBeInTheDocument();
+      await within(
+        screen.getByRole("complementary", { name: "Game details" }),
+      ).findByText("No artwork selected."),
+    ).toBeInTheDocument();
   });
 
   it("asks before using an ambiguous Steam catalog match", async () => {
@@ -260,10 +273,9 @@ describe("LibraryScreen editing, artwork and report", () => {
       />,
     );
 
-    await screen.findByText("Aster");
-    await user.click(screen.getByRole("button", { name: "Edit Aster" }));
+    const inspector = await openInspector(user, "Aster");
     await user.click(
-      screen.getByRole("button", { name: "Use official artwork" }),
+      within(inspector).getByRole("button", { name: "Use official artwork" }),
     );
 
     const chooser = await screen.findByRole("dialog", {
@@ -281,7 +293,9 @@ describe("LibraryScreen editing, artwork and report", () => {
     );
     expect(applyOfficialArtwork).toHaveBeenCalledTimes(2);
     expect(
-      await screen.findByText("Steam Store · 5 images selected"),
+      await within(
+        screen.getByRole("complementary", { name: "Game details" }),
+      ).findByText("Steam Store · 5 images selected"),
     ).toBeInTheDocument();
   });
 
@@ -290,9 +304,12 @@ describe("LibraryScreen editing, artwork and report", () => {
     const updateInstallation = vi.fn(async () => mockLibrary);
     render(<LibraryScreen api={createTestApi({ updateInstallation })} />);
 
-    await screen.findByText("Aster");
+    await screen.findByRole("article", { name: "Aster" });
     await user.click(
-      screen.getByRole("button", { name: "Discovery report" }),
+      screen.getByRole("button", { name: "More library actions" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Discovery report" }),
     );
 
     expect(

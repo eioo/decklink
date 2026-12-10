@@ -2,58 +2,80 @@ import { GameCover } from "../../components/GameCover";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
 import { CandidateSelect } from "./CandidateSelect";
-import {
-  LaunchTargetSelect,
-  LibraryEditAction,
-  LibraryItemMeta,
-} from "./LibraryItemParts";
+import { LibraryStatusLine } from "./LibraryItemParts";
 
 type LibraryRowProps = {
   candidate: Candidate;
-  targets?: Candidate[];
   artwork?: CandidateArtwork | null;
+  artworkLoading?: boolean;
   selected: boolean;
+  active?: boolean;
+  selectionMode?: boolean;
+  onOpen: (candidate: Candidate) => void;
   onToggle: (candidate: Candidate) => void;
-  onTargetChange?: (candidateId: string) => void;
-  onEdit: (candidate: Candidate) => void;
 };
 
 export function LibraryRow({
   candidate,
-  targets = [candidate],
   artwork = null,
+  artworkLoading = false,
   selected,
+  active = false,
+  selectionMode = false,
+  onOpen,
   onToggle,
-  onTargetChange,
-  onEdit,
 }: LibraryRowProps) {
+  const label = selectionMode
+    ? `${selected ? "Deselect" : "Select"} ${candidate.title}`
+    : `Open details for ${candidate.title}`;
+
   return (
     <li
-      className={`flex items-center gap-3 border-b border-line-subtle px-3 py-2 last:border-b-0 ${
-        selected ? "bg-accent/10" : "hover:bg-raised/40"
+      className={`flex min-h-[64px] items-center gap-2 border-b border-line-subtle px-2 py-1.5 last:border-b-0 ${
+        active
+          ? "bg-accent/10"
+          : selected
+            ? "bg-accent/10"
+            : "hover:bg-raised/40"
       }`}
     >
-      <CandidateSelect
-        candidate={candidate}
-        selected={selected}
-        onToggle={onToggle}
-      />
-      <div className="w-8 shrink-0 overflow-hidden rounded border border-line bg-sunken">
-        <GameCover candidate={candidate} artwork={artwork} compact />
-      </div>
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate text-[13px] font-semibold text-fg">
-          {candidate.title}
-        </h2>
-        <LibraryItemMeta candidate={candidate} variant="row" />
-      </div>
-      <LaunchTargetSelect
-        candidate={candidate}
-        targets={targets}
-        onTargetChange={onTargetChange}
-        className="w-44 shrink-0"
-      />
-      <LibraryEditAction candidate={candidate} onEdit={onEdit} variant="inline" />
+      {selectionMode ? (
+        <CandidateSelect
+          candidate={candidate}
+          selected={selected}
+          onToggle={onToggle}
+        />
+      ) : null}
+
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={selectionMode ? selected : undefined}
+        onClick={() => (selectionMode ? onToggle(candidate) : onOpen(candidate))}
+        className={`flex min-h-[52px] min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+          active ? "outline outline-2 outline-offset-1 outline-accent" : ""
+        }`}
+      >
+        <div className="w-9 shrink-0 overflow-hidden rounded border border-line bg-sunken">
+          <GameCover
+            candidate={candidate}
+            artwork={artwork}
+            compact
+            loading={artworkLoading}
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[13px] font-semibold text-fg">
+            {candidate.title}
+          </h2>
+          <div className="mt-0.5">
+            <LibraryStatusLine candidate={candidate} variant="row" />
+          </div>
+        </div>
+        <span className="hidden max-w-[40%] shrink-0 truncate font-mono text-[10px] text-fg-faint lg:block">
+          {candidate.relativePath ?? candidate.executable}
+        </span>
+      </button>
     </li>
   );
 }

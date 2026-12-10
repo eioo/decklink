@@ -11,9 +11,9 @@ export const statusMeta: Record<
   { label: string; description: string; tone: string }
 > = {
   discovered: {
-    label: "New",
+    label: "Not imported",
     description: "Ready to review for import",
-    tone: "text-accent",
+    tone: "text-fg-muted",
   },
   "in-steam": {
     label: "In Steam",
@@ -30,6 +30,33 @@ export const statusMeta: Record<
     label: "Unavailable",
     description: "The executable or its working directory is not currently readable",
     tone: "text-danger",
+  },
+};
+
+export const libraryStatusMeta: Record<
+  CandidateStatus,
+  { label: string; tone: string; description: string }
+> = {
+  discovered: {
+    label: "Not imported",
+    tone: "text-fg-muted",
+    description: "Ready to review for Steam import",
+  },
+  "in-steam": {
+    label: "In Steam",
+    tone: "text-success",
+    description: "Already exists as a non-Steam shortcut",
+  },
+  conflict: {
+    label: "Needs review",
+    tone: "text-warning",
+    description:
+      "A Steam shortcut already uses this display name; review the title before import",
+  },
+  unavailable: {
+    label: "Executable unavailable",
+    tone: "text-danger",
+    description: "The executable or its working directory is not readable",
   },
 };
 

@@ -4,7 +4,7 @@
 Orbit Refined is the primary mark. Preserve its diagonal chain geometry, circular silhouette and violet-to-blue gradient. The gradient runs from upper left toward lower right.
 
 ## Usage
-Use the standalone symbol for app icons and avatars. Use horizontal wordmarks for navigation, documentation and headers; stacked for centered layouts. Choose white or black monochrome for single-ink applications. Keep clear space of at least one quarter of the visible circle diameter around the mark. For tiny icons below 24px, inspect the rendered result; do not thicken or redraw the master mark without reviewing it. Suggested minimum horizontal lockup width: 140px.
+Use the standalone symbol for app icons and avatars. In the application header, pair the 24px symbol with a 20px semibold `DeckLink` wordmark set in interface type, separated by 12px; the symbol shares the navigation rail's icon axis. Use horizontal wordmarks for documentation and other lockups; stacked for centered layouts. Choose white or black monochrome for single-ink applications. Keep clear space of at least one quarter of the visible circle diameter around the mark. For tiny icons below 24px, inspect the rendered result; do not thicken or redraw the master mark without reviewing it. Suggested minimum horizontal lockup width: 140px.
 
 Do not stretch, rotate, add shadows, change the chain geometry, place on busy backgrounds or combine with official Steam logos in a way that suggests endorsement.
 
@@ -19,7 +19,7 @@ Do not stretch, rotate, add shadows, change the chain geometry, place on busy ba
 Use the gradient for brand accents, not small body text. UI text contrast should be tested separately.
 
 ## Typography
-Inter Display Bold for the wordmark; Inter for UI and body text. Wordmarks are outlined in the supplied SVGs.
+Inter Display Bold for supplied wordmarks; Inter for UI and body text. Supplied wordmarks are outlined in their SVGs. The application header wordmark is set in the system UI stack so it stays legible and localisable.
 
 ## Copy
 Short description: DeckLink helps you bring local games into your Steam library with custom artwork.

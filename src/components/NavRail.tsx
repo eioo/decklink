@@ -1,14 +1,13 @@
-import type { AppScreen } from "../app/navigation";
-import brandLogo from "../assets/brand/horizontal-dark.svg";
+import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 
 type NavRailProps = {
-  active: AppScreen;
-  onChange: (screen: AppScreen) => void;
+  active: string;
+  onChange: (screen: "library" | "settings") => void;
 };
 
 const items: ReadonlyArray<{
-  id: AppScreen;
+  id: "library" | "settings";
   label: string;
   icon: IconName;
 }> = [
@@ -16,82 +15,89 @@ const items: ReadonlyArray<{
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 
-export function BrandLogo({ className = "" }: { className?: string }) {
+function RailButton({
+  id,
+  label,
+  icon,
+  active,
+  onChange,
+  className = "",
+}: {
+  id: "library" | "settings";
+  label: string;
+  icon: IconName;
+  active: boolean;
+  onChange: NavRailProps["onChange"];
+  className?: string;
+}) {
   return (
-    <img
-      src={brandLogo}
-      alt="DeckLink"
-      className={`shrink-0 select-none ${className}`}
-      draggable={false}
-    />
+    <Button
+      variant="ghost"
+      iconOnly
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      title={label}
+      onClick={() => onChange(id)}
+      className={`size-11 rounded-lg ${
+        active ? "bg-raised text-accent" : "text-fg-muted hover:text-fg"
+      } ${className}`}
+    >
+      <Icon name={icon} className="size-6" strokeWidth={1.7} />
+    </Button>
   );
 }
 
 export function NavRail({ active, onChange }: NavRailProps) {
-  return (
-    <aside className="hidden w-[200px] shrink-0 flex-col border-r border-line bg-window md:flex">
-      <div className="px-4 pt-5 pb-6">
-        <BrandLogo className="h-auto w-40" />
-      </div>
+  const library = items.find((item) => item.id === "library");
+  const settings = items.find((item) => item.id === "settings");
 
-      <nav aria-label="Main" className="space-y-0.5 px-2">
-        {items.map((item) => {
-          const selected = active === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onChange(item.id)}
-              aria-current={selected ? "page" : undefined}
-              className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors ${
-                selected
-                  ? "bg-raised text-fg"
-                  : "text-fg-muted hover:bg-surface hover:text-fg"
-              }`}
-            >
-              <Icon
-                name={item.icon}
-                className={`size-[18px] shrink-0 ${
-                  selected ? "text-accent" : "text-fg-faint"
-                }`}
-              />
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
-    </aside>
+  return (
+    <nav
+      aria-label="Main"
+      className="hidden w-14 shrink-0 flex-col items-center gap-2 border-r border-line bg-surface py-2 md:flex"
+    >
+      {library ? (
+        <RailButton
+          {...library}
+          active={active === library.id}
+          onChange={onChange}
+        />
+      ) : null}
+      {settings ? (
+        <RailButton
+          {...settings}
+          active={active === settings.id}
+          onChange={onChange}
+          className="mt-auto"
+        />
+      ) : null}
+    </nav>
   );
 }
 
 export function MobileNav({ active, onChange }: NavRailProps) {
   return (
-    <header className="flex items-center gap-2 border-b border-line bg-window px-4 py-2.5 md:hidden">
-      <BrandLogo className="h-auto w-24" />
-      <nav aria-label="Main mobile" className="ml-auto flex gap-1">
-        {items.map((item) => {
-          const selected = active === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onChange(item.id)}
-              aria-current={selected ? "page" : undefined}
-              className={`flex min-h-10 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                selected
-                  ? "bg-raised text-fg"
-                  : "text-fg-muted hover:bg-surface hover:text-fg"
-              }`}
-            >
-              <Icon
-                name={item.icon}
-                className={`size-4 ${selected ? "text-accent" : "text-fg-faint"}`}
-              />
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
-    </header>
+    <nav
+      aria-label="Main mobile"
+      className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 md:hidden"
+    >
+      {items.map((item) => {
+        const selected = active === item.id;
+        return (
+          <Button
+            key={item.id}
+            variant="ghost"
+            aria-current={selected ? "page" : undefined}
+            onClick={() => onChange(item.id)}
+            className={`min-h-10 ${
+              selected ? "bg-raised text-accent" : "text-fg-muted"
+            }`}
+          >
+            <Icon name={item.icon} className="size-5" />
+            {item.label}
+          </Button>
+        );
+      })}
+    </nav>
   );
 }

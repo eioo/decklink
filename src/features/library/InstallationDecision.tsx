@@ -80,7 +80,7 @@ function TargetRow({
         checked={preferred}
         onChange={onPrefer}
         aria-label={`Prefer ${candidate.title}`}
-        className="mt-1 size-4 accent-accent"
+        className="mt-1 size-[18px] accent-accent"
       />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -133,7 +133,7 @@ function TargetRow({
               type="checkbox"
               checked={alternative}
               onChange={onAlternative}
-              className="size-3.5 accent-accent"
+              className="size-4 accent-accent"
             />
             Alternative
           </label>
@@ -142,7 +142,7 @@ function TargetRow({
               type="checkbox"
               checked={ignored}
               onChange={onIgnore}
-              className="size-3.5 accent-accent"
+              className="size-4 accent-accent"
             />
             Ignore
           </label>
@@ -459,7 +459,7 @@ export function InstallationDecision({
               type="checkbox"
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
-              className="size-4 accent-accent"
+              className="size-[18px] accent-accent"
             />
             Confirmed installation
           </label>
@@ -469,7 +469,7 @@ export function InstallationDecision({
               onClick={() => void save()}
               disabled={busy}
             >
-              <Icon name="check" className="size-4" />
+              <Icon name="check" className="size-[18px]" />
               Save decisions
             </Button>
             <Button
@@ -477,7 +477,7 @@ export function InstallationDecision({
               onClick={() => void validate()}
               disabled={busy || !appId.trim()}
             >
-              <Icon name="refresh" className="size-4" />
+              <Icon name="refresh" className="size-[18px]" />
               Validate with PICS
             </Button>
           </div>

@@ -26,7 +26,7 @@ export function Select({
       </select>
       <Icon
         name="chevron-down"
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-fg-faint"
+        className="pointer-events-none absolute top-1/2 right-3 size-[18px] -translate-y-1/2 text-fg-faint"
       />
     </div>
   );

@@ -6,8 +6,8 @@ export const libraryFilters: ReadonlyArray<{
   id: LibraryFilter;
   label: string;
 }> = [
-  { id: "all", label: "All" },
-  { id: "new", label: "New" },
+  { id: "all", label: "All games" },
+  { id: "new", label: "Not imported" },
   { id: "in-steam", label: "In Steam" },
   { id: "attention", label: "Needs attention" },
 ];

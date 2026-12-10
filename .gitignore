@@ -4,9 +4,14 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 boilr-reference/
+.opencode
+.impeccable
 
 catalog-dist/
 games.txt
 previous.json
 __pycache__/
 *.pyc
+
+# Reference-only design handoff; never ship or commit.
+decklink-design-kit/

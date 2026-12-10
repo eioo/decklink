@@ -17,7 +17,7 @@ export function EmptyState({
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-4 py-14 text-center">
       <span className="flex size-11 items-center justify-center rounded-lg border border-line bg-surface text-fg-faint">
-        <Icon name={icon} className="size-5" />
+        <Icon name={icon} className="size-6" />
       </span>
       <h2 className="mt-4 text-base font-semibold text-fg">{title}</h2>
       <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">

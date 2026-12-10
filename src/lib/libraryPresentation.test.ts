@@ -28,7 +28,7 @@ describe("library presentation labels", () => {
       appimage: "AppImage",
       script: "Script",
     });
-    expect(statusMeta.discovered.label).toBe("New");
+    expect(statusMeta.discovered.label).toBe("Not imported");
     expect(statusMeta["in-steam"].label).toBe("In Steam");
     expect(statusMeta.conflict.label).toBe("Needs review");
     expect(statusMeta.unavailable.label).toBe("Unavailable");

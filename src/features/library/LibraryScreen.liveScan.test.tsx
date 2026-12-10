@@ -15,6 +15,7 @@ import { LibraryScreen } from "./libraryScreenTestSupport";
 
 describe("LibraryScreen live status and scanning", () => {
   it("restores In Steam status from live shortcuts after loading", async () => {
+    const user = userEvent.setup();
     const live = liveShortcutList();
 
     render(
@@ -25,11 +26,15 @@ describe("LibraryScreen live status and scanning", () => {
 
     const aster = await screen.findByRole("article", { name: "Aster" });
     await waitFor(() =>
-      expect(
-        within(aster).getByRole("checkbox", { name: "Select Aster" }),
-      ).toBeDisabled(),
+      expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
     );
-    expect(within(aster).getByText("In Steam")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Select games" }));
+    expect(
+      within(
+        screen.getByRole("article", { name: "Aster" }),
+      ).getByRole("checkbox", { name: "Select Aster" }),
+    ).toBeDisabled();
   });
 
   it("keeps In Steam status while a rescan refreshes live data", async () => {
@@ -54,14 +59,11 @@ describe("LibraryScreen live status and scanning", () => {
       expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
     );
 
-    await user.click(screen.getByRole("button", { name: "Scan games" }));
+    await user.click(screen.getByRole("button", { name: "Rescan games" }));
     await waitFor(() => expect(listLiveShortcuts).toHaveBeenCalledTimes(2));
 
     const refreshed = await screen.findByRole("article", { name: "Aster" });
     expect(within(refreshed).getByText("In Steam")).toBeInTheDocument();
-    expect(
-      within(refreshed).getByRole("checkbox", { name: "Select Aster" }),
-    ).toBeDisabled();
 
     resolveRefresh?.(live);
   });
@@ -90,16 +92,13 @@ describe("LibraryScreen live status and scanning", () => {
       expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
     );
 
-    await user.click(screen.getByRole("button", { name: "Scan games" }));
+    await user.click(screen.getByRole("button", { name: "Rescan games" }));
     await waitFor(() => expect(listLiveShortcuts).toHaveBeenCalledTimes(2));
 
     const refreshed = await screen.findByRole("article", { name: "Aster" });
     await waitFor(() =>
-      expect(
-        within(refreshed).getByRole("checkbox", { name: "Select Aster" }),
-      ).toBeEnabled(),
+      expect(within(refreshed).getByText("Not imported")).toBeInTheDocument(),
     );
-    expect(within(refreshed).getByText("New")).toBeInTheDocument();
   });
 
   it("shows existing shortcut matches in the discovery report", async () => {
@@ -125,9 +124,12 @@ describe("LibraryScreen live status and scanning", () => {
 
     render(<LibraryScreen api={apiWith(async () => library)} />);
 
-    await screen.findByText("Aster");
+    await screen.findByRole("article", { name: "Aster" });
     await user.click(
-      screen.getByRole("button", { name: "Discovery report" }),
+      screen.getByRole("button", { name: "More library actions" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Discovery report" }),
     );
 
     expect(screen.getByText(/1 shortcut match/)).toBeInTheDocument();
@@ -150,16 +152,17 @@ describe("LibraryScreen live status and scanning", () => {
       />,
     );
 
-    await screen.findByText("Aster");
+    await screen.findByRole("article", { name: "Aster" });
     await waitFor(() => expect(listScanRoots).toHaveBeenCalledTimes(1));
 
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await user.click(screen.getByRole("button", { name: "Add games" }));
+    await user.click(screen.getByRole("menuitem", { name: "Add folder" }));
     await waitFor(() =>
       expect(addScanRoot).toHaveBeenCalledWith("/home/deck/More Games"),
     );
-    expect(await screen.findByText(/1 approved folder/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 scan folder/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Scan games" }));
+    await user.click(screen.getByRole("button", { name: "Rescan games" }));
     expect(
       await screen.findByText("Scan finished: 10 candidates."),
     ).toBeInTheDocument();
@@ -177,7 +180,7 @@ describe("LibraryScreen live status and scanning", () => {
       />,
     );
 
-    await screen.findByText("Aster");
+    await screen.findByRole("article", { name: "Aster" });
     await waitFor(() =>
       expect(startScan).toHaveBeenCalledWith(["/home/deck/Games"]),
     );
@@ -213,8 +216,9 @@ describe("LibraryScreen live status and scanning", () => {
       />,
     );
 
-    await screen.findByText("Aster");
-    await user.click(screen.getByRole("button", { name: "Add executable" }));
+    await screen.findByRole("article", { name: "Aster" });
+    await user.click(screen.getByRole("button", { name: "Add games" }));
+    await user.click(screen.getByRole("menuitem", { name: "Add executable" }));
 
     await waitFor(() =>
       expect(addManualExecutable).toHaveBeenCalledWith(manual.executable),
@@ -275,7 +279,7 @@ describe("LibraryScreen live status and scanning", () => {
     );
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(listLibrary).toHaveBeenCalledTimes(2);
   });
 });

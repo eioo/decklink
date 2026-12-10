@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorMessage } from "../../lib/errors";
+import { isSelectable } from "../library/libraryFilters";
 import { executableKey } from "../../lib/identity";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import type { CandidateArtwork } from "../../types/artwork";
@@ -9,7 +10,6 @@ import type {
   OfflineImportPlan,
   SteamLiveStatus,
 } from "../../types/steam";
-import { isSelectable } from "../library/libraryFilters";
 import {
   duplicateFor,
   offlineDuplicateFor,
@@ -42,10 +42,9 @@ export function useImportReview({
   const [checking, setChecking] = useState(true);
   const [checkError, setCheckError] = useState<string | null>(null);
 
-  const selectableCandidates = useMemo(
-    () => candidates.filter(isSelectable),
-    [candidates],
-  );
+  // Review may include an existing shortcut when the inspector opens its
+  // "Manage shortcut" action; duplicate detection keeps it out of the add set.
+  const reviewCandidates = candidates;
   const capabilities = status?.capabilities;
   const canCreate =
     status?.mode === "live" &&
@@ -73,7 +72,7 @@ export function useImportReview({
   );
   const items = useMemo<ReviewItem[]>(
     () =>
-      selectableCandidates.map((candidate) => ({
+      reviewCandidates.map((candidate) => ({
         candidate,
         duplicate:
           reviewMode === "offline"
@@ -82,7 +81,7 @@ export function useImportReview({
         artwork: artworkByCandidateId.get(candidate.id),
       })),
     [
-      selectableCandidates,
+      reviewCandidates,
       reviewMode,
       offlinePlan,
       shortcuts,
@@ -95,7 +94,7 @@ export function useImportReview({
         .filter((item) =>
           reviewMode === "offline"
             ? offlinePlannedIds.has(executableKey(item.candidate.executable))
-            : item.duplicate === null,
+            : isSelectable(item.candidate) && item.duplicate === null,
         )
         .map((item) => item.candidate.id),
     [items, reviewMode, offlinePlannedIds],
@@ -137,7 +136,7 @@ export function useImportReview({
         setShortcuts([]);
         if (nextStatus.mode === "offline" && !nextStatus.steamRunning) {
           const plan = await api.planOfflineImport(
-            selectableCandidates.map(importDraft),
+            reviewCandidates.map(importDraft),
           );
           setOfflinePlan(plan);
         }
@@ -150,7 +149,7 @@ export function useImportReview({
     } finally {
       setChecking(false);
     }
-  }, [api, selectableCandidates]);
+  }, [api, reviewCandidates]);
 
   useEffect(() => {
     // loadReview resets the initial check state before its first await; on

@@ -14,6 +14,8 @@ export function InstallationReport({
   installations,
   candidates,
   shortcutMatches,
+  scannedAt = null,
+  scanFolderCount = 0,
   onSave,
   onValidate,
   onClose,
@@ -21,12 +23,20 @@ export function InstallationReport({
   installations: Installation[];
   candidates: Candidate[];
   shortcutMatches: ShortcutMatch[];
+  scannedAt?: string | null;
+  scanFolderCount?: number;
   onSave: (edit: InstallationEdit) => Promise<unknown>;
   onValidate: (
     requests: SteamIdentityRequest[],
   ) => Promise<SteamIdentityValidation[]>;
   onClose: () => void;
 }) {
+  const scannedLabel = scannedAt
+    ? new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(scannedAt))
+    : null;
   return (
     <section className="mb-4 min-w-0 border-b border-line pb-4">
       <div className="flex items-center justify-between gap-3">
@@ -42,9 +52,14 @@ export function InstallationReport({
                 }`
               : ""}
           </p>
+          <p className="mt-1 text-[11px] text-fg-faint">
+            {scanFolderCount} scan{" "}
+            {scanFolderCount === 1 ? "folder" : "folders"}
+            {scannedLabel ? ` · scanned ${scannedLabel}` : " · not scanned yet"}
+          </p>
         </div>
         <Button variant="ghost" onClick={onClose}>
-          <Icon name="close" className="size-4" />
+          <Icon name="close" className="size-[18px]" />
           Close report
         </Button>
       </div>

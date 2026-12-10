@@ -29,7 +29,7 @@ export function SearchField({
       </label>
       <Icon
         name="search"
-        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-faint"
+        className="pointer-events-none absolute top-1/2 left-2.5 size-[18px] -translate-y-1/2 text-fg-faint"
       />
       <input
         ref={inputRef}

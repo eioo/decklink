@@ -42,7 +42,7 @@ The visual world:
 - A persistent bottom status rail, not a floating bar, owns read-only, scan and selection state.
 - A neutral "cover slot" fallback: graphite plate, line-art controller mark and platform label. No inner frame, initials or decorative gradient.
 
-This is deliberately close to the supplied concept picture, but resolved as a real desktop layout: native OS title bar, compact rail, clear toolbar, five-column cover shelf and a non-overlapping status rail.
+This is deliberately close to the supplied concept picture, but resolved as a real desktop layout: frameless shell, compact rail, clear toolbar, five-column cover shelf and a non-overlapping status rail.
 
 ## 3. Visual system
 
@@ -182,7 +182,7 @@ One authored SVG set, 1.5px stroke, round joins, 16/18/20px sizes: library grid,
 2. Rebuild the shell: `src/app/App.tsx`, `src/components/NavRail.tsx`, new compact status rail.
 3. Rebuild Library composition: header, toolbar, grid/list, cards, empty/scan/error states, and `LibraryStatusBar` as a real status rail.
 4. Replace `GameCover` gradient initials with the neutral cover slot and platform mark.
-5. Restyle `CandidateEditor` and `SettingsScreen` for system consistency.
+5. Restyle the game inspector and `SettingsScreen` for system consistency.
 6. Add tests for list/grid switching, selection, filters, empty states and keyboard focus; keep all existing tests.
 7. Run typecheck, lint, Vitest, production build, Rust checks and Tauri build; capture 1280×800 and 960×600 renders.
 8. Write the verified system to `DESIGN.md` and update `UI_UX.md`/`PRODUCT.md` where the direction changes durable guidance.

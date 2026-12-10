@@ -33,66 +33,68 @@ export function CandidateArtworkPanel({
   const source = artwork?.provider === "steam-store" ? "Steam Store" : "SteamGridDB";
 
   return (
-    <aside className="flex flex-col border-line-subtle sm:border-l sm:pl-5">
-      <div>
-        <p className="text-xs font-medium text-fg-muted">Artwork</p>
-        <p className="mt-0.5 text-[11px] text-fg-faint" aria-live="polite">
-          {artwork
-            ? `${source} · ${count} ${count === 1 ? "image" : "images"} selected`
-            : "No artwork selected."}
-        </p>
-      </div>
-
+    <div className="flex gap-3">
       {portrait ? (
         <img
           src={portrait.thumbUrl}
           alt=""
           loading="lazy"
-          className="mt-2 h-[198px] w-[132px] self-center rounded-md border border-line bg-sunken object-cover"
+          className="h-[126px] w-[84px] shrink-0 rounded-md border border-line bg-sunken object-cover"
         />
       ) : (
-        <span className="mt-2 flex h-[198px] w-[132px] items-center justify-center self-center rounded-md border border-line bg-sunken text-fg-faint">
-          <Icon name="controller" className="size-8" />
+        <span className="flex h-[126px] w-[84px] shrink-0 items-center justify-center rounded-md border border-line bg-sunken text-fg-faint">
+          <Icon name="controller" className="size-7" />
         </span>
       )}
 
-      <div className="mt-3 flex flex-col gap-2">
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={onChoose}
-          disabled={disabled || busy || deleting}
-        >
-          Choose artwork
-        </Button>
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={onUseOfficial}
-          disabled={disabled || busy || deleting || !titleReady}
-        >
-          {busy ? "Finding artwork…" : "Use official artwork"}
-        </Button>
-        {artwork ? (
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] text-fg-faint" aria-live="polite">
+          {artwork
+            ? `${source} · ${count} ${count === 1 ? "image" : "images"} selected`
+            : "No artwork selected."}
+        </p>
+
+        <div className="mt-2 flex flex-col gap-1.5">
           <Button
             variant="secondary"
+            size="sm"
             className="w-full"
-            onClick={onDelete}
+            onClick={onChoose}
             disabled={disabled || busy || deleting}
           >
-            <Icon name="trash" className="size-4" />
-            {deleting ? "Deleting…" : "Delete artwork"}
+            Choose artwork
           </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            onClick={onUseOfficial}
+            disabled={disabled || busy || deleting || !titleReady}
+          >
+            {busy ? "Finding artwork…" : "Use official artwork"}
+          </Button>
+          {artwork ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full text-danger hover:bg-danger/10"
+              onClick={onDelete}
+              disabled={disabled || busy || deleting}
+            >
+              <Icon name="trash" className="size-[18px]" />
+              {deleting ? "Deleting…" : "Delete artwork"}
+            </Button>
+          ) : null}
+        </div>
+
+        {error ? (
+          <ErrorBanner variant="inline" className="mt-2" message={error} />
         ) : null}
+
+        <p className="mt-2 text-[10px] leading-relaxed text-fg-faint">
+          Saved locally; not written to Steam.
+        </p>
       </div>
-
-      {error ? (
-        <ErrorBanner variant="inline" className="mt-2" message={error} />
-      ) : null}
-
-      <p className="mt-2 text-[11px] leading-relaxed text-fg-faint">
-        Saved locally; not written to Steam.
-      </p>
-    </aside>
+    </div>
   );
 }

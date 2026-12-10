@@ -24,7 +24,7 @@ export function ErrorBanner({
         role="alert"
         className={`flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-2.5 py-2 ${className}`}
       >
-        <Icon name="warning" className="mt-0.5 size-3.5 shrink-0 text-danger" />
+        <Icon name="warning" className="mt-0.5 size-[18px] shrink-0 text-danger" />
         <div className="min-w-0 flex-1">
           {title ? (
             <p className="text-[11px] font-medium text-fg">{title}</p>
@@ -45,7 +45,7 @@ export function ErrorBanner({
       role="alert"
       className={`flex flex-col gap-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2.5 sm:flex-row sm:items-start ${className}`}
     >
-      <Icon name="warning" className="mt-0.5 size-4 shrink-0 text-danger" />
+      <Icon name="warning" className="mt-0.5 size-[18px] shrink-0 text-danger" />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium text-fg">
           {title ?? "Something went wrong"}

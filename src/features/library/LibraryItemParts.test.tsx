@@ -22,41 +22,45 @@ const candidate: Candidate = {
   manual: false,
 };
 
-const alternate: Candidate = {
-  ...candidate,
-  id: "candidate-aster-alt",
-  title: "Aster Alt",
-  executable: "/games/Aster/AsterAlt.exe",
-  recommended: false,
-};
-
 const sharedProps = {
   candidate,
-  targets: [candidate, alternate],
   selected: false,
+  onOpen: vi.fn(),
   onToggle: vi.fn(),
-  onTargetChange: vi.fn(),
-  onEdit: vi.fn(),
 };
 
 describe("shared library item presentation", () => {
-  it("renders card metadata, launch target and edit action once", () => {
+  it("renders an artwork-first card without persistent editing controls", () => {
     render(<LibraryCard {...sharedProps} />);
 
     const card = screen.getByRole("article", { name: "Aster" });
-    expect(within(card).getByText("New")).toBeInTheDocument();
-    expect(within(card).getByText("Native")).toBeInTheDocument();
-    expect(within(card).getAllByText("Windows")).toHaveLength(2);
-    expect(within(card).getByText("Recommended")).toBeInTheDocument();
     expect(
-      within(card).getByLabelText("Launch target for Aster"),
+      within(card).getByRole("button", { name: "Open details for Aster" }),
+    ).toBeInTheDocument();
+    expect(within(card).getByText("Not imported")).toBeInTheDocument();
+    expect(within(card).queryByText("Native")).not.toBeInTheDocument();
+    expect(within(card).queryByText("Recommended")).not.toBeInTheDocument();
+    expect(
+      within(card).queryByRole("checkbox", { name: "Select Aster" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(card).queryByLabelText("Launch target for Aster"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows selection controls only in selection mode", () => {
+    render(<LibraryCard {...sharedProps} selectionMode />);
+
+    const card = screen.getByRole("article", { name: "Aster" });
+    expect(
+      within(card).getByRole("checkbox", { name: "Select Aster" }),
     ).toBeInTheDocument();
     expect(
-      within(card).getByRole("button", { name: "Edit Aster" }),
+      within(card).getByRole("button", { name: "Select Aster" }),
     ).toBeInTheDocument();
   });
 
-  it("renders row metadata, launch target and edit action once", () => {
+  it("renders an aligned list row with the same action", () => {
     render(
       <ul>
         <LibraryRow {...sharedProps} />
@@ -64,15 +68,14 @@ describe("shared library item presentation", () => {
     );
 
     const row = screen.getByRole("listitem");
+    expect(
+      within(row).getByRole("button", { name: "Open details for Aster" }),
+    ).toBeInTheDocument();
+    expect(within(row).getByText("Not imported")).toBeInTheDocument();
     expect(within(row).getByText("Windows")).toBeInTheDocument();
-    expect(within(row).getByText("Native")).toBeInTheDocument();
-    expect(within(row).getByText("New")).toBeInTheDocument();
-    expect(within(row).getByText("Recommended")).toBeInTheDocument();
+    expect(within(row).queryByText("Recommended")).not.toBeInTheDocument();
     expect(
-      within(row).getByLabelText("Launch target for Aster"),
-    ).toBeInTheDocument();
-    expect(
-      within(row).getByRole("button", { name: "Edit Aster" }),
-    ).toBeInTheDocument();
+      within(row).queryByRole("checkbox", { name: "Select Aster" }),
+    ).not.toBeInTheDocument();
   });
 });

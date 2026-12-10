@@ -66,7 +66,7 @@ describe("App", () => {
       />,
     );
 
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(
       screen.getByText("Reading the cached catalog"),
     ).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("App", () => {
       />,
     );
 
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(
       await screen.findByText("Downloading Steam catalog"),
     ).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("App", () => {
       />,
     );
 
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(await screen.findByText("Catalog update failed")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Retry" }),
@@ -141,7 +141,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App api={api} />);
 
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
 
     const nav = screen.getByRole("navigation", { name: "Main" });
     await user.click(within(nav).getByRole("button", { name: "Settings" }));
@@ -155,7 +155,7 @@ describe("App", () => {
     ).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: "Library" }));
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
   });
 
   it("shares scan root changes between settings and the library", async () => {
@@ -176,7 +176,7 @@ describe("App", () => {
       />,
     );
 
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Main" });
 
     await user.click(within(nav).getByRole("button", { name: "Settings" }));
@@ -189,7 +189,7 @@ describe("App", () => {
     expect(await screen.findByText("/home/deck/Games")).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: "Library" }));
-    expect(await screen.findByText("1 approved folder")).toBeInTheDocument();
+    expect(await screen.findByText(/1 scan folder/)).toBeInTheDocument();
     expect(listScanRoots).toHaveBeenCalledTimes(1);
 
     await user.click(within(nav).getByRole("button", { name: "Settings" }));
@@ -199,7 +199,7 @@ describe("App", () => {
     await waitFor(() => expect(removeScanRoot).toHaveBeenCalledWith("/games"));
 
     await user.click(within(nav).getByRole("button", { name: "Library" }));
-    expect(await screen.findByText("0 approved folders")).toBeInTheDocument();
+    expect(await screen.findByText(/0 scan folders/)).toBeInTheDocument();
     expect(listScanRoots).toHaveBeenCalledTimes(1);
   });
 
@@ -224,7 +224,7 @@ describe("App", () => {
       />,
     );
 
-    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Main" });
 
     await user.click(within(nav).getByRole("button", { name: "Settings" }));
