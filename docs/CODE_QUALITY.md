@@ -111,7 +111,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q23 — prune selection and use the real count in the rail
 - [x] Q24 — roll back optimistic target changes on failure
 - [x] Q25 — require explicit confirmation for protected writes
-- [ ] Q26 — remove the `libraryRef` mirror
+- [x] Q26 — remove the `libraryRef` mirror
 - [x] Q27 — wire real retry actions or label them Dismiss
 - [ ] Q28 — consolidate presentation maps and batch summaries
 - [ ] Q29 — tighten optional/duplicated wire types

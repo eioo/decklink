@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useScanRoots } from "../discovery/useScanRoots";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
@@ -24,16 +24,23 @@ const initialState: LibraryState = {
   error: null,
 };
 
-function libraryFromSnapshot(snapshot: DiscoverySnapshot): LibrarySnapshot {
+function libraryFromSnapshot(
+  snapshot: DiscoverySnapshot,
+  previous: LibrarySnapshot | null,
+): LibrarySnapshot {
+  // A scan only replaces discovery data. Keep the live target and the
+  // shortcuts/matches that only the library endpoint can provide.
   return {
-    target: {
+    target: previous?.target ?? {
       installationId: "local",
       accountId: "local",
       label: "Local folders",
       confirmed: false,
     },
     candidates: snapshot.candidates,
-    installations: snapshot.installations,
+    installations: snapshot.installations ?? previous?.installations ?? [],
+    shortcuts: previous?.shortcuts ?? [],
+    shortcutMatches: previous?.shortcutMatches ?? [],
     scannedAt: snapshot.scannedAt,
     warnings: snapshot.warnings,
   };
@@ -140,6 +147,40 @@ function mergeKnownInSteam(
   return changed ? { ...next, candidates } : next;
 }
 
+function mergeLiveStatus(
+  previous: LibrarySnapshot,
+  base: LibrarySnapshot,
+  enriched: LibrarySnapshot,
+): LibrarySnapshot {
+  if (enriched === base) {
+    return previous;
+  }
+
+  const before = new Map(
+    base.candidates.map((candidate) => [candidate.id, candidate.status]),
+  );
+  const after = new Map(
+    enriched.candidates.map((candidate) => [candidate.id, candidate.status]),
+  );
+
+  let changed = false;
+  const candidates = previous.candidates.map((candidate) => {
+    const from = before.get(candidate.id);
+    const to = after.get(candidate.id);
+    if (from === undefined || to === undefined || from === to) {
+      return candidate;
+    }
+    // A concurrent mutation or optimistic update owns the current status.
+    if (candidate.status !== from) {
+      return candidate;
+    }
+    changed = true;
+    return { ...candidate, status: to };
+  });
+
+  return changed ? { ...previous, candidates } : previous;
+}
+
 export function useLibrary(api: DeckLinkApi) {
   const [state, setState] = useState<LibraryState>(initialState);
   const [reloadToken, setReloadToken] = useState(0);
@@ -147,12 +188,15 @@ export function useLibrary(api: DeckLinkApi) {
   const [job, setJob] = useState<ScanJob | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const libraryRef = useRef<LibrarySnapshot | null>(null);
 
   const saveInstallation = useCallback(
     async (edit: InstallationEdit) => {
       const library = await api.updateInstallation(edit);
-      setState({ library, loading: false, error: null });
+      setState((previous) => ({
+        library: mergeKnownInSteam(previous.library, library),
+        loading: false,
+        error: null,
+      }));
       setNotice("Installation decisions saved.");
       return library;
     },
@@ -165,16 +209,16 @@ export function useLibrary(api: DeckLinkApi) {
     ): Promise<SteamIdentityValidation[]> => {
       const validations = await api.validateSteamIdentities(requests);
       const library = await api.listLibrary();
-      setState({ library, loading: false, error: null });
+      setState((previous) => ({
+        library: mergeKnownInSteam(previous.library, library),
+        loading: false,
+        error: null,
+      }));
       setNotice("Steam PICS validation finished.");
       return validations;
     },
     [api],
   );
-
-  useEffect(() => {
-    libraryRef.current = state.library;
-  }, [state.library]);
 
   const applyLiveStatus = useCallback(
     (library: LibrarySnapshot) => {
@@ -182,11 +226,19 @@ export function useLibrary(api: DeckLinkApi) {
         if (enriched === library) {
           return;
         }
-        setState((previous) =>
-          previous.library === library
-            ? { ...previous, library: enriched }
-            : previous,
-        );
+        setState((previous) => {
+          if (!previous.library) {
+            return previous;
+          }
+          // `enriched` is based on the raw result. Compare it with the merge
+          // that preserves optimistic in-Steam statuses so a live removal can
+          // still clear a status that arrived from the previous snapshot.
+          const base = mergeKnownInSteam(previous.library, library);
+          return {
+            ...previous,
+            library: mergeLiveStatus(previous.library, base, enriched),
+          };
+        });
       });
     },
     [api],
@@ -220,33 +272,38 @@ export function useLibrary(api: DeckLinkApi) {
 
   const applyScanStatus = useCallback(
     async (status: ScanJob) => {
-      if (status.snapshot) {
-        let library: LibrarySnapshot;
+      const snapshot = status.snapshot;
+      if (snapshot) {
+        let library: LibrarySnapshot | null = null;
         try {
           library = await api.listLibrary();
         } catch {
-          library = libraryFromSnapshot(status.snapshot);
+          library = null;
         }
-        library = mergeKnownInSteam(libraryRef.current, library);
 
-        setState({
-          library,
+        setState((previous) => ({
+          library: mergeKnownInSteam(
+            previous.library,
+            library ?? libraryFromSnapshot(snapshot, previous.library),
+          ),
           loading: false,
           error: null,
-        });
+        }));
         setScanError(null);
         setNotice(
           status.state === "cancelled"
             ? "Scan cancelled. Any results found before cancellation are shown."
-            : status.snapshot.truncated
+            : snapshot.truncated
               ? "Scan finished after reaching a safety limit. Narrow the folders and scan again if games are missing."
-              : `Scan finished: ${status.snapshot.candidates.length} ${
-                  status.snapshot.candidates.length === 1
+              : `Scan finished: ${snapshot.candidates.length} ${
+                  snapshot.candidates.length === 1
                     ? "candidate"
                     : "candidates"
                 }.`,
         );
-        applyLiveStatus(library);
+        if (library) {
+          applyLiveStatus(library);
+        }
       } else {
         setScanError(status.error ?? "The scan stopped before returning results.");
       }
@@ -306,11 +363,14 @@ export function useLibrary(api: DeckLinkApi) {
 
   const applyLibrary = useCallback(
     (library: LibrarySnapshot, message: string) => {
-      const merged = mergeKnownInSteam(libraryRef.current, library);
-      setState({ library: merged, loading: false, error: null });
+      setState((previous) => ({
+        library: mergeKnownInSteam(previous.library, library),
+        loading: false,
+        error: null,
+      }));
       setScanError(null);
       setNotice(message);
-      applyLiveStatus(merged);
+      applyLiveStatus(library);
     },
     [applyLiveStatus],
   );
