@@ -150,13 +150,6 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> Fin
             } else {
                 Confidence::Medium
             };
-            let legacy_confidence = if auxiliary {
-                Confidence::Low
-            } else if recommended && selection_confidence == Confidence::High {
-                Confidence::High
-            } else {
-                Confidence::Medium
-            };
 
             let mut reasons = vec![kind_label(analyzed.draft.kind).to_owned()];
             if analyzed.role != ExecutableRole::GameBinary {
@@ -201,7 +194,6 @@ pub(crate) fn finalize(drafts: Vec<CandidateDraft>, layout: &LayoutIndex) -> Fin
                 recommended,
                 auxiliary,
                 ignored: false,
-                confidence: legacy_confidence,
                 root_confidence,
                 selection_confidence,
                 identity_confidence,

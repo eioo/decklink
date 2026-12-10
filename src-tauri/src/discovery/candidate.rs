@@ -68,7 +68,6 @@ pub struct ScanCandidate {
     pub auxiliary: bool,
     #[serde(default)]
     pub ignored: bool,
-    pub confidence: Confidence,
     pub root_confidence: Confidence,
     pub selection_confidence: Confidence,
     pub identity_confidence: Confidence,
@@ -284,7 +283,7 @@ mod tests {
             result
                 .candidates
                 .iter()
-                .any(|candidate| candidate.confidence == Confidence::Medium)
+                .any(|candidate| candidate.selection_confidence == Confidence::Medium)
         );
     }
 
@@ -310,6 +309,47 @@ mod tests {
                 .iter()
                 .any(|candidate| candidate.relative_path == "Obra Dinn/Obra Dinn/ObraDinn.exe")
         );
+    }
+
+    #[test]
+    fn serializes_only_the_retained_confidence_fields() {
+        let result = finalize_paths(&["Aster/Aster.exe", "Aster/unins000.exe"]);
+        let recommended = result
+            .candidates
+            .iter()
+            .find(|candidate| candidate.recommended)
+            .expect("recommended candidate");
+        let recommended_json =
+            serde_json::to_value(recommended).expect("serialize recommended candidate");
+        let recommended_object = recommended_json.as_object().expect("candidate object");
+
+        assert!(!recommended_object.contains_key("confidence"));
+        assert_eq!(recommended_json["selectionConfidence"], "high");
+        assert_eq!(recommended_json["launchConfidence"], "high");
+        assert_eq!(recommended_json["rootConfidence"], "high");
+        assert_eq!(recommended_json["identityConfidence"], "unknown");
+        assert_eq!(
+            result.installations[0].recommended_target.as_deref(),
+            Some(recommended.id.as_str())
+        );
+
+        let auxiliary = result
+            .candidates
+            .iter()
+            .find(|candidate| candidate.auxiliary)
+            .expect("auxiliary candidate");
+        let auxiliary_json =
+            serde_json::to_value(auxiliary).expect("serialize auxiliary candidate");
+
+        assert!(
+            !auxiliary_json
+                .as_object()
+                .expect("candidate object")
+                .contains_key("confidence")
+        );
+        assert_eq!(auxiliary_json["selectionConfidence"], "low");
+        assert_eq!(auxiliary_json["launchConfidence"], "low");
+        assert_eq!(auxiliary_json["recommended"], false);
     }
 
     #[test]

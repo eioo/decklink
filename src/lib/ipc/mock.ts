@@ -121,7 +121,6 @@ function manualCandidate(path: string): Candidate {
     executable: path,
     workingDirectory: separator > 0 ? path.slice(0, separator) : "/",
     kind: kindForPath(path),
-    confidence: "high",
     reasons: ["Manually selected executable"],
     status: "discovered",
     launchOptions: "",

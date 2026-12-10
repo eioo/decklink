@@ -39,8 +39,10 @@ Rust owns filesystem access, Steam serialization, credentials, networking, valid
 type Candidate = {
   id: string; rootId: string; title: string; executable: string;
   workingDirectory: string; relativePath?: string;
-  kind: 'windows-pe' | 'linux-elf' | 'script';
-  confidence: 'high' | 'medium' | 'low'; reasons: string[];
+  kind: 'windows-pe' | 'linux-elf' | 'appimage' | 'script';
+  selectionConfidence?: 'high' | 'medium' | 'low' | 'unknown';
+  launchConfidence?: 'high' | 'medium' | 'low' | 'unknown';
+  reasons: string[];
   status: 'discovered' | 'in-steam' | 'conflict' | 'unavailable';
 };
 type ScanRoot = { id: string; path: string };

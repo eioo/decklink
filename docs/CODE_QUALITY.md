@@ -102,7 +102,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q14 — consolidate text/path normalisers
 - [x] Q15 — schema-checked prepared catalog cache
 - [x] Q16 — single credential-cache lock
-- [ ] Q17 — remove redundant confidence fields
+- [x] Q17 — remove redundant confidence fields
 - [ ] Q18 — surface unreadable recovery journals
 - [ ] Q19 — split scanner and finalise
 - [ ] Q20 — parallelise/prefetch independent I/O
@@ -856,3 +856,13 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
   cached document without the validated identity. Either update the latest
   in-memory job snapshot under the same lock or make identity a first-class
   merge input instead of cache-only state.
+
+### Additional findings from Q17
+
+- **Installation identity confidence is still stored twice.**
+  `Installation.identityConfidence` serializes the same value as
+  `Installation.identity.confidence`; every producer assigns both together
+  (`finalize.rs:49`, `merge.rs:56-57`, `steam_validation.rs:110,123`). This is
+  outside the candidate-confidence scope of Q17 and the webview reads the
+  flattened `identityConfidence`, so it was left unchanged. Consolidating it is
+  a separate installation-contract change.

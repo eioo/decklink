@@ -96,7 +96,6 @@ export type Candidate = {
   workingDirectory: string;
   relativePath?: string;
   kind: ExecutableKind;
-  confidence: Confidence;
   installationId?: string;
   installationRoot?: string;
   role?: ExecutableRole;
