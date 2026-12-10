@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import { Select } from "../../components/Select";
 import { Icon } from "../../components/Icon";
 import { ArtworkPicker } from "../artwork/ArtworkPicker";
@@ -487,12 +488,7 @@ export function CandidateEditor({
           </div>
 
           {error ? (
-            <p
-              role="alert"
-              className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-fg-muted"
-            >
-              {error}
-            </p>
+            <ErrorBanner variant="inline" message={error} />
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-2.5">

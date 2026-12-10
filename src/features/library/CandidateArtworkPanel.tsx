@@ -1,4 +1,5 @@
 import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import type { CandidateArtwork } from "../../types/artwork";
 
@@ -86,12 +87,7 @@ export function CandidateArtworkPanel({
       </div>
 
       {error ? (
-        <p
-          role="alert"
-          className="mt-2 rounded-md border border-danger/30 bg-danger/10 px-2.5 py-2 text-[11px] leading-relaxed text-fg-muted"
-        >
-          {error}
-        </p>
+        <ErrorBanner variant="inline" className="mt-2" message={error} />
       ) : null}
 
       <p className="mt-2 text-[11px] leading-relaxed text-fg-faint">

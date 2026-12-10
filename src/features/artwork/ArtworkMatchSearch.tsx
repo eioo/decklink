@@ -1,5 +1,6 @@
 import { useId, type RefObject } from "react";
 import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import type {
   ArtworkGame,
@@ -48,12 +49,7 @@ export function ArtworkMatchSearch({
       </h3>
 
       {keyError ? (
-        <p
-          role="alert"
-          className="mt-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-fg-muted"
-        >
-          {keyError}
-        </p>
+        <ErrorBanner variant="inline" className="mt-2" message={keyError} />
       ) : null}
 
       {keyStatus === null && !keyError ? (
@@ -124,12 +120,7 @@ export function ArtworkMatchSearch({
           ) : null}
 
           {searchError ? (
-            <p
-              role="alert"
-              className="mt-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-fg-muted"
-            >
-              {searchError}
-            </p>
+            <ErrorBanner variant="inline" className="mt-2" message={searchError} />
           ) : null}
 
           {searchDirty && !searching && !searchError && query.trim().length >= 2 ? (

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { createTestApi } from "../../test/api";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import type { ArtworkAsset, ArtworkGame, CandidateArtwork } from "../../types/artwork";
@@ -87,6 +88,37 @@ describe("ArtworkPicker", () => {
     });
     expect(onSaved).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("retries a failed artwork category from the inline error banner", async () => {
+    const user = userEvent.setup();
+    const listArtwork = vi
+      .fn<DeckLinkApi["listArtwork"]>()
+      .mockRejectedValueOnce(new Error("Artwork service unavailable"))
+      .mockResolvedValue([asset]);
+
+    render(
+      <ArtworkPicker
+        api={pickerApi({ listArtwork })}
+        candidate={candidate}
+        existing={null}
+        onSaved={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Aster/ }));
+
+    expect(
+      await screen.findByText("Artwork service unavailable"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(listArtwork).toHaveBeenCalledTimes(2));
+    expect(
+      await screen.findByRole("button", { name: /Choose Portrait artwork/ }),
+    ).toBeInTheDocument();
   });
 
   it("explains the missing key instead of searching", async () => {

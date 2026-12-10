@@ -1,4 +1,4 @@
-import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import {
   artworkCategories,
@@ -79,12 +79,12 @@ export function ArtworkGallery({
       </div>
 
       {error ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2">
-          <p className="text-xs text-fg-muted">{error}</p>
-          <Button variant="danger" size="sm" onClick={onRetry}>
-            Try again
-          </Button>
-        </div>
+        <ErrorBanner
+          variant="inline"
+          className="mt-3"
+          message={error}
+          onRetry={onRetry}
+        />
       ) : loading ? (
         <p role="status" className="mt-4 text-xs text-fg-faint">
           Loading {artworkCategoryLabels[category].toLocaleLowerCase()} artwork…
