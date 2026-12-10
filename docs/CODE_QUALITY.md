@@ -844,19 +844,19 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
 
 ## Recommended sequence
 
-- [ ] 1. **Stop the data-loss class first.** Q1 (snapshot race), Q2 (identity
+- [x] 1. **Stop the data-loss class first.** Q1 (snapshot race), Q2 (identity
   rules), Q3 (title precedence), Q22 (ignored targets), Q11 (typed statuses).
   Each is small and testable.
-- [ ] 2. **Fix the cheap UI correctness bugs.** Q23 (prune selection), Q24
+- [x] 2. **Fix the cheap UI correctness bugs.** Q23 (prune selection), Q24
   (roll back failed target save), Q25 (required confirmation), Q27 (honest retry
   actions). Add regression tests with each.
-- [ ] 3. **Make the import path safe to extend.** Q4 + Q5 + Q6 in that order:
+- [x] 3. **Make the import path safe to extend.** Q4 + Q5 + Q6 in that order:
   split the dialog, split the Rust transaction, then share the modal shell.
-- [ ] 4. **Remove the duplicated state/IPC surfaces.** Q7 + Q8 + Q12 + Q13 +
+- [x] 4. **Remove the duplicated state/IPC surfaces.** Q7 + Q8 + Q12 + Q13 +
   Q28 + Q29.
-- [ ] 5. **Then the performance work.** Q9 + Q10 + Q20, measured against the
+- [x] 5. **Then the performance work.** Q9 + Q10 + Q20, measured against the
   fixture.
-- [ ] 6. **Finally the structural polish.** Q14–Q19, Q26, Q30, with the CI gate
+- [x] 6. **Finally the structural polish.** Q14–Q19, Q26, Q30, with the CI gate
   from Q21 added early so these changes are protected.
 
 ## Out of scope / notes
