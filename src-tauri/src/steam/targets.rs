@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -94,8 +94,8 @@ pub fn detect_overview(home: &Path) -> SteamOverview {
             continue;
         }
 
-        let canonical = match fs::canonicalize(&candidate) {
-            Ok(path) => path,
+        let resolved = match canonical_installation(&candidate, hinted_flavor) {
+            Ok(resolved) => resolved,
             Err(error) => {
                 warnings.push(format!(
                     "Could not resolve Steam location {}: {error}",
@@ -104,16 +104,10 @@ pub fn detect_overview(home: &Path) -> SteamOverview {
                 continue;
             }
         };
-
+        let (canonical, flavor) = resolved;
         if !seen.insert(canonical.clone()) {
             continue;
         }
-
-        let flavor = if is_flatpak_path(&canonical) {
-            SteamFlavor::Flatpak
-        } else {
-            hinted_flavor
-        };
         let (accounts, mut account_warnings) = read_accounts(&canonical);
         warnings.append(&mut account_warnings);
 
@@ -144,51 +138,118 @@ impl SteamOverview {
     }
 }
 
+/// Detected installation roots under `home`, canonicalised and deduplicated the
+/// same way as [`detect_overview`], but without reading login labels or any
+/// account's shortcut file. For callers that only need the directory layout.
+pub(crate) fn installation_roots(home: &Path) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    let mut seen = HashSet::new();
+
+    for (relative, hinted_flavor) in CANDIDATE_ROOTS {
+        let candidate = home.join(relative);
+        if !candidate.is_dir() {
+            continue;
+        }
+        let Ok((canonical, _)) = canonical_installation(&candidate, hinted_flavor) else {
+            continue;
+        };
+        if seen.insert(canonical.clone()) {
+            roots.push(canonical);
+        }
+    }
+
+    roots.sort();
+    roots
+}
+
+fn canonical_installation(
+    candidate: &Path,
+    hinted_flavor: SteamFlavor,
+) -> std::io::Result<(PathBuf, SteamFlavor)> {
+    let canonical = fs::canonicalize(candidate)?;
+    let flavor = if is_flatpak_path(&canonical) {
+        SteamFlavor::Flatpak
+    } else {
+        hinted_flavor
+    };
+    Ok((canonical, flavor))
+}
+
+/// Resolves the selected account's shortcut path by re-checking that both
+/// identifiers still exist in the detected Steam directory layout. Unlike
+/// [`detect_overview`] it does not read login labels or parse any account's
+/// shortcuts, so a library read never walks the whole Steam tree.
+fn resolve_target_path(home: &Path, selection: &SteamTargetSelection) -> Result<PathBuf, String> {
+    let installation = installation_roots(home)
+        .into_iter()
+        .find(|path| path.to_string_lossy() == selection.installation_id)
+        .ok_or_else(|| "The selected Steam installation is no longer available.".to_owned())?;
+    let account = account_directory(&installation, &selection.account_id)
+        .ok_or_else(|| "The selected Steam account is no longer available.".to_owned())?;
+
+    Ok(account.join("config").join("shortcuts.vdf"))
+}
+
+/// Mirrors the account discovery rules in [`read_accounts`] for one id: a
+/// `userdata` directory entry, a real directory, and a non-zero numeric id.
+fn account_directory(installation: &Path, account_id: &str) -> Option<PathBuf> {
+    let account_number = account_id.parse::<u32>().ok()?;
+    if account_number == 0 {
+        return None;
+    }
+
+    let entries = fs::read_dir(installation.join("userdata")).ok()?;
+    for entry in entries.flatten() {
+        if entry.file_name().to_str() != Some(account_id) {
+            continue;
+        }
+        return entry
+            .file_type()
+            .ok()
+            .filter(|file_type| file_type.is_dir())
+            .map(|_| entry.path());
+    }
+
+    None
+}
+
 /// Reads the selected account's `shortcuts.vdf` after re-checking that both
 /// identifiers still exist in the detected Steam layout. The path is never
 /// accepted directly from the webview.
 pub fn shortcuts_path_for_target(
     home: &Path,
     selection: &SteamTargetSelection,
-) -> Result<std::path::PathBuf, String> {
-    let overview = detect_overview(home);
-    let installation = overview
-        .installations
-        .iter()
-        .find(|installation| installation.id == selection.installation_id)
-        .ok_or_else(|| "The selected Steam installation is no longer available.".to_owned())?;
-    let account = installation
-        .accounts
-        .iter()
-        .find(|account| account.id == selection.account_id)
-        .ok_or_else(|| "The selected Steam account is no longer available.".to_owned())?;
-    if let Some(error) = &account.read_error {
-        return Err(error.clone());
+) -> Result<PathBuf, String> {
+    let path = resolve_target_path(home, selection)?;
+    let (_, read_error) = read_shortcut_count(&path);
+    if let Some(error) = read_error {
+        return Err(error);
     }
 
-    Ok(Path::new(&installation.path)
-        .join("userdata")
-        .join(&selection.account_id)
-        .join("config")
-        .join("shortcuts.vdf"))
+    Ok(path)
 }
 
 pub fn read_shortcuts_for_target(
     home: &Path,
     selection: &SteamTargetSelection,
 ) -> Result<Vec<SteamShortcut>, String> {
-    let path = shortcuts_path_for_target(home, selection)?;
+    let path = resolve_target_path(home, selection)?;
     let bytes = match read_bounded(&path, MAX_SHORTCUTS_BYTES) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => {
             return Err(format!(
-                "Could not read shortcuts for the selected Steam account: {error}"
+                "Could not read shortcuts file at {}: {error}",
+                path.display()
             ));
         }
     };
-    let shortcuts = read_shortcuts(&bytes)
-        .map_err(|error| format!("Could not parse the selected account's shortcuts: {error}"))?;
+    let shortcuts = read_shortcuts(&bytes).map_err(|error| {
+        format!(
+            "Could not parse shortcuts file at {}: {error}",
+            path.display()
+        )
+    })?;
 
     Ok(shortcuts
         .into_iter()
@@ -458,6 +519,116 @@ mod tests {
             read_shortcuts_for_target(home.path(), &selection)
                 .expect_err("missing account")
                 .contains("no longer available")
+        );
+    }
+
+    #[test]
+    fn resolves_the_selected_account_without_parsing_other_accounts() {
+        let home = TempDir::new().expect("temp home");
+        let root = native_root(home.path());
+        write_shortcuts(&root, "1", SHORTCUTS_FIXTURE);
+        write_shortcuts(&root, "2", b"not a shortcuts file");
+        let installation_id = fs::canonicalize(&root)
+            .expect("canonical root")
+            .to_string_lossy()
+            .into_owned();
+        let selection = SteamTargetSelection {
+            installation_id,
+            account_id: "1".to_owned(),
+            label: "Fixture Player".to_owned(),
+        };
+
+        let path = shortcuts_path_for_target(home.path(), &selection).expect("selected target");
+        assert!(path.ends_with("userdata/1/config/shortcuts.vdf"));
+
+        let shortcuts =
+            read_shortcuts_for_target(home.path(), &selection).expect("selected shortcuts");
+        assert_eq!(shortcuts.len(), 3);
+        assert_eq!(shortcuts[0].app_name, "Synthetic Linux Game");
+    }
+
+    #[test]
+    fn rejects_a_missing_installation_with_the_existing_error() {
+        let home = TempDir::new().expect("temp home");
+        let root = native_root(home.path());
+        write_shortcuts(&root, "1", SHORTCUTS_FIXTURE);
+        let selection = SteamTargetSelection {
+            installation_id: home.path().join("elsewhere").to_string_lossy().into_owned(),
+            account_id: "1".to_owned(),
+            label: "Missing".to_owned(),
+        };
+
+        assert_eq!(
+            shortcuts_path_for_target(home.path(), &selection).expect_err("missing installation"),
+            "The selected Steam installation is no longer available."
+        );
+    }
+
+    #[test]
+    fn rejects_a_missing_account_with_the_existing_error() {
+        let home = TempDir::new().expect("temp home");
+        let root = native_root(home.path());
+        write_shortcuts(&root, "1", SHORTCUTS_FIXTURE);
+        let selection = SteamTargetSelection {
+            installation_id: fs::canonicalize(&root)
+                .expect("canonical root")
+                .to_string_lossy()
+                .into_owned(),
+            account_id: "2".to_owned(),
+            label: "Missing".to_owned(),
+        };
+
+        assert_eq!(
+            shortcuts_path_for_target(home.path(), &selection).expect_err("missing account"),
+            "The selected Steam account is no longer available."
+        );
+    }
+
+    #[test]
+    fn reports_the_selected_account_read_error_before_resolving() {
+        let home = TempDir::new().expect("temp home");
+        let root = native_root(home.path());
+        write_shortcuts(&root, "1", b"not a shortcuts file");
+        let selection = SteamTargetSelection {
+            installation_id: fs::canonicalize(&root)
+                .expect("canonical root")
+                .to_string_lossy()
+                .into_owned(),
+            account_id: "1".to_owned(),
+            label: "Corrupt".to_owned(),
+        };
+
+        let path_error =
+            shortcuts_path_for_target(home.path(), &selection).expect_err("unreadable target");
+        assert!(path_error.contains("Could not parse shortcuts file at"));
+
+        let read_error =
+            read_shortcuts_for_target(home.path(), &selection).expect_err("unreadable shortcuts");
+        assert_eq!(read_error, path_error);
+    }
+
+    #[test]
+    fn reads_an_absent_selected_shortcuts_file_as_empty() {
+        let home = TempDir::new().expect("temp home");
+        let root = native_root(home.path());
+        fs::create_dir_all(root.join("userdata/1/config")).expect("account config");
+        let selection = SteamTargetSelection {
+            installation_id: fs::canonicalize(&root)
+                .expect("canonical root")
+                .to_string_lossy()
+                .into_owned(),
+            account_id: "1".to_owned(),
+            label: "Empty".to_owned(),
+        };
+
+        assert!(
+            shortcuts_path_for_target(home.path(), &selection).is_ok(),
+            "an absent shortcuts file is a valid empty target"
+        );
+        assert!(
+            read_shortcuts_for_target(home.path(), &selection)
+                .expect("empty shortcuts")
+                .is_empty()
         );
     }
 
