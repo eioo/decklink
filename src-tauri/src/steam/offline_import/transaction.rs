@@ -406,8 +406,9 @@ mod tests {
         );
 
         let backups_list = list_import_backups(backups.path()).expect("list");
-        assert_eq!(backups_list.len(), 1);
-        assert_eq!(backups_list[0].status, ImportStatus::Committed);
+        assert_eq!(backups_list.backups.len(), 1);
+        assert_eq!(backups_list.backups[0].status, ImportStatus::Committed);
+        assert!(backups_list.unreadable.is_empty());
 
         restore_import_backup(
             home.path(),

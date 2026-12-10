@@ -19,8 +19,8 @@ mod test_support;
 
 pub use journal::{list_import_backups, restore_import_backup};
 pub use model::{
-    ImportBackupSummary, ImportStatus, OfflineImportOutcome, OfflineImportPlan,
-    OfflineShortcutDraft, PlannedShortcut, SkipReason, SkippedShortcut,
+    ImportBackupList, ImportBackupSummary, ImportStatus, OfflineImportOutcome, OfflineImportPlan,
+    OfflineShortcutDraft, PlannedShortcut, SkipReason, SkippedShortcut, UnreadableImportBackup,
 };
 pub(crate) use planner::duplicate_reason;
 pub use planner::plan_offline_import;

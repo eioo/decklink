@@ -21,6 +21,7 @@ import type {
 import type { ScanJob, ScanRoot } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  ImportBackupList,
   ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcutDraft,
@@ -146,11 +147,11 @@ export const api: DeckLinkApi = {
     });
   },
 
-  async listImportBackups(): Promise<ImportBackupSummary[]> {
+  async listImportBackups(): Promise<ImportBackupList> {
     if (!isTauri()) {
       return (await preview()).listImportBackups();
     }
-    return invoke<ImportBackupSummary[]>("list_import_backups");
+    return invoke<ImportBackupList>("list_import_backups");
   },
 
   async restoreImportBackup(

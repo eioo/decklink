@@ -103,7 +103,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q15 — schema-checked prepared catalog cache
 - [x] Q16 — single credential-cache lock
 - [x] Q17 — remove redundant confidence fields
-- [ ] Q18 — surface unreadable recovery journals
+- [x] Q18 — surface unreadable recovery journals
 - [ ] Q19 — split scanner and finalise
 - [ ] Q20 — parallelise/prefetch independent I/O
 - [ ] Q21 — CI gate landed; risky-write regression tests remain
