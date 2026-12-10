@@ -89,7 +89,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q1 — synchronise cached-library writes; unique temp names
 - [x] Q2 — one executable/title identity rule shared by Rust and preview
 - [x] Q3 — define candidate vs installation title precedence
-- [ ] Q4 — decompose `ImportReviewDialog`
+- [x] Q4 — decompose `ImportReviewDialog`
 - [x] Q5 — decompose `offline_import`
 - [ ] Q6 — shared dialog shell and focus trap
 - [x] Q7 — one IPC bridge/fake; lazy-load preview; remove release mocks
