@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/Button";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
-import type { ImportBackupSummary } from "../../types/steam";
+import type { ImportBackupSummary, ImportStatus } from "../../types/steam";
 
 type ImportBackupsProps = {
   api: DeckLinkApi;
@@ -15,7 +15,7 @@ function formatCreatedAt(createdAtMs: number): string {
   }).format(new Date(createdAtMs));
 }
 
-function statusLabel(status: string): string {
+function statusLabel(status: ImportStatus): string {
   switch (status) {
     case "committed":
       return "Committed";
@@ -27,12 +27,10 @@ function statusLabel(status: string): string {
       return "Interrupted";
     case "needs_recovery":
       return "Needs manual recovery";
-    default:
-      return status;
   }
 }
 
-function statusTone(status: string): string {
+function statusTone(status: ImportStatus): string {
   switch (status) {
     case "committed":
       return "text-success";
@@ -41,7 +39,7 @@ function statusTone(status: string): string {
       return "text-danger";
     case "prepared":
       return "text-warning";
-    default:
+    case "restored":
       return "text-fg-muted";
   }
 }

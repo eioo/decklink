@@ -5,6 +5,7 @@
 //! stale plan, backs up the original, journals the transaction, writes a
 //! temporary file and atomically renames it.
 
+use std::fmt;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,40 @@ use crate::storage::atomic::write_atomic;
 const MAX_SHORTCUTS_BYTES: u64 = 16_777_216;
 const ABSENT_FINGERPRINT: &str = "absent";
 const BACKUP_VERSION: u32 = 1;
+
+/// Why a planned shortcut was not written. Serialized as the snake_case
+/// strings the webview already consumes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkipReason {
+    AlreadyInSteam,
+    NameConflict,
+    AppIdCollision,
+    DuplicateInPlan,
+}
+
+impl fmt::Display for SkipReason {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::AlreadyInSteam => "already_in_steam",
+            Self::NameConflict => "name_conflict",
+            Self::AppIdCollision => "app_id_collision",
+            Self::DuplicateInPlan => "duplicate_in_plan",
+        })
+    }
+}
+
+/// Lifecycle state of one offline import transaction, also persisted in its
+/// recovery journal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportStatus {
+    Prepared,
+    Committed,
+    Failed,
+    NeedsRecovery,
+    Restored,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,7 +92,7 @@ pub struct PlannedShortcut {
 pub struct SkippedShortcut {
     pub name: String,
     pub executable: String,
-    pub reason: String,
+    pub reason: SkipReason,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,7 +121,7 @@ pub struct ImportBackupSummary {
     pub id: String,
     pub created_at_ms: u64,
     pub target_path: String,
-    pub status: String,
+    pub status: ImportStatus,
     pub has_original: bool,
 }
 
@@ -100,7 +135,7 @@ struct ImportJournal {
     original_fingerprint: String,
     expected_new_fingerprint: String,
     backup_path: Option<String>,
-    status: String,
+    status: ImportStatus,
 }
 
 struct TargetFile {
@@ -133,7 +168,7 @@ pub fn plan_offline_import(
             skipped.push(SkippedShortcut {
                 name: new_shortcut.name,
                 executable: new_shortcut.executable,
-                reason: reason.to_owned(),
+                reason,
             });
             continue;
         }
@@ -146,7 +181,7 @@ pub fn plan_offline_import(
             skipped.push(SkippedShortcut {
                 name: new_shortcut.name,
                 executable: new_shortcut.executable,
-                reason: "duplicate_in_plan".to_owned(),
+                reason: SkipReason::DuplicateInPlan,
             });
             continue;
         }
@@ -259,9 +294,9 @@ pub fn apply_offline_import(
         let rollback =
             rollback_if_matching(&target.path, &new_fingerprint, target.bytes.as_deref());
         let status = if rollback.is_ok() {
-            "failed"
+            ImportStatus::Failed
         } else {
-            "needs_recovery"
+            ImportStatus::NeedsRecovery
         };
         let journal_error = update_journal_status(backup_root, &backup, status).err();
         let message = match rollback {
@@ -286,9 +321,9 @@ pub fn apply_offline_import(
         let rollback =
             rollback_if_matching(&target.path, &new_fingerprint, target.bytes.as_deref());
         let status = if rollback.is_ok() {
-            "failed"
+            ImportStatus::Failed
         } else {
-            "needs_recovery"
+            ImportStatus::NeedsRecovery
         };
         let journal_error = update_journal_status(backup_root, &backup, status).err();
         let message = match rollback {
@@ -308,7 +343,7 @@ pub fn apply_offline_import(
         });
     }
 
-    if let Err(error) = update_journal_status(backup_root, &backup, "committed") {
+    if let Err(error) = update_journal_status(backup_root, &backup, ImportStatus::Committed) {
         warnings.push(format!(
             "The import succeeded, but the recovery journal could not be updated: {error}"
         ));
@@ -373,7 +408,7 @@ pub fn restore_import_backup(
     let current = read_optional(&target_path)?;
     let current_fingerprint = fingerprint(current.as_deref());
     if current_fingerprint == journal.original_fingerprint {
-        journal.status = "restored".to_owned();
+        journal.status = ImportStatus::Restored;
         write_journal(&directory, &journal)?;
         return Ok(summary(&journal));
     }
@@ -402,7 +437,7 @@ pub fn restore_import_backup(
                 .map_err(|error| format!("Could not remove the imported file: {error}"))?;
         }
     }
-    journal.status = "restored".to_owned();
+    journal.status = ImportStatus::Restored;
     write_journal(&directory, &journal)?;
     Ok(summary(&journal))
 }
@@ -446,28 +481,25 @@ fn validate_planned(planned: &PlannedShortcut) -> Result<NewShortcut, String> {
     Ok(validated)
 }
 
-pub(crate) fn duplicate_reason(
-    existing: &[Shortcut],
-    planned: &NewShortcut,
-) -> Option<&'static str> {
+pub(crate) fn duplicate_reason(existing: &[Shortcut], planned: &NewShortcut) -> Option<SkipReason> {
     let executable = executable_key(&planned.executable);
     if existing
         .iter()
         .any(|shortcut| executable_key(shortcut.executable_path()) == executable)
     {
-        return Some("already_in_steam");
+        return Some(SkipReason::AlreadyInSteam);
     }
     if existing
         .iter()
         .any(|shortcut| title_key(&shortcut.app_name) == title_key(&planned.name))
     {
-        return Some("name_conflict");
+        return Some(SkipReason::NameConflict);
     }
     if existing
         .iter()
         .any(|shortcut| shortcut.app_id == Some(planned.app_id))
     {
-        return Some("app_id_collision");
+        return Some(SkipReason::AppIdCollision);
     }
     None
 }
@@ -615,7 +647,7 @@ fn create_backup(
         original_fingerprint: fingerprint(original),
         expected_new_fingerprint: expected_new_fingerprint.to_owned(),
         backup_path,
-        status: "prepared".to_owned(),
+        status: ImportStatus::Prepared,
     };
     write_journal(&directory, &journal)?;
     Ok(journal)
@@ -624,11 +656,11 @@ fn create_backup(
 fn update_journal_status(
     backup_root: &Path,
     journal: &ImportJournal,
-    status: &str,
+    status: ImportStatus,
 ) -> Result<(), String> {
     let directory = backup_root.join("imports").join(&journal.id);
     let mut updated = journal.clone();
-    updated.status = status.to_owned();
+    updated.status = status;
     write_journal(&directory, &updated)
 }
 
@@ -672,7 +704,7 @@ fn summary(journal: &ImportJournal) -> ImportBackupSummary {
         id: journal.id.clone(),
         created_at_ms: journal.created_at_ms,
         target_path: journal.target_path.clone(),
-        status: journal.status.clone(),
+        status: journal.status,
         has_original: journal.backup_path.is_some(),
     }
 }
@@ -756,7 +788,7 @@ mod tests {
 
         let backups_list = list_import_backups(backups.path()).expect("list");
         assert_eq!(backups_list.len(), 1);
-        assert_eq!(backups_list[0].status, "committed");
+        assert_eq!(backups_list[0].status, ImportStatus::Committed);
 
         restore_import_backup(
             home.path(),
@@ -783,7 +815,7 @@ mod tests {
             plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
                 .expect("repeat plan");
         assert!(repeat.shortcuts.is_empty());
-        assert_eq!(repeat.skipped[0].reason, "already_in_steam");
+        assert_eq!(repeat.skipped[0].reason, SkipReason::AlreadyInSteam);
 
         let outcome = apply_offline_import(
             home.path(),
@@ -893,7 +925,7 @@ mod tests {
 
         assert_eq!(
             duplicate_reason(&[existing], &planned),
-            Some("app_id_collision")
+            Some(SkipReason::AppIdCollision)
         );
     }
 
@@ -934,6 +966,44 @@ mod tests {
             plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
                 .expect("plan");
         assert!(plan.shortcuts.is_empty());
-        assert_eq!(plan.skipped[0].reason, "name_conflict");
+        assert_eq!(plan.skipped[0].reason, SkipReason::NameConflict);
+    }
+
+    #[test]
+    fn wire_values_keep_their_snake_case_names() {
+        let reasons = [
+            (SkipReason::AlreadyInSteam, "already_in_steam"),
+            (SkipReason::NameConflict, "name_conflict"),
+            (SkipReason::AppIdCollision, "app_id_collision"),
+            (SkipReason::DuplicateInPlan, "duplicate_in_plan"),
+        ];
+        for (reason, expected) in reasons {
+            let skipped = SkippedShortcut {
+                name: "Game".to_owned(),
+                executable: "/games/Game".to_owned(),
+                reason,
+            };
+            let value = serde_json::to_value(&skipped).expect("serialize skipped shortcut");
+            assert_eq!(value["reason"], expected);
+        }
+
+        let statuses = [
+            (ImportStatus::Prepared, "prepared"),
+            (ImportStatus::Committed, "committed"),
+            (ImportStatus::Failed, "failed"),
+            (ImportStatus::NeedsRecovery, "needs_recovery"),
+            (ImportStatus::Restored, "restored"),
+        ];
+        for (status, expected) in statuses {
+            let summary = ImportBackupSummary {
+                id: "1-1".to_owned(),
+                created_at_ms: 1,
+                target_path: "/games/shortcuts.vdf".to_owned(),
+                status,
+                has_original: true,
+            };
+            let value = serde_json::to_value(&summary).expect("serialize backup summary");
+            assert_eq!(value["status"], expected);
+        }
     }
 }

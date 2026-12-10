@@ -281,7 +281,7 @@ describe("SettingsScreen", () => {
       createdAtMs: Date.UTC(2026, 0, 2, 3, 4),
       targetPath:
         "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
-      status: "restored",
+      status: "restored" as const,
       hasOriginal: true,
     }));
 

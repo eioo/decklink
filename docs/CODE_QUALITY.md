@@ -96,7 +96,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q8 — one owner for scan roots and catalog status; shared async hook
 - [ ] Q9 — stop rebuilding the library for id checks
 - [ ] Q10 — cheap target-path resolution
-- [ ] Q11 — typed import statuses and skip reasons
+- [x] Q11 — typed import statuses and skip reasons
 - [x] Q12 — remove or wire `filterCandidates`
 - [ ] Q13 — reuse `ErrorBanner`
 - [ ] Q14 — consolidate text/path normalisers
