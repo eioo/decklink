@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import { useScanRoots } from "../discovery/useScanRoots";
 import { ArtworkSettings } from "./ArtworkSettings";
@@ -210,15 +211,7 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
 
             <div className="mt-3 space-y-2">
               {error ? (
-                <div
-                  role="alert"
-                  className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2.5"
-                >
-                  <p className="text-[13px] font-medium text-danger">
-                    Could not detect Steam
-                  </p>
-                  <p className="mt-0.5 text-xs text-fg-muted">{error}</p>
-                </div>
+                <ErrorBanner title="Could not detect Steam" message={error} />
               ) : loading && !overview ? (
                 <p role="status" className="text-xs text-fg-faint">
                   Looking for Steam installations…
@@ -282,12 +275,7 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
 
             <div className="mt-3 space-y-2">
               {rootsError ? (
-                <div
-                  role="alert"
-                  className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-fg-muted"
-                >
-                  {rootsError}
-                </div>
+                <ErrorBanner variant="inline" message={rootsError} />
               ) : null}
 
               {scanRoots.loading ? (

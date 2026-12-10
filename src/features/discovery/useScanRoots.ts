@@ -54,6 +54,12 @@ export function useScanRoots(api: DeckLinkApi) {
     setReloadToken((token) => token + 1);
   }, []);
 
+  const clearError = useCallback(() => {
+    setState((previous) =>
+      previous.error === null ? previous : { ...previous, error: null },
+    );
+  }, []);
+
   const addRoot = useCallback(
     async (path: string) => {
       setBusy(true);
@@ -96,5 +102,5 @@ export function useScanRoots(api: DeckLinkApi) {
     [api],
   );
 
-  return { ...state, busy, reload, addRoot, removeRoot };
+  return { ...state, busy, reload, clearError, addRoot, removeRoot };
 }

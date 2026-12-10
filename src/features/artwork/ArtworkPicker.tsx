@@ -6,6 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
@@ -425,12 +426,11 @@ export function ArtworkPicker({
 
         <div className="shrink-0 border-t border-line-subtle px-5 py-4">
           {saveError ? (
-            <p
-              role="alert"
-              className="mb-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-fg-muted"
-            >
-              {saveError}
-            </p>
+            <ErrorBanner
+              variant="inline"
+              className="mb-3"
+              message={saveError}
+            />
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {existing ? (

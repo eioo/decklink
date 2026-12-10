@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { ImportBackupSummary, ImportStatus } from "../../types/steam";
@@ -124,15 +125,11 @@ export function ImportBackups({ api }: ImportBackupsProps) {
       </div>
 
       {error ? (
-        <div
-          role="alert"
-          className="mt-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2.5"
-        >
-          <p className="text-[13px] font-medium text-danger">
-            Backup operation failed
-          </p>
-          <p className="mt-0.5 text-xs text-fg-muted">{error}</p>
-        </div>
+        <ErrorBanner
+          className="mt-2"
+          title="Backup operation failed"
+          message={error}
+        />
       ) : null}
 
       {message ? (

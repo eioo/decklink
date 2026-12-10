@@ -405,6 +405,7 @@ export function useLibrary(api: DeckLinkApi) {
     rootsLoading: roots.loading,
     rootsError: roots.error,
     rootsBusy: roots.busy,
+    clearRootsError: roots.clearError,
     addRoot: roots.addRoot,
     removeRoot: roots.removeRoot,
     reloadRoots: roots.reload,

@@ -98,7 +98,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q10 — cheap target-path resolution
 - [x] Q11 — typed import statuses and skip reasons
 - [x] Q12 — remove or wire `filterCandidates`
-- [ ] Q13 — reuse `ErrorBanner`
+- [x] Q13 — reuse `ErrorBanner`
 - [ ] Q14 — consolidate text/path normalisers
 - [x] Q15 — schema-checked prepared catalog cache
 - [x] Q16 — single credential-cache lock
@@ -112,7 +112,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q24 — roll back optimistic target changes on failure
 - [x] Q25 — require explicit confirmation for protected writes
 - [ ] Q26 — remove the `libraryRef` mirror
-- [ ] Q27 — wire real retry actions or label them Dismiss
+- [x] Q27 — wire real retry actions or label them Dismiss
 - [ ] Q28 — consolidate presentation maps and batch summaries
 - [ ] Q29 — tighten optional/duplicated wire types
 - [ ] Q30 — extract artwork-picker state

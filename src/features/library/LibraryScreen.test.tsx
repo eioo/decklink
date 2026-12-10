@@ -6,6 +6,7 @@ import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
 import type { CandidateArtwork } from "../../types/artwork";
+import type { ScanRoot } from "../../types/discovery";
 import type { Candidate, CandidateEdit, LibrarySnapshot } from "../../types/library";
 import type { LiveShortcutList } from "../../types/steam";
 import { LibraryScreen } from "./LibraryScreen";
@@ -887,6 +888,90 @@ describe("LibraryScreen", () => {
         confirmed: false,
       }),
     );
+  });
+
+  it("retries the failed target save when Try again is pressed", async () => {
+    const user = userEvent.setup();
+    const alternate: Candidate = {
+      ...mockLibrary.candidates[0],
+      id: "candidate-aster-alt-retry",
+      title: "Aster Alt Retry",
+      executable: "/home/deck/Games/Aster/AsterRetry.exe",
+      recommended: false,
+    };
+    const library: LibrarySnapshot = {
+      ...mockLibrary,
+      candidates: [...mockLibrary.candidates, alternate],
+      installations: mockLibrary.installations?.map((installation) =>
+        installation.id === "aster"
+          ? {
+              ...installation,
+              targets: [...installation.targets, alternate.id],
+            }
+          : installation,
+      ),
+    };
+    const updateInstallation = vi
+      .fn<DeckLinkApi["updateInstallation"]>()
+      .mockRejectedValueOnce(new Error("Steam is read-only"))
+      .mockResolvedValue(library);
+
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          listLibrary: async () => library,
+          updateInstallation,
+        })}
+      />,
+    );
+
+    const card = await screen.findByRole("article", { name: "Aster" });
+    const target = within(card).getByLabelText(
+      "Launch target for Aster",
+    ) as HTMLSelectElement;
+
+    await user.selectOptions(target, alternate.id);
+
+    expect(await screen.findByText("Steam is read-only")).toBeInTheDocument();
+    expect(updateInstallation).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(updateInstallation).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.queryByText("Steam is read-only")).not.toBeInTheDocument(),
+    );
+    expect(
+      within(screen.getByRole("article", { name: "Aster Alt Retry" })).getByLabelText(
+        "Launch target for Aster Alt Retry",
+      ),
+    ).toHaveValue(alternate.id);
+  });
+
+  it("dismisses a scan roots failure without opening the folder picker", async () => {
+    const user = userEvent.setup();
+    const listScanRoots = vi
+      .fn<() => Promise<ScanRoot[]>>()
+      .mockRejectedValueOnce(new Error("Roots unreadable"))
+      .mockResolvedValue([
+        { id: "/home/deck/Games", path: "/home/deck/Games" },
+      ]);
+    const chooseScanFolder = vi.fn(async () => "/home/deck/Games");
+
+    render(
+      <LibraryScreen
+        api={createTestApi({ listScanRoots, chooseScanFolder })}
+      />,
+    );
+
+    expect(await screen.findByText("Roots unreadable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("Roots unreadable")).not.toBeInTheDocument(),
+    );
+    expect(chooseScanFolder).not.toHaveBeenCalled();
   });
 
   it("shows a loading state while the library is pending", () => {

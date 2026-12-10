@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/Button";
+import { ErrorBanner } from "../../components/ErrorBanner";
 import { CatalogProgress } from "../catalog/CatalogProgress";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
@@ -114,15 +115,15 @@ export function SteamCatalogSettings({ api }: SteamCatalogSettingsProps) {
         ) : null}
 
         {status?.lastError ? (
-          <p role="alert" className="mt-2 text-[11px] leading-relaxed text-danger">
-            {status.lastError}
-          </p>
+          <ErrorBanner
+            variant="inline"
+            className="mt-2"
+            message={status.lastError}
+          />
         ) : null}
 
         {error ? (
-          <p role="alert" className="mt-2 text-[11px] leading-relaxed text-danger">
-            {error}
-          </p>
+          <ErrorBanner variant="inline" className="mt-2" message={error} />
         ) : null}
       </div>
 

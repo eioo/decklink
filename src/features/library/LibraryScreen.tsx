@@ -70,6 +70,12 @@ function pruneSelection(
 
 type LibraryView = "grid" | "list";
 
+type FailedTargetSave = {
+  message: string;
+  groupId: string;
+  candidateId: string;
+};
+
 const defaultCatalogStatus: SteamCatalogStatus = {
   ready: true,
   count: 0,
@@ -125,6 +131,7 @@ export function LibraryScreen({
     rootsLoading,
     rootsBusy,
     rootsError,
+    clearRootsError,
     addRoot,
     startScan,
     cancelScan,
@@ -153,7 +160,7 @@ export function LibraryScreen({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [folderError, setFolderError] = useState<string | null>(null);
   const [executableError, setExecutableError] = useState<string | null>(null);
-  const [targetError, setTargetError] = useState<string | null>(null);
+  const [targetError, setTargetError] = useState<FailedTargetSave | null>(null);
   const [targetChoices, setTargetChoices] = useState<Record<string, string>>(
     {},
   );
@@ -420,9 +427,14 @@ export function LibraryScreen({
         }
         return next;
       });
-      setTargetError(
-        errorMessage(caught, "Could not save the selected launch target."),
-      );
+      setTargetError({
+        message: errorMessage(
+          caught,
+          "Could not save the selected launch target.",
+        ),
+        groupId: group.id,
+        candidateId,
+      });
     }
   }
 
@@ -750,15 +762,29 @@ export function LibraryScreen({
               {targetError ? (
                 <ErrorBanner
                   title="Launch target not saved"
-                  message={targetError}
-                  onRetry={() => setTargetError(null)}
+                  message={targetError.message}
+                  onRetry={() => {
+                    const group = displayGroups.find(
+                      (value) => value.id === targetError.groupId,
+                    );
+                    if (
+                      group?.targets.some(
+                        (target) => target.id === targetError.candidateId,
+                      )
+                    ) {
+                      void changeTarget(group, targetError.candidateId);
+                    } else {
+                      setTargetError(null);
+                    }
+                  }}
                 />
               ) : null}
               {rootsError ? (
                 <ErrorBanner
                   title="Scan roots unavailable"
                   message={rootsError}
-                  onRetry={() => void addFolder()}
+                  onRetry={clearRootsError}
+                  retryLabel="Dismiss"
                 />
               ) : null}
               {candidateArtwork.error ? (
