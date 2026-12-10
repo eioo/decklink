@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { ErrorBanner } from "../../components/ErrorBanner";
@@ -16,6 +16,12 @@ import {
 } from "../../types/artwork";
 import { ArtworkGallery } from "./ArtworkGallery";
 import { ArtworkMatchSearch } from "./ArtworkMatchSearch";
+import {
+  artworkPickerReducer,
+  initialArtworkPickerState,
+} from "./artworkPickerState";
+import { useArtworkCategoryCache } from "./useArtworkCategoryCache";
+import { useArtworkSearch } from "./useArtworkSearch";
 
 type ArtworkPickerProps = {
   api: DeckLinkApi;
@@ -25,7 +31,6 @@ type ArtworkPickerProps = {
   onClose: () => void;
 };
 
-const SEARCH_DELAY_MS = 350;
 
 function choiceMap(
   existing: CandidateArtwork | null,
@@ -50,31 +55,30 @@ export function ArtworkPicker({
     existing?.provider === undefined || existing.provider === "steamgriddb"
       ? existing
       : null;
+  const initialQuery = gridDbExisting?.game.name ?? candidate.title;
   const [keyStatus, setKeyStatus] = useState<ArtworkKeyStatus | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
-  const [query, setQuery] = useState(
-    gridDbExisting?.game.name ?? candidate.title,
-  );
-  const [searchDirty, setSearchDirty] = useState(gridDbExisting === null);
-  const [matches, setMatches] = useState<ArtworkGame[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [game, setGame] = useState<ArtworkGame | null>(
-    gridDbExisting?.game ?? null,
-  );
-  const [category, setCategory] = useState<ArtworkCategory>("portrait");
-  const [assets, setAssets] = useState<
-    Partial<Record<ArtworkCategory, ArtworkAsset[]>>
-  >({});
-  const [categoryErrors, setCategoryErrors] = useState<
-    Partial<Record<ArtworkCategory, string>>
-  >({});
-  const [categoryRetry, setCategoryRetry] = useState(0);
-  const [choices, setChoices] = useState<
-    Partial<Record<ArtworkCategory, ArtworkAsset>>
-  >(() => choiceMap(gridDbExisting));
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [state, dispatch] = useReducer(
+    artworkPickerReducer,
+    initialArtworkPickerState(
+      gridDbExisting?.game ?? null,
+      choiceMap(gridDbExisting),
+    ),
+  );
+  const keyReady = keyStatus?.configured === true;
+  const search = useArtworkSearch(
+    api,
+    keyReady,
+    initialQuery,
+    gridDbExisting === null,
+  );
+  const categories = useArtworkCategoryCache(
+    api,
+    state.game?.id ?? null,
+    state.category,
+    keyReady,
+  );
 
   useEffect(() => {
     if (keyStatus?.configured) {
@@ -105,154 +109,39 @@ export function ArtworkPicker({
     };
   }, [api]);
 
-  useEffect(() => {
-    if (keyStatus?.configured !== true || !searchDirty) {
-      return;
-    }
-
-    const term = query.trim();
-    if (term.length < 2) {
-      return;
-    }
-
-    let active = true;
-    const timer = window.setTimeout(() => {
-      setSearching(true);
-      setSearchError(null);
-      void api
-        .searchArtworkGames(term)
-        .then((values) => {
-          if (active) {
-            setMatches(values);
-          }
-        })
-        .catch((caught: unknown) => {
-          if (active) {
-            setMatches([]);
-            setSearchError(
-              errorMessage(caught, "SteamGridDB search failed."),
-            );
-          }
-        })
-        .finally(() => {
-          if (active) {
-            setSearching(false);
-          }
-        });
-    }, SEARCH_DELAY_MS);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [api, keyStatus, query, searchDirty]);
-
-  useEffect(() => {
-    if (keyStatus?.configured !== true) {
-      return;
-    }
-    if (!game || assets[category] !== undefined || categoryErrors[category]) {
-      return;
-    }
-
-    let active = true;
-    void api
-      .listArtwork(game.id, category)
-      .then((values) => {
-        if (active) {
-          setAssets((previous) => ({ ...previous, [category]: values }));
-        }
-      })
-      .catch((caught: unknown) => {
-        if (active) {
-          setCategoryErrors((previous) => ({
-            ...previous,
-            [category]: errorMessage(
-              caught,
-              "Could not load this artwork category.",
-            ),
-          }));
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [api, keyStatus, game, category, assets, categoryErrors, categoryRetry]);
-
-  function updateQuery(value: string) {
-    setQuery(value);
-    setSearchDirty(true);
-    setSearching(false);
-    setSearchError(null);
-  }
-
   function selectMatch(value: ArtworkGame) {
-    if (game?.id === value.id) {
-      setSearchDirty(false);
-      setMatches([]);
-      setSearching(false);
-      setSearchError(null);
-      return;
-    }
-    setGame(value);
-    setSearchDirty(false);
-    setMatches([]);
-    setSearching(false);
-    setSearchError(null);
-    setCategory("portrait");
-    setAssets({});
-    setChoices({});
-    setCategoryErrors({});
-    setSaveError(null);
+    dispatch({ type: "select-match", game: value });
+    search.selectMatch();
   }
 
   function clearMatch() {
-    setGame(null);
-    setMatches([]);
-    setSearching(false);
-    setSearchError(null);
-    setAssets({});
-    setChoices({});
-    setCategoryErrors({});
-    setSearchDirty(true);
+    dispatch({ type: "clear-match" });
+    search.clearMatch();
   }
 
   function toggleChoice(asset: ArtworkAsset) {
-    setSaveError(null);
-    setChoices((previous) => {
-      const next = { ...previous };
-      if (previous[category]?.id === asset.id) {
-        delete next[category];
-      } else {
-        next[category] = asset;
-      }
-      return next;
-    });
-  }
-
-  function retryCategory() {
-    setCategoryErrors((previous) => {
-      const next = { ...previous };
-      delete next[category];
-      return next;
-    });
-    setCategoryRetry((value) => value + 1);
+    dispatch({ type: "toggle-choice", category: state.category, asset });
   }
 
   async function saveArtwork() {
-    setSaveError(null);
-    if (!game) {
-      setSaveError("Choose a SteamGridDB match first.");
+    dispatch({ type: "set-save-error", error: null });
+    if (!state.game) {
+      dispatch({
+        type: "set-save-error",
+        error: "Choose a SteamGridDB match first.",
+      });
       return;
     }
 
     const selected = artworkCategories.flatMap((value) => {
-      const asset = choices[value];
+      const asset = state.choices[value];
       return asset ? [{ category: value, asset }] : [];
     });
     if (selected.length === 0) {
-      setSaveError("Choose at least one image, or clear the artwork.");
+      dispatch({
+        type: "set-save-error",
+        error: "Choose at least one image, or clear the artwork.",
+      });
       return;
     }
 
@@ -261,13 +150,16 @@ export function ArtworkPicker({
       const artwork = await api.saveCandidateArtwork({
         candidateId: candidate.id,
         provider: "steamgriddb",
-        game,
+        game: state.game,
         choices: selected,
       });
       onSaved(artwork);
       onClose();
     } catch (caught) {
-      setSaveError(errorMessage(caught, "Could not save the artwork selection."));
+      dispatch({
+        type: "set-save-error",
+        error: errorMessage(caught, "Could not save the artwork selection."),
+      });
     } finally {
       setSaving(false);
     }
@@ -275,25 +167,26 @@ export function ArtworkPicker({
 
   async function clearArtwork() {
     setSaving(true);
-    setSaveError(null);
+    dispatch({ type: "set-save-error", error: null });
     try {
       const artwork = await api.clearCandidateArtwork(candidate.id);
       onSaved(artwork);
       onClose();
     } catch (caught) {
-      setSaveError(errorMessage(caught, "Could not clear the artwork selection."));
+      dispatch({
+        type: "set-save-error",
+        error: errorMessage(caught, "Could not clear the artwork selection."),
+      });
     } finally {
       setSaving(false);
     }
   }
 
   const selectedCount = artworkCategories.filter(
-    (value) => choices[value] !== undefined,
+    (value) => state.choices[value] !== undefined,
   ).length;
-  const categoryError = categoryErrors[category] ?? null;
-  const categoryLoading =
-    game !== null && assets[category] === undefined && categoryError === null;
-  const keyReady = keyStatus?.configured === true;
+  const categoryError = categories.error;
+  const categoryLoading = categories.loading;
 
   return (
     <Dialog
@@ -330,11 +223,11 @@ export function ArtworkPicker({
       }
       footer={
         <div className="shrink-0 border-t border-line-subtle px-5 py-4">
-          {saveError ? (
+          {state.saveError ? (
             <ErrorBanner
               variant="inline"
               className="mb-3"
-              message={saveError}
+              message={state.saveError}
             />
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -356,7 +249,7 @@ export function ArtworkPicker({
               <Button
                 variant="primary"
                 onClick={() => void saveArtwork()}
-                disabled={saving || !game || selectedCount === 0}
+                disabled={saving || !state.game || selectedCount === 0}
               >
                 {saving ? "Saving…" : "Save artwork"}
               </Button>
@@ -369,26 +262,28 @@ export function ArtworkPicker({
         keyStatus={keyStatus}
         keyError={keyError}
         searchRef={searchRef}
-        query={query}
-        onQueryChange={updateQuery}
-        searchDirty={searchDirty}
-        searching={searching}
-        searchError={searchError}
-        matches={matches}
-        game={game}
+        query={search.query}
+        onQueryChange={search.updateQuery}
+        searchDirty={search.searchDirty}
+        searching={search.searching}
+        searchError={search.searchError}
+        matches={search.matches}
+        game={state.game}
         onSelectMatch={selectMatch}
         onClearMatch={clearMatch}
       />
 
-      {game && keyReady ? (
+      {state.game && keyReady ? (
         <ArtworkGallery
-          category={category}
-          onCategoryChange={setCategory}
-          choices={choices}
-          assets={assets}
+          category={state.category}
+          onCategoryChange={(category) =>
+            dispatch({ type: "set-category", category })
+          }
+          choices={state.choices}
+          assets={categories.assets}
           loading={categoryLoading}
           error={categoryError}
-          onRetry={retryCategory}
+          onRetry={categories.retryCategory}
           onToggleChoice={toggleChoice}
         />
       ) : null}

@@ -115,7 +115,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q27 — wire real retry actions or label them Dismiss
 - [x] Q28 — consolidate presentation maps and batch summaries
 - [x] Q29 — tighten optional/duplicated wire types
-- [ ] Q30 — extract artwork-picker state
+- [x] Q30 — extract artwork-picker state
 
 ---
 
