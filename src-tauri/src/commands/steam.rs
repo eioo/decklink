@@ -1,10 +1,11 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use tauri::AppHandle;
 
 use crate::commands::discovery::{load_selected_steam_target, save_selected_steam_target};
 use crate::steam::compatibility::{CompatibilityTool, detect_compatibility_tools};
+use crate::steam::lifecycle::{self, SteamLifecycleOutcome};
 use crate::steam::live::errors::LiveError;
 use crate::steam::live::models::{
     LiveCompatibilityChange, LiveCompatibilityReset, LiveCompatibilityState,
@@ -97,6 +98,38 @@ pub fn list_compatibility_tools() -> Result<Vec<CompatibilityTool>, String> {
 pub async fn get_steam_live_status() -> Result<SteamLiveStatus, LiveError> {
     let home = live_home()?;
     Ok(service::status(&home).await)
+}
+
+/// Gracefully close Steam for an offline import. Never force-kills.
+#[tauri::command]
+pub async fn close_steam(confirm: bool) -> Result<SteamLifecycleOutcome, String> {
+    if !confirm {
+        return Err("Closing Steam requires explicit confirmation.".to_owned());
+    }
+    let home = home_directory()?;
+    lifecycle::close(&home).await
+}
+
+/// Reopen the selected Steam installation after an offline import.
+#[tauri::command]
+pub fn launch_steam(app: AppHandle, confirm: bool) -> Result<(), String> {
+    if !confirm {
+        return Err("Starting Steam requires explicit confirmation.".to_owned());
+    }
+    let home = home_directory()?;
+    let overview = detect_overview(&home);
+    let selected = load_selected_steam_target(&app)?;
+    let installation = selected
+        .and_then(|selection| {
+            overview
+                .installations
+                .iter()
+                .find(|installation| installation.id == selection.installation_id)
+                .cloned()
+        })
+        .or_else(|| overview.installations.first().cloned())
+        .ok_or_else(|| "No Steam installation is available to start.".to_owned())?;
+    lifecycle::launch(Path::new(&installation.path), installation.flavor)
 }
 
 /// Read non-Steam shortcuts from the running Steam client.

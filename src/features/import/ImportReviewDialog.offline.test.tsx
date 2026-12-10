@@ -24,6 +24,7 @@ describe("ImportReviewDialog offline import", () => {
       added: plan.shortcuts,
       skipped: plan.skipped,
       warnings: [],
+      artwork: [],
     }));
 
     render(
@@ -104,6 +105,7 @@ describe("ImportReviewDialog offline import", () => {
           startDir: lanternfall.workingDirectory,
           launchOptions: "",
           compatibilityTool: "",
+          candidateId: lanternfall.id,
         },
       ]),
     );

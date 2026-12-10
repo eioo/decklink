@@ -50,6 +50,7 @@ pub fn setup() -> (
         start_dir: games.to_string_lossy().into_owned(),
         launch_options: "-windowed".to_owned(),
         compatibility_tool: String::new(),
+        candidate_id: String::new(),
     };
     (home, backups, selection, games, draft)
 }

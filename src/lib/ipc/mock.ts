@@ -40,6 +40,7 @@ import type {
   SkipReason,
   SteamCatalogStatus,
   SteamCapabilities,
+  SteamLifecycleOutcome,
   SteamLiveStatus,
   SteamOverview,
   SteamResolution,
@@ -314,6 +315,29 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       return structuredClone(previewLiveStatus);
     },
 
+    async closeSteam(confirm: boolean): Promise<SteamLifecycleOutcome> {
+      await wait(MOCK_LATENCY_MS);
+      if (!confirm) {
+        throw {
+          code: "steam_close_confirmation",
+          message: "Closing Steam requires explicit confirmation.",
+          retryable: false,
+        };
+      }
+      return { wasRunning: previewLiveStatus.steamRunning };
+    },
+
+    async launchSteam(confirm: boolean): Promise<void> {
+      await wait(MOCK_LATENCY_MS);
+      if (!confirm) {
+        throw {
+          code: "steam_launch_confirmation",
+          message: "Starting Steam requires explicit confirmation.",
+          retryable: false,
+        };
+      }
+    },
+
     async listLiveShortcuts(): Promise<LiveShortcutList> {
       await wait(60);
       return {
@@ -429,6 +453,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           launchOptions: draft.launchOptions.trim(),
           storedExecutable: `"${executable}"`,
           appId: nextLiveAppId + index,
+          candidateId: draft.candidateId ?? "",
         };
         const reason =
           existingDuplicateReason(liveShortcuts, planned) ??
@@ -461,6 +486,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         };
       }
       const added: OfflineImportOutcome["added"] = [];
+      const artworkOutcomes: OfflineImportOutcome["artwork"] = [];
       const skipped: OfflineImportOutcome["skipped"] = [...plan.skipped];
       const existingShortcuts = [...liveShortcuts];
       for (const planned of plan.shortcuts) {
@@ -489,6 +515,20 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           },
         ];
         added.push({ ...planned, appId });
+        const artwork = artworkSelections.find(
+          (value) => value.candidateId === planned.candidateId,
+        );
+        if (artwork && artwork.choices.length > 0) {
+          artworkOutcomes.push({
+            appId,
+            applied: artwork.choices.map(
+              (choice) => artworkCategoryLabels[choice.category],
+            ),
+            failed: [],
+            verified: true,
+            warnings: [],
+          });
+        }
         library = {
           ...library,
           candidates: library.candidates.map((candidate) =>
@@ -516,6 +556,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         added,
         skipped,
         warnings: plan.warnings,
+        artwork: artworkOutcomes,
       };
     },
 

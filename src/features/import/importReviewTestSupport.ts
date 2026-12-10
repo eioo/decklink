@@ -66,6 +66,7 @@ export function offlinePlan(
       launchOptions: draft.launchOptions,
       storedExecutable: `"${draft.executable}"`,
       appId: 100 + index,
+      candidateId: draft.candidateId ?? "",
     })),
     skipped,
     warnings: [],

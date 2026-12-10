@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use crate::artwork::model::validate_candidate_id;
 use crate::discovery::manual::{
     inspect_manual_executable, validate_launch_options, validate_title, validate_working_directory,
 };
@@ -64,6 +65,7 @@ pub fn plan_offline_import(
             launch_options: new_shortcut.launch_options,
             stored_executable: new_shortcut.stored_executable,
             app_id: new_shortcut.app_id,
+            candidate_id: draft.candidate_id.clone(),
         });
     }
 
@@ -81,6 +83,9 @@ fn validate_draft(
     warnings: &mut Vec<String>,
 ) -> Result<NewShortcut, String> {
     let name = validate_title(&draft.name)?;
+    if !draft.candidate_id.is_empty() {
+        validate_candidate_id(&draft.candidate_id)?;
+    }
     let executable = inspect_manual_executable(Path::new(draft.executable.trim()))?;
     let start_dir = if draft.start_dir.trim().is_empty() {
         executable.working_directory.clone()
@@ -99,6 +104,9 @@ fn validate_draft(
 
 pub(super) fn validate_planned(planned: &PlannedShortcut) -> Result<NewShortcut, String> {
     let name = validate_title(&planned.name)?;
+    if !planned.candidate_id.is_empty() {
+        validate_candidate_id(&planned.candidate_id)?;
+    }
     let executable = inspect_manual_executable(Path::new(planned.executable.trim()))?;
     let start_dir = validate_working_directory(Path::new(planned.start_dir.trim()))?;
     let launch_options = validate_launch_options(&planned.launch_options)?;
@@ -204,6 +212,7 @@ mod tests {
             launch_options: String::new(),
             stored_executable: "\"/games/New/game\"".to_owned(),
             app_id: 42,
+            icon: String::new(),
         };
 
         assert_eq!(

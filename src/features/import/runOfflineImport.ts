@@ -66,20 +66,37 @@ export async function executeOfflineImport({
         shortcut,
       ]),
     );
+    const artworkByAppId = new Map(
+      outcome.artwork.map((artwork) => [artwork.appId, artwork]),
+    );
     const imported = new Set<string>();
+    let artworkGames = 0;
+    let artworkApplied = 0;
     for (const item of itemsToImport) {
       const executable = executableKey(item.candidate.executable);
       const added = addedByPath.get(executable);
       if (added) {
         imported.add(item.candidate.id);
+        const itemWarnings = [...outcome.warnings];
+        const artwork = artworkByAppId.get(added.appId);
+        if (artwork) {
+          artworkGames += 1;
+          if (artwork.applied.length > 0) {
+            artworkApplied += 1;
+          }
+          itemWarnings.push(...artwork.warnings);
+          for (const failure of artwork.failed) {
+            itemWarnings.push(`${failure.category} artwork: ${failure.message}`);
+          }
+        }
         setOutcomes((previous) => ({
           ...previous,
           [item.candidate.id]:
-            outcome.warnings.length > 0
+            itemWarnings.length > 0
               ? {
                   state: "addedWithWarnings",
                   appId: added.appId,
-                  warnings: outcome.warnings,
+                  warnings: itemWarnings,
                 }
               : { state: "added", appId: added.appId, warnings: [] },
         }));
@@ -106,8 +123,18 @@ export async function executeOfflineImport({
         action: "Added",
         completed: outcome.added.length,
         total: itemsToImport.length,
-        extra:
-          outcome.warnings.length > 0 ? ["Review the warnings below."] : [],
+        extra: [
+          ...(artworkGames > 0
+            ? [
+                formatBatchSummary({
+                  action: "Artwork applied to",
+                  completed: artworkApplied,
+                  total: artworkGames,
+                }),
+              ]
+            : []),
+          ...(outcome.warnings.length > 0 ? ["Review the warnings below."] : []),
+        ],
       }),
     ];
     setSummary(parts.join(" "));

@@ -24,6 +24,10 @@ Implemented and live-verified:
   `SetCustomArtworkForApp`, with slot read-back where Steam exposes custom-art
   URLs; apply the game's real official icon through `SetShortcutIcon`. DeckLink
   does not generate icons from logos or covers.
+- Write the same saved artwork into `config/grid` during a closed-Steam import,
+  including the shortcut icon field and default logo position.
+- Offer a confirmed graceful close → offline import → reopen flow when Steam is
+  running without usable CEF debugging.
 - Frontend import review with duplicate detection, sequential shortcut writes,
   bounded-concurrency artwork, determinate batch progress, per-game results,
   retry, and artwork-only updates for an existing executable match.
@@ -56,7 +60,7 @@ Rust modules:
 
 | Module | Responsibility |
 | --- | --- |
-| `steam/live/process.rs` | Observe Steam PID/process state and the debug flag. Never signals Steam. |
+| `steam/live/process.rs` | Observe Steam PID/process state and the debug flag; expose verified PIDs without signalling. |
 | `steam/live/discovery.rs` | Probe loopback ports and select a validated Steam target. |
 | `steam/live/protocol.rs` | Encode `Runtime.evaluate`, parse correlated CDP responses and exceptions. |
 | `steam/live/connection.rs` | One-shot WebSocket evaluation, timeout, message-size limit and close handling. |
@@ -66,9 +70,12 @@ Rust modules:
 | `steam/live/shortcut_write.rs` | Validate, create, update and remove shortcuts, then verify by read-back. |
 | `steam/live/compatibility.rs` | Read forced/default compatibility state and available tools. |
 | `steam/live/compatibility_write.rs` | Set and reset compatibility tools, then verify with the manager selection. |
-| `steam/live/artwork.rs` | Download and validate saved artwork, apply slots, write the icon and read back custom-art URLs. |
+| `steam/artwork_image.rs` | Shared HTTPS artwork download, validation, limit and image conversion for live and offline writes. |
+| `steam/live/artwork.rs` | Apply saved artwork to a live shortcut, write the icon and read back custom-art URLs. |
 | `steam/live/service.rs` | Mode detection and live operations used by Tauri commands. |
-| `commands/steam.rs` | Tauri command boundary for live status and shortcuts. |
+| `steam/offline_artwork.rs` | Write saved artwork and the icon path into a closed account's `config/grid` folder. |
+| `steam/lifecycle.rs` | Explicit graceful Steam close and restart for offline imports; never force-kills. |
+| `commands/steam.rs` | Tauri command boundary for live status, lifecycle and shortcuts. |
 | `commands/artwork.rs` | Tauri command boundary for saved artwork and live artwork application. |
 
 The offline parser and VDF serializer remain separate under `steam/`.
@@ -80,6 +87,8 @@ Registered commands:
 | Command | Result |
 | --- | --- |
 | `get_steam_live_status` | Integration mode, endpoint/target, capabilities, warnings |
+| `close_steam` | Gracefully close Steam after explicit confirmation, then wait for it to exit |
+| `launch_steam` | Reopen the selected Steam installation after an offline import |
 | `list_live_shortcuts` | Non-Steam shortcuts currently known to Steam |
 | `get_live_compatibility` | Forced/default compatibility state and tool list for one shortcut AppID |
 | `create_live_shortcut` | Create a validated shortcut and report read-back verification |
@@ -109,7 +118,7 @@ type SteamLiveError = {
 | Mode | Meaning | Behaviour |
 | --- | --- | --- |
 | `live` | Steam is running and a usable CDP/`SteamClient` connection exists. | Live operations are enabled according to capabilities. |
-| `runningDisconnected` | Steam is running but CDP is unreachable, not yet ready, or lacks `SharedJSContext`. | Explain how to enable debugging or retry. Do not edit Steam files. |
+| `runningDisconnected` | Steam is running but CDP is unreachable, not yet ready, or lacks `SharedJSContext`. | Explain how to enable debugging or retry. The import review offers one explicit action that closes Steam, runs the offline import with artwork, and reopens Steam. Do not edit Steam files until Steam is closed. |
 | `offline` | Steam is not running. | Offline VDF import remains available; no live API is assumed. |
 | `incompatible` | CDP is reachable but required `SteamClient` APIs are missing or changed. | Keep unaffected capabilities available and show the exact failure. |
 
@@ -130,9 +139,12 @@ Otherwise:
   empty flag file `.cef-enable-remote-debugging` in the Steam installation root
   before starting Steam.
 
-DeckLink does not create the flag file, change launch arguments or restart Steam
-without an explicit user action. After debugging is enabled, normal live
-operations should not require another restart.
+DeckLink does not create the flag file or change launch arguments. It may close
+and reopen Steam only through the import review's explicit user-confirmed flow.
+Closing uses a graceful SIGTERM request and never escalates to a force-kill; the
+app reopens Steam only when it observed that Steam was running before the
+import. After debugging is enabled, normal live operations should not require
+another restart.
 
 Known ports:
 
@@ -210,6 +222,13 @@ to enable it.
   `127.0.0.1:8080`. The lifecycle covered create, rename, launch-argument update,
   compatibility set, compatibility reset and removal. Artwork parity across all
   five slots still needs a disposable live check.
+- Offline artwork uses Steam's documented-by-convention `config/grid` files
+  (`<appid>p`, `<appid>`, `<appid>_hero`, `<appid>_logo`, `<appid>_icon`) and
+  points the shortcut `icon` field at the generated icon. The grid writer and the
+  close → import → reopen flow need disposable-profile and Steam Deck hardware
+  verification.
+- Closing Steam is a graceful SIGTERM request with a 30-second wait. DeckLink
+  does not force-kill or reopen Steam it did not close.
 - `list_live_shortcuts` can return Steam's cached app details briefly after an
   update. Targeted write read-back uses `RegisterForAppDetails` and waits for
   the requested fields.

@@ -62,6 +62,7 @@ function runnerArgs(overrides: Record<string, unknown> = {}) {
     checkError: null,
     planWarnings: [],
     onImported: vi.fn(),
+    restartSteamIfNeeded: vi.fn(async () => {}),
     ...overrides,
   };
 }
@@ -82,6 +83,7 @@ describe("useImportRunner", () => {
         },
       ],
       warnings: [],
+      artwork: [],
     }));
     const setOfflinePlan = vi.fn();
     const onImported = vi.fn();

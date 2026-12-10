@@ -4,6 +4,7 @@
 //! file, rejects a stale plan, backs up the original, journals the transaction,
 //! writes a temporary file and atomically renames it.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use sha2::{Digest, Sha256};
 use crate::steam::binary_vdf::{VdfDocument, parse_document, serialize_document};
 use crate::steam::files::read_bounded;
 use crate::steam::identity::{executable_key, title_key};
+use crate::steam::offline_artwork::{self, OfflineArtworkOutcome, PreparedOfflineArtwork};
 use crate::steam::shortcut_document::{empty_document, insert_shortcut};
 use crate::steam::shortcuts::read_shortcuts;
 use crate::steam::targets::{SteamTargetSelection, shortcuts_path_for_target};
@@ -41,6 +43,26 @@ pub fn apply_offline_import(
     steam_running: bool,
     backup_root: &Path,
 ) -> Result<OfflineImportOutcome, String> {
+    apply_offline_import_with_artwork(
+        home,
+        selection,
+        plan,
+        confirm,
+        steam_running,
+        backup_root,
+        &mut HashMap::new(),
+    )
+}
+
+pub fn apply_offline_import_with_artwork(
+    home: &Path,
+    selection: &SteamTargetSelection,
+    plan: &OfflineImportPlan,
+    confirm: bool,
+    steam_running: bool,
+    backup_root: &Path,
+    artwork: &mut HashMap<String, PreparedOfflineArtwork>,
+) -> Result<OfflineImportOutcome, String> {
     if !confirm {
         return Err("Offline import requires explicit confirmation.".to_owned());
     }
@@ -62,6 +84,7 @@ pub fn apply_offline_import(
             added: Vec::new(),
             skipped: plan.skipped.clone(),
             warnings: plan.warnings.clone(),
+            artwork: Vec::new(),
         });
     }
 
@@ -73,8 +96,10 @@ pub fn apply_offline_import(
     let mut document = target.document;
     let mut added = Vec::new();
     let mut warnings = plan.warnings.clone();
+    let mut artwork_outcomes: Vec<OfflineArtworkOutcome> = Vec::new();
+    let grid = offline_artwork::grid_directory(&target.path);
     for planned in &plan.shortcuts {
-        let new_shortcut = validate_planned(planned)?;
+        let mut new_shortcut = validate_planned(planned)?;
         if let Some(reason) = duplicate_reason(&existing, &new_shortcut) {
             warnings.push(format!(
                 "{} was not added because it is already present ({reason}).",
@@ -94,7 +119,27 @@ pub fn apply_offline_import(
             ));
             continue;
         }
-        insert_shortcut(&mut document, new_shortcut.clone());
+
+        if let Some(grid) = grid.as_deref()
+            && let Some(prepared) = artwork.remove(&planned.candidate_id)
+        {
+            let written = offline_artwork::write(grid, new_shortcut.app_id, prepared);
+            if let Some(icon) = written.icon_path {
+                new_shortcut = new_shortcut.with_icon(icon);
+            }
+            if let Some(outcome) = written.outcome {
+                for failed in &outcome.failed {
+                    warnings.push(format!(
+                        "{} {} artwork: {}",
+                        new_shortcut.name, failed.category, failed.message
+                    ));
+                }
+                warnings.extend(outcome.warnings.iter().cloned());
+                artwork_outcomes.push(outcome);
+            }
+        }
+
+        insert_shortcut(&mut document, new_shortcut);
         added.push(planned.clone());
     }
 
@@ -105,6 +150,7 @@ pub fn apply_offline_import(
             added,
             skipped: plan.skipped.clone(),
             warnings,
+            artwork: artwork_outcomes,
         });
     }
 
@@ -130,6 +176,7 @@ pub fn apply_offline_import(
         added,
         skipped: plan.skipped.clone(),
         warnings,
+        artwork: artwork_outcomes,
     })
 }
 
@@ -403,6 +450,9 @@ fn create_backup(
 mod tests {
     use super::super::journal::read_journal;
     use super::*;
+    use crate::artwork::model::ArtworkCategory;
+    use crate::steam::artwork_image::PreparedImage;
+    use crate::steam::offline_artwork::PreparedChoice;
     use crate::steam::offline_import::test_support::{FIXTURE, setup};
     use crate::steam::offline_import::{
         list_import_backups, plan_offline_import, restore_import_backup,
@@ -451,6 +501,72 @@ mod tests {
         )
         .expect("restore");
         assert_eq!(fs::read(&target).expect("restored"), FIXTURE);
+    }
+
+    #[test]
+    fn writes_saved_artwork_and_the_icon_field_offline() {
+        let (home, backups, selection, _games, mut draft) = setup();
+        draft.candidate_id = "candidate-1".to_owned();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        assert_eq!(plan.shortcuts[0].candidate_id, "candidate-1");
+        let app_id = plan.shortcuts[0].app_id;
+
+        let mut artwork = HashMap::new();
+        artwork.insert(
+            "candidate-1".to_owned(),
+            PreparedOfflineArtwork {
+                choices: vec![
+                    PreparedChoice {
+                        category: ArtworkCategory::Portrait,
+                        image: PreparedImage {
+                            bytes: b"portrait".to_vec(),
+                            image_type: "png",
+                        },
+                    },
+                    PreparedChoice {
+                        category: ArtworkCategory::Icon,
+                        image: PreparedImage {
+                            bytes: b"icon".to_vec(),
+                            image_type: "png",
+                        },
+                    },
+                ],
+                failed: Vec::new(),
+                warnings: Vec::new(),
+            },
+        );
+
+        let outcome = apply_offline_import_with_artwork(
+            home.path(),
+            &selection,
+            &plan,
+            true,
+            false,
+            backups.path(),
+            &mut artwork,
+        )
+        .expect("apply");
+        assert_eq!(outcome.artwork.len(), 1);
+        assert!(outcome.artwork[0].verified);
+        assert_eq!(
+            outcome.artwork[0].applied,
+            ["Portrait".to_owned(), "Icon".to_owned()]
+        );
+
+        let target = shortcuts_path_for_target(home.path(), &selection).expect("target");
+        let grid = target.parent().expect("config").join("grid");
+        assert!(grid.join(format!("{app_id}p.png")).is_file());
+        let icon = grid.join(format!("{app_id}_icon.png"));
+        assert!(icon.is_file());
+
+        let shortcuts = read_shortcuts(&fs::read(&target).expect("written")).expect("parse");
+        let added = shortcuts
+            .iter()
+            .find(|shortcut| shortcut.app_id == Some(app_id))
+            .expect("added shortcut");
+        assert_eq!(added.icon, icon.to_string_lossy());
     }
 
     #[test]

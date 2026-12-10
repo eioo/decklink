@@ -57,9 +57,11 @@ compatibility settings.
 4. Review the title, executable, working directory and optional launch arguments. Select the games to import.
 5. Optionally connect SteamGridDB, search by title, confirm the matching game and select artwork.
 6. Preview new shortcuts, conflicts, skipped items and artwork changes.
-7. Apply through the running Steam client when live integration is available,
-   or ask the user to close Steam for the offline VDF fallback. Preview the
-   plan, show per-item results and verify changes by reading Steam back.
+7. Apply through the running Steam client when live integration is available.
+   Otherwise use the offline VDF and grid-artwork fallback: either Steam is
+   already closed, or the review offers an explicit graceful close → import →
+   reopen flow. Preview the plan, show per-item results and verify changes by
+   reading Steam back.
 
 ## In scope
 

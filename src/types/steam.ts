@@ -84,6 +84,11 @@ export type ShortcutDraft = {
   startDir: string;
   launchOptions: string;
   compatibilityTool: string;
+  candidateId?: string;
+};
+
+export type SteamLifecycleOutcome = {
+  wasRunning: boolean;
 };
 
 export type LiveShortcutWriteResult = {
@@ -100,6 +105,7 @@ export type PlannedShortcut = {
   launchOptions: string;
   storedExecutable: string;
   appId: number;
+  candidateId?: string;
 };
 
 export type SkipReason =
@@ -129,12 +135,21 @@ export type OfflineImportPlan = {
   warnings: string[];
 };
 
+export type OfflineArtworkOutcome = {
+  appId: number;
+  applied: string[];
+  failed: LiveArtworkFailure[];
+  verified: boolean;
+  warnings: string[];
+};
+
 export type OfflineImportOutcome = {
   backupId: string | null;
   targetPath: string;
   added: PlannedShortcut[];
   skipped: OfflineSkippedShortcut[];
   warnings: string[];
+  artwork: OfflineArtworkOutcome[];
 };
 
 export type ImportBackupSummary = {

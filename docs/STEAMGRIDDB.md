@@ -53,6 +53,14 @@ When Steam is running with CEF debugging, artwork is applied through
 4. For a shortcut logo, write the default logo position if none exists.
 5. Read the resulting artwork back where the client exposes it.
 
+When Steam is closed, DeckLink writes the same validated and converted images
+directly into `userdata/<account>/config/grid`: `<appid>p` for portrait,
+`<appid>` for landscape, `<appid>_hero`, `<appid>_logo` and `<appid>_icon`.
+The icon file path is stored in the shortcut's `icon` field, and a logo write
+creates `<appid>.json` with Steam's default logo position only when that file is
+absent. The offline import downloads all selected images before writing; a
+failed slot is reported and does not remove the shortcut.
+
 Steam asset identifiers are capsule `0`, hero `1`, logo `2`, header `3`, icon
 `4`; `5` is hero blur. The icon is not library art: it is a path stored on the
 shortcut and applied with `SetShortcutIcon`, and may require a restart. Official

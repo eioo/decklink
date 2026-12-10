@@ -23,6 +23,8 @@ pub fn run() {
             commands::steam::set_steam_target,
             commands::steam::list_compatibility_tools,
             commands::steam::get_steam_live_status,
+            commands::steam::close_steam,
+            commands::steam::launch_steam,
             commands::steam::list_live_shortcuts,
             commands::steam::get_live_compatibility,
             commands::steam::create_live_shortcut,

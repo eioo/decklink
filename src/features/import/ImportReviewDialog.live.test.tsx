@@ -3,12 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
 import { createTestApi } from "../../test/api";
+import type { OfflineImportPlan, ShortcutDraft } from "../../types/steam";
 import { ImportReviewDialog } from "./ImportReviewDialog";
 import {
   artworkMap,
   lanternfall,
   aster,
   liveShortcutFor,
+  offlinePlan,
+  offlineStatus,
 } from "./importReviewTestSupport";
 
 describe("ImportReviewDialog live import and artwork", () => {
@@ -70,6 +73,7 @@ describe("ImportReviewDialog live import and artwork", () => {
           startDir: lanternfall.workingDirectory,
           launchOptions: "",
           compatibilityTool: "",
+          candidateId: lanternfall.id,
         },
         true,
       ),
@@ -337,9 +341,71 @@ describe("ImportReviewDialog live import and artwork", () => {
     ).not.toHaveLength(0);
   });
 
-  it("disables adding when Steam is running without live APIs", async () => {
+  it("closes Steam for offline import and reopens it afterwards", async () => {
+    const user = userEvent.setup();
     const base = createTestApi();
     const live = await base.getSteamLiveStatus();
+    let running = true;
+    const closeSteam = vi.fn(async () => {
+      running = false;
+      return { wasRunning: true };
+    });
+    const launchSteam = vi.fn(async () => {});
+    const planOfflineImport = vi.fn(async (drafts: ShortcutDraft[]) =>
+      offlinePlan(drafts),
+    );
+    const applyOfflineImport = vi.fn(
+      async (plan: OfflineImportPlan) => ({
+        backupId: "backup-1",
+        targetPath: plan.targetPath,
+        added: plan.shortcuts,
+        skipped: plan.skipped,
+        warnings: [],
+        artwork: [],
+      }),
+    );
+
+    render(
+      <ImportReviewDialog
+        api={createTestApi({
+          getSteamLiveStatus: async () =>
+            running
+              ? {
+                  ...live,
+                  mode: "runningDisconnected",
+                  steamRunning: true,
+                  capabilities: null,
+                  endpoint: null,
+                  targetTitle: null,
+                  message: "Steam is running without debugging.",
+                }
+              : offlineStatus,
+          closeSteam,
+          launchSteam,
+          planOfflineImport,
+          applyOfflineImport,
+        })}
+        candidates={[lanternfall]}
+        artworkByCandidateId={new Map()}
+        onImported={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Close Steam and import" }),
+    );
+
+    await waitFor(() => expect(closeSteam).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(applyOfflineImport).toHaveBeenCalled());
+    await waitFor(() => expect(launchSteam).toHaveBeenCalledWith(true));
+  });
+
+  it("starts the close-and-import flow when live APIs are unavailable", async () => {
+    const user = userEvent.setup();
+    const base = createTestApi();
+    const live = await base.getSteamLiveStatus();
+    const closeSteam = vi.fn(async () => ({ wasRunning: true }));
 
     render(
       <ImportReviewDialog
@@ -353,6 +419,7 @@ describe("ImportReviewDialog live import and artwork", () => {
             targetTitle: null,
             message: "Steam is running without debugging.",
           }),
+          closeSteam,
         })}
         candidates={[lanternfall]}
         artworkByCandidateId={new Map()}
@@ -362,13 +429,12 @@ describe("ImportReviewDialog live import and artwork", () => {
     );
 
     expect(
-      await screen.findByText("Steam import is not available"),
+      await screen.findByText("Steam is running without its debugger"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Steam is running without debugging."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Add 1 game to Steam" }),
-    ).toBeDisabled();
+    await user.click(
+      screen.getByRole("button", { name: "Close Steam and import" }),
+    );
+
+    await waitFor(() => expect(closeSteam).toHaveBeenCalledWith(true));
   });
 });

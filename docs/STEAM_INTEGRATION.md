@@ -48,17 +48,19 @@ Steam handles launching. Test paths containing spaces, quotes, Unicode and shell
 
 ## Artwork naming (verify on target Steam build)
 
-Using the unsigned decimal shortcut AppID `ID`, common conventions are `IDp.png` (portrait), `ID.png` (landscape), `ID_hero.png` and `ID_logo.png`. Actual extension must match validated image format. Icons are typically linked via the shortcut icon field to a persistent accessible file; confirm path conventions. Detect alternative existing extensions and preserve them unless replacement is approved. Do not change unrelated artwork or logo placement metadata.
+Using the unsigned decimal shortcut AppID `ID`, common conventions are `IDp` (portrait), `ID` (landscape), `ID_hero`, `ID_logo` and `ID_icon`. Actual extension must match validated image format. Icons are linked through the shortcut `icon` field to the generated `ID_icon` file. Detect alternative existing extensions and replace only the same slot. When a logo is written, create `ID.json` with the default logo position only if it does not already exist. Do not change unrelated artwork or logo placement metadata.
+
+The closed-Steam writer downloads and validates the saved selection first, then writes each slot atomically into the selected account's `config/grid` folder and the icon path into the new shortcut. Artwork failures are reported per slot and do not remove the shortcut.
 
 ## Preview / apply / recover
 
 1. Read current files, compute fingerprints, identify duplicates and collisions, and produce a plan showing all file changes.
 2. Stage and validate selected artwork before modifying Steam. If unavailable, allow a newly confirmed shortcut-only plan.
-3. For the direct VDF path, require Steam to be fully exited; detect processes where feasible and fail conservatively if sandbox visibility prevents reliable verification. Tell users to exit Steam explicitly. No forced kill or restart. When Steam is running, use the live API path instead of modifying `shortcuts.vdf`.
+3. For the direct VDF path, require Steam to be fully exited; detect processes where feasible and fail conservatively if sandbox visibility prevents reliable verification. Tell users to exit Steam explicitly. When Steam is running and live APIs are unavailable, the import review may offer an explicit close → offline import → reopen flow: close with a graceful SIGTERM request, never a forced kill, and reopen only Steam that DeckLink stopped. When live APIs are available, use them instead of modifying `shortcuts.vdf`.
 4. Lock DeckLink writes for the target; re-read and compare fingerprints. Reject stale plans. Recheck Steam state and target paths, including symlinks and path confinement.
 5. Back up original files (record absent files), verify backup integrity, stage replacements in the destination filesystem, and persist a recovery journal before commit.
 6. Write via temp files + atomic rename per file, preserving permissions; flush data and parent directories where supported. Multi-file changes are not globally atomic. Journal each step and recover interrupted transactions.
 7. On failure, restore only files still matching the transaction's expected state. Never overwrite newer external changes; report manual recovery when needed.
-8. Record successful ownership metadata and report imported/skipped/failed items. Ask user to reopen Steam.
+8. Record successful ownership metadata and report imported/skipped/failed items. Reopen Steam only when DeckLink closed it for the import; otherwise leave a closed client closed.
 
 Backup restore also requires a closed Steam client and conflict checks. Keep a documented retention policy; do not silently purge unresolved recovery data. Repeated import should be a no-op unless edits or new art were explicitly requested. Do not delete shortcuts in MVP.

@@ -6,12 +6,15 @@
 //! reading the result back.
 
 pub mod app_id;
+pub mod artwork_image;
 pub mod binary_vdf;
 pub mod compatibility;
 pub mod files;
 pub mod identity;
+pub mod lifecycle;
 pub mod live;
 pub mod login_users;
+pub mod offline_artwork;
 pub mod offline_import;
 pub mod shortcut_document;
 pub mod shortcuts;

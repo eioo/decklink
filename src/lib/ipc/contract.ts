@@ -28,6 +28,7 @@ import type {
   OfflineImportPlan,
   ShortcutDraft,
   SteamCatalogStatus,
+  SteamLifecycleOutcome,
   SteamLiveStatus,
   SteamOverview,
   SteamResolution,
@@ -47,6 +48,8 @@ export type DeckLinkApi = {
     target: Pick<SteamTargetSelection, "installationId" | "accountId">,
   ): Promise<SteamOverview>;
   getSteamLiveStatus(): Promise<SteamLiveStatus>;
+  closeSteam(confirm: boolean): Promise<SteamLifecycleOutcome>;
+  launchSteam(confirm: boolean): Promise<void>;
   listLiveShortcuts(): Promise<LiveShortcutList>;
   createLiveShortcut(
     draft: ShortcutDraft,

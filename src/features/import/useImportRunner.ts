@@ -50,6 +50,7 @@ type UseImportRunnerArgs = {
   checkError: string | null;
   planWarnings: string[];
   onImported: (ids: ReadonlySet<string>) => void;
+  restartSteamIfNeeded: () => Promise<void>;
 };
 
 export function useImportRunner({
@@ -65,6 +66,7 @@ export function useImportRunner({
   checkError,
   planWarnings,
   onImported,
+  restartSteamIfNeeded,
 }: UseImportRunnerArgs) {
   const [outcomes, setOutcomes] = useState<Record<string, ImportOutcome>>({});
   const [importing, setImporting] = useState(false);
@@ -153,6 +155,7 @@ export function useImportRunner({
     }
     if (reviewMode === "offline") {
       await runOfflineImport(targetIds);
+      await restartSteamIfNeeded();
       return;
     }
 

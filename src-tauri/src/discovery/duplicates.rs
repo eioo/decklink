@@ -245,6 +245,7 @@ mod tests {
             launch_options: String::new(),
             stored_executable: format!("\"{executable}\""),
             app_id,
+            icon: String::new(),
         }
     }
 

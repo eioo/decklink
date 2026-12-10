@@ -815,6 +815,21 @@ fn steam_pics_cache_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(directory.join(STEAM_PICS_CACHE_FILE_NAME))
 }
 
+pub(crate) fn load_saved_artwork(
+    app: &AppHandle,
+    state: &ArtworkState,
+) -> Result<Vec<CandidateArtwork>, String> {
+    let _guard = state
+        .selections_lock
+        .lock()
+        .map_err(|_| "The artwork selection lock is unavailable.".to_owned())?;
+    load_artwork(app)
+}
+
+pub(crate) fn artwork_image_cache_path(app: &AppHandle) -> Result<PathBuf, String> {
+    steam_artwork_image_cache_path(app).map_err(|error| error.message)
+}
+
 fn steam_artwork_image_cache_path(app: &AppHandle) -> Result<PathBuf, LiveError> {
     app.path()
         .app_cache_dir()

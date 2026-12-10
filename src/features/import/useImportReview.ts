@@ -41,6 +41,9 @@ export function useImportReview({
   const [offlinePlan, setOfflinePlan] = useState<OfflineImportPlan | null>(null);
   const [checking, setChecking] = useState(true);
   const [checkError, setCheckError] = useState<string | null>(null);
+  const [stoppingSteam, setStoppingSteam] = useState(false);
+  const [steamError, setSteamError] = useState<string | null>(null);
+  const [steamStoppedByUs, setSteamStoppedByUs] = useState(false);
 
   // Review may include an existing shortcut when the inspector opens its
   // "Manage shortcut" action; duplicate detection keeps it out of the add set.
@@ -56,6 +59,8 @@ export function useImportReview({
     capabilities.removeArtwork === true;
   const canPlanOffline =
     status?.mode === "offline" && status.steamRunning === false;
+  const canCloseSteamForImport =
+    status?.mode === "runningDisconnected" && status.steamRunning === true;
   const reviewMode: ReviewMode = canCreate
     ? "live"
     : canPlanOffline
@@ -111,14 +116,8 @@ export function useImportReview({
     for (const warning of offlinePlan?.warnings ?? []) {
       add(warning);
     }
-    if (
-      reviewMode === "offline" &&
-      items.some((item) => (item.artwork?.choices.length ?? 0) > 0)
-    ) {
-      add("Saved artwork is not applied offline. Update it after Steam starts.");
-    }
     return warnings;
-  }, [items, offlinePlan, reviewMode]);
+  }, [offlinePlan]);
 
   const loadReview = useCallback(async () => {
     setChecking(true);
@@ -151,6 +150,34 @@ export function useImportReview({
     }
   }, [api, reviewCandidates]);
 
+  async function closeSteamForOfflineImport(): Promise<boolean> {
+    setStoppingSteam(true);
+    setSteamError(null);
+    try {
+      const outcome = await api.closeSteam(true);
+      setSteamStoppedByUs(outcome.wasRunning);
+      await loadReview();
+      return true;
+    } catch (caught) {
+      setSteamError(errorMessage(caught, "Steam could not be closed."));
+      return false;
+    } finally {
+      setStoppingSteam(false);
+    }
+  }
+
+  async function restartSteamIfNeeded() {
+    if (!steamStoppedByUs) {
+      return;
+    }
+    try {
+      await api.launchSteam(true);
+      setSteamStoppedByUs(false);
+    } catch (caught) {
+      setSteamError(errorMessage(caught, "Steam could not be restarted."));
+    }
+  }
+
   useEffect(() => {
     // loadReview resets the initial check state before its first await; on
     // mount those values are already the defaults, matching the original
@@ -168,6 +195,12 @@ export function useImportReview({
     canCreate,
     canUpdateArtwork,
     canPlanOffline,
+    canCloseSteamForImport,
+    stoppingSteam,
+    steamError,
+    steamStoppedByUs,
+    closeSteamForOfflineImport,
+    restartSteamIfNeeded,
     reviewMode,
     items,
     readyIds,

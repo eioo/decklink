@@ -1,7 +1,7 @@
 //! Conservative Steam process and debug-flag detection.
 //!
-//! Process checks only ever observe. DeckLink never signals, stops or restarts
-//! Steam; the user remains in control of the client lifecycle.
+//! Process checks only ever observe. Explicit, user-confirmed signalling lives
+//! in `steam::lifecycle`; this module only exposes the verified Steam PIDs.
 
 use std::fs::{self, File};
 use std::io::Read;
@@ -27,6 +27,26 @@ pub fn steam_is_running(home: &Path) -> bool {
     process_table_has_steam()
 }
 
+/// Steam processes observed through pid files or the process table.
+///
+/// The lifecycle command only signals these PIDs after re-checking that each
+/// process is still named `steam`.
+pub(crate) fn running_steam_pids(home: &Path) -> Vec<u32> {
+    let mut pids = Vec::new();
+    for path in pid_files(home) {
+        let Some(pid) = read_pid(&path) else {
+            continue;
+        };
+        if process_is_steam(pid) {
+            pids.push(pid);
+        }
+    }
+    pids.extend(process_table_steam_pids());
+    pids.sort_unstable();
+    pids.dedup();
+    pids
+}
+
 pub fn debugging_flag_present(home: &Path) -> bool {
     DEBUG_FLAG_ROOTS.iter().any(|relative| {
         home.join(relative)
@@ -49,42 +69,43 @@ fn pid_files(home: &Path) -> Vec<PathBuf> {
 }
 
 fn pid_file_is_alive(path: &Path) -> bool {
-    let Ok(file) = File::open(path) else {
-        return false;
-    };
+    read_pid(path).is_some_and(|pid| Path::new("/proc").join(pid.to_string()).is_dir())
+}
+
+fn read_pid(path: &Path) -> Option<u32> {
+    let file = File::open(path).ok()?;
     let mut text = String::new();
-    if file.take(MAX_PID_BYTES).read_to_string(&mut text).is_err() {
-        return false;
-    }
-    let Ok(pid) = text.trim().parse::<u32>() else {
+    file.take(MAX_PID_BYTES).read_to_string(&mut text).ok()?;
+    text.trim().parse::<u32>().ok().filter(|pid| *pid > 0)
+}
+
+fn process_is_steam(pid: u32) -> bool {
+    let Ok(bytes) = fs::read(Path::new("/proc").join(pid.to_string()).join("comm")) else {
         return false;
     };
-    pid > 0 && Path::new("/proc").join(pid.to_string()).is_dir()
+    bytes.strip_suffix(b"\n").unwrap_or(&bytes) == b"steam"
 }
 
 fn process_table_has_steam() -> bool {
+    !process_table_steam_pids().is_empty()
+}
+
+fn process_table_steam_pids() -> Vec<u32> {
     let Ok(entries) = fs::read_dir("/proc") else {
-        return false;
+        return Vec::new();
     };
 
+    let mut pids = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name();
-        let Some(pid) = name.to_str() else {
+        let Some(pid) = name.to_str().and_then(|value| value.parse::<u32>().ok()) else {
             continue;
         };
-        if !pid.chars().all(|character| character.is_ascii_digit()) {
-            continue;
-        }
-        let comm = entry.path().join("comm");
-        let Ok(bytes) = fs::read(comm) else {
-            continue;
-        };
-        if bytes.strip_suffix(b"\n").unwrap_or(&bytes) == b"steam" {
-            return true;
+        if process_is_steam(pid) {
+            pids.push(pid);
         }
     }
-
-    false
+    pids
 }
 
 #[cfg(test)]

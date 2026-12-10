@@ -24,4 +24,4 @@ pub use model::{
 };
 pub(crate) use planner::duplicate_reason;
 pub use planner::plan_offline_import;
-pub use transaction::apply_offline_import;
+pub use transaction::{apply_offline_import, apply_offline_import_with_artwork};

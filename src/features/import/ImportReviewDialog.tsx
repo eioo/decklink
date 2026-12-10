@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
@@ -35,12 +35,20 @@ export function ImportReviewDialog({
     canCreate,
     canUpdateArtwork,
     canPlanOffline,
+    canCloseSteamForImport,
+    stoppingSteam,
+    steamError,
+    steamStoppedByUs,
+    closeSteamForOfflineImport,
+    restartSteamIfNeeded,
     reviewMode,
     items,
     readyIds,
     planWarnings,
     loadReview,
   } = useImportReview({ api, candidates, artworkByCandidateId });
+  const autoImportAfterClose = useRef(false);
+  const autoImportStarted = useRef(false);
   const {
     outcomes,
     importing,
@@ -69,12 +77,59 @@ export function ImportReviewDialog({
     checkError,
     planWarnings,
     onImported,
+    restartSteamIfNeeded,
   });
 
-  function close() {
-    if (!busy) {
-      onClose();
+  async function closeSteamAndImport() {
+    const closed = await closeSteamForOfflineImport();
+    if (closed) {
+      autoImportStarted.current = false;
+      autoImportAfterClose.current = true;
     }
+  }
+
+  useEffect(() => {
+    if (!autoImportAfterClose.current || checking) {
+      return;
+    }
+    if (checkError) {
+      autoImportAfterClose.current = false;
+      void restartSteamIfNeeded();
+      return;
+    }
+    if (!canPlanOffline || offlinePlan === null || busy) {
+      return;
+    }
+    autoImportAfterClose.current = false;
+    if (readyIds.length === 0) {
+      void restartSteamIfNeeded();
+      return;
+    }
+    if (autoImportStarted.current) {
+      return;
+    }
+    autoImportStarted.current = true;
+    void runImport(readyIds);
+  }, [
+    busy,
+    canPlanOffline,
+    checkError,
+    checking,
+    offlinePlan,
+    readyIds,
+    restartSteamIfNeeded,
+    runImport,
+  ]);
+
+  function close() {
+    if (busy || stoppingSteam) {
+      return;
+    }
+    if (steamStoppedByUs) {
+      void restartSteamIfNeeded().finally(onClose);
+      return;
+    }
+    onClose();
   }
 
   const liveStatus = checking ? (
@@ -112,9 +167,25 @@ export function ImportReviewDialog({
         Offline import
       </span>
       <span className="text-fg-faint">
-        Steam is closed · shortcuts are backed up and verified
+        Steam is closed · shortcuts and artwork are written offline
       </span>
     </p>
+  ) : canCloseSteamForImport ? (
+    <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2.5">
+      <p className="text-[13px] font-medium text-warning">
+        Steam is running without its debugger
+      </p>
+      <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+        DeckLink can close Steam, add the selected games and artwork offline,
+        then restart Steam. Closing Steam may interrupt downloads or a running
+        game.
+      </p>
+      {steamError ? (
+        <p role="alert" className="mt-2 text-xs text-danger">
+          {steamError}
+        </p>
+      ) : null}
+    </div>
   ) : (
     <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2.5">
       <p className="text-[13px] font-medium text-warning">
@@ -145,9 +216,13 @@ export function ImportReviewDialog({
         ? "Done"
         : checking
           ? "Checking Steam…"
-          : readyIds.length === 0
-            ? "Nothing new to add"
-            : `Add ${readyIds.length} ${readyIds.length === 1 ? "game" : "games"} to Steam`;
+          : canCloseSteamForImport
+            ? stoppingSteam
+              ? "Closing Steam…"
+              : "Close Steam and import"
+            : readyIds.length === 0
+              ? "Nothing new to add"
+              : `Add ${readyIds.length} ${readyIds.length === 1 ? "game" : "games"} to Steam`;
 
   return (
     <Dialog
@@ -164,14 +239,16 @@ export function ImportReviewDialog({
             <p className="mt-0.5 text-xs text-fg-muted">
               {reviewMode === "offline"
                 ? "Add selected games while Steam is closed. DeckLink backs up shortcuts.vdf first."
-                : "Add selected games and artwork to Steam. Steam stays open."}
+                : canCloseSteamForImport
+                  ? "Close Steam, add games and artwork offline, then reopen it."
+                  : "Add selected games and artwork to Steam. Steam stays open."}
             </p>
           </div>
           <Button
             variant="ghost"
             iconOnly
             onClick={close}
-            disabled={busy}
+            disabled={busy || stoppingSteam}
             aria-label="Close import review"
             title="Close"
           >
@@ -215,7 +292,11 @@ export function ImportReviewDialog({
                   : summary}
             </p>
             <div className="flex items-center gap-2">
-              <Button variant="secondary" onClick={close} disabled={busy}>
+              <Button
+                variant="secondary"
+                onClick={close}
+                disabled={busy || stoppingSteam}
+              >
                 {hasCompleted ? "Close" : "Cancel"}
               </Button>
               {hasCompleted && failedIds.length > 0 && !busy ? (
@@ -246,12 +327,20 @@ export function ImportReviewDialog({
               ) : null}
               <Button
                 variant="primary"
-                onClick={() =>
-                  hasCompleted ? close() : void runImport(readyIds)
-                }
+                onClick={() => {
+                  if (hasCompleted) {
+                    close();
+                  } else if (canCloseSteamForImport) {
+                    void closeSteamAndImport();
+                  } else {
+                    void runImport(readyIds);
+                  }
+                }}
                 disabled={
                   busy ||
+                  stoppingSteam ||
                   (!hasCompleted &&
+                    !canCloseSteamForImport &&
                     (!readyToImport || readyIds.length === 0))
                 }
               >

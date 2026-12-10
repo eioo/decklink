@@ -410,8 +410,10 @@ export function SettingsScreen({
           <p className="mt-1 leading-relaxed">
             Live import uses the running Steam client with CEF remote debugging
             enabled and confirms each shortcut by reading it back. Offline
-            import works only while Steam is closed, backs up shortcuts.vdf and
-            rejects stale plans. Artwork still requires the live client.
+            import works only while Steam is closed, backs up shortcuts.vdf,
+            rejects stale plans and writes saved artwork into Steam's grid
+            folder. When debugging is unavailable, DeckLink can close Steam,
+            import offline and reopen it after you confirm.
           </p>
         </div>
       </div>

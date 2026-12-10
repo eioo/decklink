@@ -90,6 +90,7 @@ Represent Steam account identifiers as strings. Persist candidate identity based
 | `search_artwork_games`, `list_artwork` | Typed SteamGridDB responses |
 | `set_api_key`, `clear_api_key`, `get_api_key_status` | Credential operations; no key returned |
 | `get_steam_live_status` | Detect live CDP connection and API capabilities |
+| `close_steam`, `launch_steam` | Explicit graceful close before an offline import and reopen afterwards |
 | `list_live_shortcuts` | Read non-Steam shortcuts from the running client |
 | `get_live_compatibility` | Read forced/default compatibility state for one shortcut |
 | `create_live_shortcut` | Create a validated shortcut with read-back verification |
@@ -99,7 +100,7 @@ Represent Steam account identifiers as strings. Persist candidate identity based
 | `reset_live_compatibility` | Restore default compatibility and verify the selection |
 | `apply_live_artwork` | Apply saved artwork and an icon to a live shortcut, with per-slot results |
 | `plan_offline_import` | Read-only closed-Steam plan, duplicate policy and source fingerprint |
-| `apply_offline_import` | Apply an approved, non-stale plan with backup and journal |
+| `apply_offline_import` | Apply an approved, non-stale plan with backup, journal and saved grid artwork |
 | `list_import_backups`, `restore_import_backup` | Recovery with conflict checks |
 | `get_settings`, `update_settings` | Versioned non-secret settings |
 
@@ -108,6 +109,8 @@ Use scan/import job identifiers and bounded progress events; ignore stale events
 Implemented read-only Steam and discovery operations: `get_app_info`, `list_steam_targets`, `list_compatibility_tools`, `get_steam_live_status`, `list_live_shortcuts`, `get_live_compatibility`, `list_scan_roots`, `add_scan_root`, `remove_scan_root`, `start_scan`, `get_scan_status`, `cancel_scan`, `list_library`, `add_manual_executable`, `update_candidate`, `remove_manual_candidate`, `get_artwork_key_status`, `set_artwork_key`, `clear_artwork_key`, `test_artwork_key`, `search_artwork_games`, `list_artwork`, `apply_official_artwork`, `list_candidate_artwork`, `save_candidate_artwork` and `clear_candidate_artwork`. `set_steam_target` writes only DeckLink's local target selection; `list_library` revalidates it and reads that account's `shortcuts.vdf` for duplicate matching. Offline import commands: `plan_offline_import`, `apply_offline_import`, `list_import_backups` and `restore_import_backup`. Offline apply requires a closed Steam client, explicit confirmation, a matching SHA-256 plan fingerprint, a verified backup and a recovery journal. The artwork commands persist credentials through the system keyring with a disclosed owner-only file fallback, and persist selections locally for import. `apply_official_artwork` uses the keyless Steam Store provider for an exact title match. `list_compatibility_tools` reads installed Proton and custom compatibility tools; the chosen tool is stored locally with the candidate. The live commands use a loopback-only CDP client and expose no arbitrary evaluation.
 
 Implemented live writes: `create_live_shortcut`, `update_live_shortcut`, `remove_live_shortcut`, `set_live_compatibility`, `reset_live_compatibility` and `apply_live_artwork`. Each requires `confirm: true`, validates the AppID and non-Steam shortcut, writes only that entry, and verifies by read-back where Steam exposes it. The frontend import review flow creates shortcuts sequentially, applies saved artwork with bounded concurrency and reports determinate batch progress; a failed artwork slot does not remove the shortcut. Library loads and rescans restore `In Steam` from the running client.
+
+When Steam is running without a usable debugger, one explicit `Close Steam and import` action calls `close_steam` (graceful SIGTERM, 30-second wait, no force-kill), runs the offline plan automatically, applies saved artwork into the account's `config/grid` folder, and finally calls `launch_steam` only when Steam was running before. There is no second confirmation dialog. The offline import downloads and validates every selected image before writing, points the shortcut `icon` field at `ID_icon`, creates the default logo position file when needed, and reports per-slot artwork results in `OfflineImportOutcome.artwork`.
 
 ## Persistence
 

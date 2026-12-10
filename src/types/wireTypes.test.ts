@@ -10,6 +10,7 @@ describe("wire type contracts", () => {
       startDir: string;
       launchOptions: string;
       compatibilityTool: string;
+      candidateId?: string;
     }>();
 
     const draft: ShortcutDraft = {
@@ -18,6 +19,7 @@ describe("wire type contracts", () => {
       startDir: "/games/Aster",
       launchOptions: "",
       compatibilityTool: "proton_9",
+      candidateId: "candidate-aster",
     };
     expect(draft.compatibilityTool).toBe("proton_9");
   });

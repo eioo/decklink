@@ -10,5 +10,6 @@ export function importDraft(candidate: Candidate): ShortcutDraft {
     launchOptions: candidate.launchOptions,
     compatibilityTool:
       candidate.kind === "windows-pe" ? (candidate.compatibilityTool ?? "") : "",
+    candidateId: candidate.id,
   };
 }

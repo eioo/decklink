@@ -7,6 +7,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::steam::offline_artwork::OfflineArtworkOutcome;
+
 pub(super) const MAX_SHORTCUTS_BYTES: u64 = 16_777_216;
 pub(super) const ABSENT_FINGERPRINT: &str = "absent";
 pub(super) const BACKUP_VERSION: u32 = 1;
@@ -56,6 +58,9 @@ pub struct OfflineShortcutDraft {
     pub launch_options: String,
     #[serde(default)]
     pub compatibility_tool: String,
+    /// Links the draft to its saved artwork selection. Empty means none.
+    #[serde(default)]
+    pub candidate_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +72,8 @@ pub struct PlannedShortcut {
     pub launch_options: String,
     pub stored_executable: String,
     pub app_id: u32,
+    #[serde(default)]
+    pub candidate_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,6 +102,7 @@ pub struct OfflineImportOutcome {
     pub added: Vec<PlannedShortcut>,
     pub skipped: Vec<SkippedShortcut>,
     pub warnings: Vec<String>,
+    pub artwork: Vec<OfflineArtworkOutcome>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -30,6 +30,7 @@ import type {
   OfflineImportPlan,
   ShortcutDraft,
   SteamCatalogStatus,
+  SteamLifecycleOutcome,
   SteamLiveStatus,
   SteamOverview,
   SteamResolution,
@@ -91,6 +92,21 @@ export const api: DeckLinkApi = {
       return (await preview()).getSteamLiveStatus();
     }
     return invoke<SteamLiveStatus>("get_steam_live_status");
+  },
+
+  async closeSteam(confirm: boolean): Promise<SteamLifecycleOutcome> {
+    if (!isTauri()) {
+      return (await preview()).closeSteam(confirm);
+    }
+    return invoke<SteamLifecycleOutcome>("close_steam", { confirm });
+  },
+
+  async launchSteam(confirm: boolean): Promise<void> {
+    if (!isTauri()) {
+      await (await preview()).launchSteam(confirm);
+      return;
+    }
+    await invoke<void>("launch_steam", { confirm });
   },
 
   async listLiveShortcuts(): Promise<LiveShortcutList> {

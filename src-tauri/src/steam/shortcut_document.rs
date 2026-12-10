@@ -15,6 +15,7 @@ pub struct NewShortcut {
     pub launch_options: String,
     pub stored_executable: String,
     pub app_id: u32,
+    pub icon: String,
 }
 
 impl NewShortcut {
@@ -33,7 +34,13 @@ impl NewShortcut {
             launch_options,
             stored_executable,
             app_id,
+            icon: String::new(),
         })
+    }
+
+    pub fn with_icon(mut self, icon: String) -> Self {
+        self.icon = icon;
+        self
     }
 
     pub fn object(&self) -> VdfObject {
@@ -42,7 +49,7 @@ impl NewShortcut {
         object.push("AppName", VdfValue::String(self.name.clone()));
         object.push("Exe", VdfValue::String(self.stored_executable.clone()));
         object.push("StartDir", VdfValue::String(self.start_dir.clone()));
-        object.push("icon", VdfValue::String(String::new()));
+        object.push("icon", VdfValue::String(self.icon.clone()));
         object.push("ShortcutPath", VdfValue::String(String::new()));
         object.push(
             "LaunchOptions",
