@@ -90,7 +90,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q2 — one executable/title identity rule shared by Rust and preview
 - [x] Q3 — define candidate vs installation title precedence
 - [ ] Q4 — decompose `ImportReviewDialog`
-- [ ] Q5 — decompose `offline_import`
+- [x] Q5 — decompose `offline_import`
 - [ ] Q6 — shared dialog shell and focus trap
 - [ ] Q7 — one IPC bridge/fake; lazy-load preview; remove release mocks
 - [ ] Q8 — one owner for scan roots and catalog status; shared async hook
@@ -295,6 +295,16 @@ Suggested split:
 
 The duplicated rollback block then collapses into one helper, and the recovery
 paths become testable without building a full plan.
+
+### Additional findings from Q5
+
+- The post-write verification read still uses `?`: if reading the newly written
+  file fails, `commit()` returns without rolling back, leaving the journal at
+  `prepared` and the written file in place. The split keeps this behavior
+  unchanged; it needs its own fix and regression test.
+- Backup ids are `created_at_ms` + process id. Two commits in the same process
+  within one millisecond reuse the backup directory and overwrite its journal
+  and original file.
 
 ### Q6. Four modal shells and focus traps
 
