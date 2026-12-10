@@ -117,7 +117,7 @@ mod tests {
     use crate::discovery::executable::ExecutableKind;
     use crate::discovery::metadata::ExecutableMetadata;
     use crate::discovery::model::{Confidence, Engine, ExecutableRole};
-    use crate::steam::offline_import::duplicate_reason;
+    use crate::steam::offline_import::{SkipReason, duplicate_reason};
     use crate::steam::shortcut_document::NewShortcut;
     use crate::steam::shortcuts::Shortcut;
 
@@ -271,7 +271,7 @@ mod tests {
                 )],
                 &planned_shortcut("  Aster  ", "c:\\games\\aster\\aster.exe", 99),
             ),
-            Some("already_in_steam")
+            Some(SkipReason::AlreadyInSteam)
         );
 
         let mut candidates = vec![candidate(
@@ -293,7 +293,7 @@ mod tests {
                 )],
                 &planned_shortcut("  Ünïcode Quest  ", "/games/Other/Other.exe", 98,),
             ),
-            Some("name_conflict")
+            Some(SkipReason::NameConflict)
         );
     }
 

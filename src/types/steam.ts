@@ -110,10 +110,23 @@ export type PlannedShortcut = {
   appId: number;
 };
 
+export type SkipReason =
+  | "already_in_steam"
+  | "name_conflict"
+  | "app_id_collision"
+  | "duplicate_in_plan";
+
+export type ImportStatus =
+  | "prepared"
+  | "committed"
+  | "failed"
+  | "needs_recovery"
+  | "restored";
+
 export type OfflineSkippedShortcut = {
   name: string;
   executable: string;
-  reason: string;
+  reason: SkipReason;
 };
 
 export type OfflineImportPlan = {
@@ -136,7 +149,7 @@ export type ImportBackupSummary = {
   id: string;
   createdAtMs: number;
   targetPath: string;
-  status: string;
+  status: ImportStatus;
   hasOriginal: boolean;
 };
 

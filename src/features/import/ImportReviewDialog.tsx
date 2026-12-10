@@ -116,12 +116,19 @@ function offlineDuplicateFor(
   if (!match) {
     return null;
   }
-  const kind: DuplicateKind =
-    match.reason === "already_in_steam"
-      ? "executable"
-      : match.reason === "name_conflict"
-        ? "name"
-        : "conflict";
+  let kind: DuplicateKind;
+  switch (match.reason) {
+    case "already_in_steam":
+      kind = "executable";
+      break;
+    case "name_conflict":
+      kind = "name";
+      break;
+    case "app_id_collision":
+    case "duplicate_in_plan":
+      kind = "conflict";
+      break;
+  }
   return { kind, shortcut: null };
 }
 
