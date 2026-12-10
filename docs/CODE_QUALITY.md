@@ -31,6 +31,23 @@ write race on the cached library, divergent duplicate identity rules between
 Rust and the webview, and per-candidate edits that can be silently overwritten.
 None of them are caught by the current tests.
 
+## Remediation result
+
+The findings in this review have been addressed and merged on `master`:
+
+| Check | Result after remediation |
+| --- | --- |
+| `bun run typecheck` | pass |
+| `bun run lint` | pass |
+| `bun run test` | pass, 28 files / 140 tests |
+| `bun run build` | pass |
+| `cargo test` | pass, 279 tests / 9 ignored |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `cargo fmt --check` | pass |
+
+The remaining notes under each finding record accepted limits or newly found
+follow-ups; they are not open blockers for the listed findings.
+
 ## Earlier-audit claims re-checked
 
 - [x] `useScanRoots` still runs twice: `useLibrary.ts:149` and
