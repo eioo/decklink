@@ -271,6 +271,10 @@ pub async fn list_artwork(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Tauri injects four arguments; keep the existing flat IPC payload"
+)]
 pub async fn apply_official_artwork(
     app: AppHandle,
     state: State<'_, ArtworkState>,
