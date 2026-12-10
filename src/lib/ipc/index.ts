@@ -36,9 +36,17 @@ import type {
   SteamTargetSelection,
 } from "../../types/steam";
 import type { DeckLinkApi } from "./contract";
-import { createMockApi } from "./mock";
 
-const mockApi = createMockApi();
+let previewApi: Promise<DeckLinkApi> | undefined;
+
+/**
+ * Load the browser preview only when it is actually used, so the desktop
+ * bundle does not evaluate or include preview fixtures in its entry chunk.
+ */
+function preview(): Promise<DeckLinkApi> {
+  previewApi ??= import("./mock").then((module) => module.createMockApi());
+  return previewApi;
+}
 
 /**
  * Read-only desktop bridge. The browser preview uses mock data; the desktop
@@ -47,21 +55,21 @@ const mockApi = createMockApi();
 export const api: DeckLinkApi = {
   async getAppInfo(): Promise<AppInfo> {
     if (!isTauri()) {
-      return mockApi.getAppInfo();
+      return (await preview()).getAppInfo();
     }
     return invoke<AppInfo>("get_app_info");
   },
 
   async listLibrary(): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return mockApi.listLibrary();
+      return (await preview()).listLibrary();
     }
     return invoke<LibrarySnapshot>("list_library");
   },
 
   async listSteamTargets(): Promise<SteamOverview> {
     if (!isTauri()) {
-      return mockApi.listSteamTargets();
+      return (await preview()).listSteamTargets();
     }
     return invoke<SteamOverview>("list_steam_targets");
   },
@@ -70,21 +78,21 @@ export const api: DeckLinkApi = {
     target: Pick<SteamTargetSelection, "installationId" | "accountId">,
   ): Promise<SteamOverview> {
     if (!isTauri()) {
-      return mockApi.setSteamTarget(target);
+      return (await preview()).setSteamTarget(target);
     }
     return invoke<SteamOverview>("set_steam_target", { target });
   },
 
   async getSteamLiveStatus(): Promise<SteamLiveStatus> {
     if (!isTauri()) {
-      return mockApi.getSteamLiveStatus();
+      return (await preview()).getSteamLiveStatus();
     }
     return invoke<SteamLiveStatus>("get_steam_live_status");
   },
 
   async listLiveShortcuts(): Promise<LiveShortcutList> {
     if (!isTauri()) {
-      return mockApi.listLiveShortcuts();
+      return (await preview()).listLiveShortcuts();
     }
     return invoke<LiveShortcutList>("list_live_shortcuts");
   },
@@ -94,7 +102,7 @@ export const api: DeckLinkApi = {
     confirm: boolean,
   ): Promise<LiveShortcutWriteResult> {
     if (!isTauri()) {
-      return mockApi.createLiveShortcut(draft, confirm);
+      return (await preview()).createLiveShortcut(draft, confirm);
     }
     return invoke<LiveShortcutWriteResult>("create_live_shortcut", {
       draft: { ...draft, confirm },
@@ -107,7 +115,7 @@ export const api: DeckLinkApi = {
     confirm: boolean,
   ): Promise<LiveArtworkResult> {
     if (!isTauri()) {
-      return mockApi.applyLiveArtwork(candidateId, appId, confirm);
+      return (await preview()).applyLiveArtwork(candidateId, appId, confirm);
     }
     return invoke<LiveArtworkResult>("apply_live_artwork", {
       candidateId,
@@ -120,7 +128,7 @@ export const api: DeckLinkApi = {
     drafts: OfflineShortcutDraft[],
   ): Promise<OfflineImportPlan> {
     if (!isTauri()) {
-      return mockApi.planOfflineImport(drafts);
+      return (await preview()).planOfflineImport(drafts);
     }
     return invoke<OfflineImportPlan>("plan_offline_import", { drafts });
   },
@@ -130,7 +138,7 @@ export const api: DeckLinkApi = {
     confirm: boolean,
   ): Promise<OfflineImportOutcome> {
     if (!isTauri()) {
-      return mockApi.applyOfflineImport(plan, confirm);
+      return (await preview()).applyOfflineImport(plan, confirm);
     }
     return invoke<OfflineImportOutcome>("apply_offline_import", {
       plan,
@@ -140,7 +148,7 @@ export const api: DeckLinkApi = {
 
   async listImportBackups(): Promise<ImportBackupSummary[]> {
     if (!isTauri()) {
-      return mockApi.listImportBackups();
+      return (await preview()).listImportBackups();
     }
     return invoke<ImportBackupSummary[]>("list_import_backups");
   },
@@ -150,7 +158,7 @@ export const api: DeckLinkApi = {
     confirm: boolean,
   ): Promise<ImportBackupSummary> {
     if (!isTauri()) {
-      return mockApi.restoreImportBackup(backupId, confirm);
+      return (await preview()).restoreImportBackup(backupId, confirm);
     }
     return invoke<ImportBackupSummary>("restore_import_backup", {
       backupId,
@@ -160,21 +168,21 @@ export const api: DeckLinkApi = {
 
   async listCompatibilityTools(): Promise<CompatibilityTool[]> {
     if (!isTauri()) {
-      return mockApi.listCompatibilityTools();
+      return (await preview()).listCompatibilityTools();
     }
     return invoke<CompatibilityTool[]>("list_compatibility_tools");
   },
 
   async steamCatalogStatus(): Promise<SteamCatalogStatus> {
     if (!isTauri()) {
-      return mockApi.steamCatalogStatus();
+      return (await preview()).steamCatalogStatus();
     }
     return invoke<SteamCatalogStatus>("steam_catalog_status");
   },
 
   async steamCatalogRefresh(force = false): Promise<SteamCatalogStatus> {
     if (!isTauri()) {
-      return mockApi.steamCatalogRefresh(force);
+      return (await preview()).steamCatalogRefresh(force);
     }
     return invoke<SteamCatalogStatus>("steam_catalog_refresh", { force });
   },
@@ -184,28 +192,28 @@ export const api: DeckLinkApi = {
     gameKey?: string,
   ): Promise<SteamResolution> {
     if (!isTauri()) {
-      return mockApi.steamResolveGame(title, gameKey);
+      return (await preview()).steamResolveGame(title, gameKey);
     }
     return invoke<SteamResolution>("steam_resolve_game", { title, gameKey });
   },
 
   async steamConfirmMatch(gameKey: string, appId: number): Promise<void> {
     if (!isTauri()) {
-      return mockApi.steamConfirmMatch(gameKey, appId);
+      return (await preview()).steamConfirmMatch(gameKey, appId);
     }
     return invoke<void>("steam_confirm_match", { gameKey, appId });
   },
 
   async steamClearMatch(gameKey: string): Promise<void> {
     if (!isTauri()) {
-      return mockApi.steamClearMatch(gameKey);
+      return (await preview()).steamClearMatch(gameKey);
     }
     return invoke<void>("steam_clear_match", { gameKey });
   },
 
   async chooseScanFolder(): Promise<string | null> {
     if (!isTauri()) {
-      return mockApi.chooseScanFolder();
+      return (await preview()).chooseScanFolder();
     }
 
     const selected = await open({
@@ -218,7 +226,7 @@ export const api: DeckLinkApi = {
 
   async chooseExecutable(): Promise<string | null> {
     if (!isTauri()) {
-      return mockApi.chooseExecutable();
+      return (await preview()).chooseExecutable();
     }
 
     const selected = await open({
@@ -231,63 +239,63 @@ export const api: DeckLinkApi = {
 
   async listScanRoots(): Promise<ScanRoot[]> {
     if (!isTauri()) {
-      return mockApi.listScanRoots();
+      return (await preview()).listScanRoots();
     }
     return invoke<ScanRoot[]>("list_scan_roots");
   },
 
   async addScanRoot(path: string): Promise<ScanRoot[]> {
     if (!isTauri()) {
-      return mockApi.addScanRoot(path);
+      return (await preview()).addScanRoot(path);
     }
     return invoke<ScanRoot[]>("add_scan_root", { path });
   },
 
   async removeScanRoot(id: string): Promise<ScanRoot[]> {
     if (!isTauri()) {
-      return mockApi.removeScanRoot(id);
+      return (await preview()).removeScanRoot(id);
     }
     return invoke<ScanRoot[]>("remove_scan_root", { id });
   },
 
   async startScan(rootIds?: string[]): Promise<ScanJob> {
     if (!isTauri()) {
-      return mockApi.startScan(rootIds);
+      return (await preview()).startScan(rootIds);
     }
     return invoke<ScanJob>("start_scan", { rootIds: rootIds ?? null });
   },
 
   async getScanStatus(jobId: string): Promise<ScanJob> {
     if (!isTauri()) {
-      return mockApi.getScanStatus(jobId);
+      return (await preview()).getScanStatus(jobId);
     }
     return invoke<ScanJob>("get_scan_status", { jobId });
   },
 
   async cancelScan(jobId: string): Promise<void> {
     if (!isTauri()) {
-      return mockApi.cancelScan(jobId);
+      return (await preview()).cancelScan(jobId);
     }
     return invoke<void>("cancel_scan", { jobId });
   },
 
   async addManualExecutable(path: string): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return mockApi.addManualExecutable(path);
+      return (await preview()).addManualExecutable(path);
     }
     return invoke<LibrarySnapshot>("add_manual_executable", { path });
   },
 
   async updateCandidate(edit: CandidateEdit): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return mockApi.updateCandidate(edit);
+      return (await preview()).updateCandidate(edit);
     }
     return invoke<LibrarySnapshot>("update_candidate", { edit });
   },
 
   async updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return mockApi.updateInstallation(edit);
+      return (await preview()).updateInstallation(edit);
     }
     return invoke<LibrarySnapshot>("update_installation", { edit });
   },
@@ -296,7 +304,7 @@ export const api: DeckLinkApi = {
     requests: SteamIdentityRequest[],
   ): Promise<SteamIdentityValidation[]> {
     if (!isTauri()) {
-      return mockApi.validateSteamIdentities(requests);
+      return (await preview()).validateSteamIdentities(requests);
     }
     return invoke<SteamIdentityValidation[]>("validate_steam_identities", {
       requests,
@@ -305,14 +313,14 @@ export const api: DeckLinkApi = {
 
   async removeManualCandidate(id: string): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return mockApi.removeManualCandidate(id);
+      return (await preview()).removeManualCandidate(id);
     }
     return invoke<LibrarySnapshot>("remove_manual_candidate", { id });
   },
 
   async getArtworkPreferences(): Promise<ArtworkPreferences> {
     if (!isTauri()) {
-      return mockApi.getArtworkPreferences();
+      return (await preview()).getArtworkPreferences();
     }
     return invoke<ArtworkPreferences>("get_artwork_preferences");
   },
@@ -321,42 +329,42 @@ export const api: DeckLinkApi = {
     source: OfficialArtworkSource,
   ): Promise<ArtworkPreferences> {
     if (!isTauri()) {
-      return mockApi.setOfficialArtworkSource(source);
+      return (await preview()).setOfficialArtworkSource(source);
     }
     return invoke<ArtworkPreferences>("set_official_artwork_source", { source });
   },
 
   async getArtworkKeyStatus(): Promise<ArtworkKeyStatus> {
     if (!isTauri()) {
-      return mockApi.getArtworkKeyStatus();
+      return (await preview()).getArtworkKeyStatus();
     }
     return invoke<ArtworkKeyStatus>("get_artwork_key_status");
   },
 
   async setArtworkKey(key: string): Promise<ArtworkKeyStatus> {
     if (!isTauri()) {
-      return mockApi.setArtworkKey(key);
+      return (await preview()).setArtworkKey(key);
     }
     return invoke<ArtworkKeyStatus>("set_artwork_key", { key });
   },
 
   async clearArtworkKey(): Promise<ArtworkKeyStatus> {
     if (!isTauri()) {
-      return mockApi.clearArtworkKey();
+      return (await preview()).clearArtworkKey();
     }
     return invoke<ArtworkKeyStatus>("clear_artwork_key");
   },
 
   async testArtworkKey(): Promise<void> {
     if (!isTauri()) {
-      return mockApi.testArtworkKey();
+      return (await preview()).testArtworkKey();
     }
     return invoke<void>("test_artwork_key");
   },
 
   async searchArtworkGames(query: string): Promise<ArtworkGame[]> {
     if (!isTauri()) {
-      return mockApi.searchArtworkGames(query);
+      return (await preview()).searchArtworkGames(query);
     }
     return invoke<ArtworkGame[]>("search_artwork_games", { query });
   },
@@ -366,7 +374,7 @@ export const api: DeckLinkApi = {
     category: ArtworkCategory,
   ): Promise<ArtworkAsset[]> {
     if (!isTauri()) {
-      return mockApi.listArtwork(gameId, category);
+      return (await preview()).listArtwork(gameId, category);
     }
     return invoke<ArtworkAsset[]>("list_artwork", { gameId, category });
   },
@@ -376,7 +384,7 @@ export const api: DeckLinkApi = {
     title: string,
   ): Promise<OfficialArtworkOutcome> {
     if (!isTauri()) {
-      return mockApi.applyOfficialArtwork(candidateId, title);
+      return (await preview()).applyOfficialArtwork(candidateId, title);
     }
     return invoke<OfficialArtworkOutcome>("apply_official_artwork", {
       candidateId,
@@ -386,7 +394,7 @@ export const api: DeckLinkApi = {
 
   async listCandidateArtwork(): Promise<CandidateArtwork[]> {
     if (!isTauri()) {
-      return mockApi.listCandidateArtwork();
+      return (await preview()).listCandidateArtwork();
     }
     return invoke<CandidateArtwork[]>("list_candidate_artwork");
   },
@@ -395,7 +403,7 @@ export const api: DeckLinkApi = {
     artwork: CandidateArtwork,
   ): Promise<CandidateArtwork[]> {
     if (!isTauri()) {
-      return mockApi.saveCandidateArtwork(artwork);
+      return (await preview()).saveCandidateArtwork(artwork);
     }
     return invoke<CandidateArtwork[]>("save_candidate_artwork", { artwork });
   },
@@ -404,7 +412,7 @@ export const api: DeckLinkApi = {
     candidateId: string,
   ): Promise<CandidateArtwork[]> {
     if (!isTauri()) {
-      return mockApi.clearCandidateArtwork(candidateId);
+      return (await preview()).clearCandidateArtwork(candidateId);
     }
     return invoke<CandidateArtwork[]>("clear_candidate_artwork", { candidateId });
   },

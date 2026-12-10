@@ -92,7 +92,7 @@ Check an item only when the fix and its regression test are merged.
 - [ ] Q4 — decompose `ImportReviewDialog`
 - [x] Q5 — decompose `offline_import`
 - [ ] Q6 — shared dialog shell and focus trap
-- [ ] Q7 — one IPC bridge/fake; lazy-load preview; remove release mocks
+- [x] Q7 — one IPC bridge/fake; lazy-load preview; remove release mocks
 - [ ] Q8 — one owner for scan roots and catalog status; shared async hook
 - [x] Q9 — stop rebuilding the library for id checks
 - [x] Q10 — cheap target-path resolution
@@ -866,3 +866,20 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
   outside the candidate-confidence scope of Q17 and the webview reads the
   flattened `identityConfidence`, so it was left unchanged. Consolidating it is
   a separate installation-contract change.
+
+### Additional findings from Q7
+
+- **The lazy preview is a separate shipped chunk, not absent from the release.**
+  `index.ts` no longer statically imports `mock.ts`, and the entry bundle no
+  longer contains preview strings, but Vite still emits
+  `dist/assets/mock-*.js` for the dynamic import. Tauri packages that asset with
+  the rest of `dist`, so the desktop app never loads preview data but still
+  ships it. Fully excluding the fixtures needs a build-time preview flag rather
+  than a runtime `isTauri()` branch.
+- **The preview `updateInstallation` still differs from Rust when the preferred
+  target is missing.** Rust synthesizes an unavailable candidate and leaves
+  `recommended_target` unchanged when no preferred target is supplied; the
+  preview neither creates the placeholder nor preserves the previous
+  recommendation. The confirmed Q7 divergences are fixed, but this merge edge
+  remains unmirrored.
+
