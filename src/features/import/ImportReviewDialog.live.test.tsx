@@ -2,93 +2,36 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
-import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
-import type { CandidateArtwork } from "../../types/artwork";
-import type { Candidate } from "../../types/library";
-import type {
-  LiveShortcut,
-  OfflineImportPlan,
-  ShortcutDraft,
-  SteamLiveStatus,
-} from "../../types/steam";
 import { ImportReviewDialog } from "./ImportReviewDialog";
+import {
+  artworkMap,
+  lanternfall,
+  aster,
+  liveShortcutFor,
+} from "./importReviewTestSupport";
 
-function candidate(id: string): Candidate {
-  const value = mockLibrary.candidates.find((item) => item.id === id);
-  if (!value) {
-    throw new Error(`Missing fixture candidate ${id}`);
-  }
-  return value;
-}
-
-const aster = candidate("candidate-aster");
-const lanternfall = candidate("candidate-lanternfall");
-
-function artworkMap(
-  entries: Array<[string, CandidateArtwork]>,
-): ReadonlyMap<string, CandidateArtwork> {
-  return new Map(entries);
-}
-
-const offlineStatus: SteamLiveStatus = {
-  mode: "offline",
-  steamRunning: false,
-  debuggingEnabled: false,
-  endpoint: null,
-  targetTitle: null,
-  capabilities: null,
-  warnings: [],
-  message: "Steam is not running.",
-};
-
-function offlinePlan(
-  drafts: ShortcutDraft[],
-  skipped: OfflineImportPlan["skipped"] = [],
-): OfflineImportPlan {
-  return {
-    targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
-    expectedFingerprint: "offline-plan",
-    shortcuts: drafts.map((draft, index) => ({
-      name: draft.name,
-      executable: draft.executable,
-      startDir: draft.startDir,
-      launchOptions: draft.launchOptions,
-      storedExecutable: `"${draft.executable}"`,
-      appId: 100 + index,
-    })),
-    skipped,
-    warnings: [],
-  };
-}
-
-describe("ImportReviewDialog", () => {
+describe("ImportReviewDialog live import and artwork", () => {
   it("shows saved artwork, duplicates and only imports ready games", async () => {
     const user = userEvent.setup();
     const onImported = vi.fn();
     const onClose = vi.fn();
-    const duplicate: LiveShortcut = {
-      appId: 7,
-      appName: "Aster",
-      executable: aster.executable,
-      storedExecutable: `"${aster.executable}"`,
-      startDir: aster.workingDirectory,
-      launchOptions: "",
-      shortcutPath: "",
-    };
+    const duplicate = liveShortcutFor(aster);
     const createLiveShortcut = vi.fn(async () => ({
       appId: 42,
       verified: true,
       shortcut: null,
       warnings: [],
     }));
-    const applyLiveArtwork = vi.fn(async (_candidateId: string, appId: number) => ({
-      appId,
-      applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
-      failed: [],
-      verified: true,
-      warnings: [],
-    }));
+    const applyLiveArtwork = vi.fn(
+      async (_candidateId: string, appId: number) => ({
+        appId,
+        applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
+        failed: [],
+        verified: true,
+        warnings: [],
+      }),
+    );
 
     render(
       <ImportReviewDialog
@@ -144,103 +87,6 @@ describe("ImportReviewDialog", () => {
     ).not.toHaveLength(0);
     expect(screen.getByText("Added")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("plans and applies an offline import while Steam is closed", async () => {
-    const user = userEvent.setup();
-    const onImported = vi.fn();
-    const planOfflineImport = vi.fn(
-      async (drafts: ShortcutDraft[]) => offlinePlan(drafts),
-    );
-    const applyOfflineImport = vi.fn(async (plan: OfflineImportPlan) => ({
-      backupId: "backup-1",
-      targetPath: plan.targetPath,
-      added: plan.shortcuts,
-      skipped: plan.skipped,
-      warnings: [],
-    }));
-
-    render(
-      <ImportReviewDialog
-        api={createTestApi({
-          getSteamLiveStatus: async () => offlineStatus,
-          planOfflineImport,
-          applyOfflineImport,
-        })}
-        candidates={[aster, lanternfall]}
-        artworkByCandidateId={new Map()}
-        onImported={onImported}
-        onClose={vi.fn()}
-      />,
-    );
-
-    expect(await screen.findByText("Offline import")).toBeInTheDocument();
-    const add = screen.getByRole("button", {
-      name: "Add 2 games to Steam",
-    });
-    await waitFor(() => expect(add).toBeEnabled());
-    await user.click(add);
-
-    await waitFor(() =>
-      expect(applyOfflineImport).toHaveBeenCalledWith(
-        expect.objectContaining({
-          targetPath:
-            "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
-        }),
-        true,
-      ),
-    );
-    expect(onImported).toHaveBeenCalledWith(
-      new Set(["candidate-aster", "candidate-lanternfall"]),
-    );
-    expect(await screen.findByText("Added 2 of 2 games.")).toBeInTheDocument();
-    expect(screen.getAllByText("Added")).toHaveLength(2);
-  });
-
-  it("shows offline duplicate status and only plans new games", async () => {
-    const user = userEvent.setup();
-    const planOfflineImport = vi.fn(
-      async (drafts: ShortcutDraft[]) =>
-        offlinePlan(drafts.filter((draft) => draft.name !== "Aster"), [
-          {
-            name: "Aster",
-            executable: aster.executable,
-            reason: "already_in_steam",
-          },
-        ]),
-    );
-
-    render(
-      <ImportReviewDialog
-        api={createTestApi({
-          getSteamLiveStatus: async () => offlineStatus,
-          planOfflineImport,
-        })}
-        candidates={[aster, lanternfall]}
-        artworkByCandidateId={new Map()}
-        onImported={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
-
-    expect(await screen.findByText("Already in Steam")).toBeInTheDocument();
-    const add = screen.getByRole("button", {
-      name: "Add 1 game to Steam",
-    });
-    await waitFor(() => expect(add).toBeEnabled());
-    await user.click(add);
-
-    await waitFor(() =>
-      expect(planOfflineImport).toHaveBeenLastCalledWith([
-        {
-          name: "Lanternfall",
-          executable: lanternfall.executable,
-          startDir: lanternfall.workingDirectory,
-          launchOptions: "",
-          compatibilityTool: "",
-        },
-      ]),
-    );
   });
 
   it("applies artwork in parallel and shows total progress", async () => {
@@ -359,23 +205,17 @@ describe("ImportReviewDialog", () => {
   it("updates saved artwork on an existing executable match without adding a shortcut", async () => {
     const user = userEvent.setup();
     const onImported = vi.fn();
-    const duplicate: LiveShortcut = {
-      appId: 7,
-      appName: "Aster",
-      executable: aster.executable,
-      storedExecutable: `"${aster.executable}"`,
-      startDir: aster.workingDirectory,
-      launchOptions: "",
-      shortcutPath: "",
-    };
+    const duplicate = liveShortcutFor(aster);
     const createLiveShortcut = vi.fn();
-    const applyLiveArtwork = vi.fn(async (_candidateId: string, appId: number) => ({
-      appId,
-      applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
-      failed: [],
-      verified: true,
-      warnings: [],
-    }));
+    const applyLiveArtwork = vi.fn(
+      async (_candidateId: string, appId: number) => ({
+        appId,
+        applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
+        failed: [],
+        verified: true,
+        warnings: [],
+      }),
+    );
 
     render(
       <ImportReviewDialog
