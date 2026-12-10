@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { App } from "../../app/App";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
 import type { ScanRoot } from "../../types/discovery";
@@ -14,6 +15,35 @@ import {
 import { LibraryScreen } from "./libraryScreenTestSupport";
 
 describe("LibraryScreen live status and scanning", () => {
+  it("uses the same header button to start and cancel a scan", async () => {
+    const user = userEvent.setup();
+    const completed = await createTestApi().startScan([]);
+    const running = { ...completed, state: "running" as const, snapshot: null };
+    let cancelled = false;
+    const cancelScan = vi.fn(async () => {});
+    render(<LibraryScreen api={createTestApi({
+      startScan: async () => running,
+      cancelScan,
+      getScanStatus: async () => cancelled ? { ...completed, state: "cancelled" } : running,
+    })} />);
+
+    await screen.findByRole("article", { name: "Aster" });
+    const button = screen.getByRole("button", { name: "Rescan games" });
+    expect(screen.queryByText("Protected writes")).not.toBeInTheDocument();
+    expect(screen.queryByText("Library ready")).not.toBeInTheDocument();
+    await user.click(button);
+    expect(await screen.findByRole("button", { name: "Cancel scan" })).toBe(button);
+    expect(within(button.closest("header")!).getByText("Scanning…")).toBeVisible();
+    await user.keyboard("{Enter}{Enter}");
+    expect(cancelScan).toHaveBeenCalledExactlyOnceWith(running.jobId);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    cancelled = true;
+    expect(await screen.findByText(/Scan cancelled\./)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Rescan games" })).toBe(button);
+    expect(screen.getByRole("article", { name: "Aster" })).toBeVisible();
+  });
+
   it("restores In Steam status from live shortcuts after loading", async () => {
     const user = userEvent.setup();
     const live = liveShortcutList();
@@ -143,7 +173,7 @@ describe("LibraryScreen live status and scanning", () => {
     const listScanRoots = vi.fn(async () => []);
 
     render(
-      <LibraryScreen
+      <App
         api={createTestApi({
           chooseScanFolder: async () => "/home/deck/More Games",
           listScanRoots,
@@ -155,11 +185,15 @@ describe("LibraryScreen live status and scanning", () => {
     await screen.findByRole("article", { name: "Aster" });
     await waitFor(() => expect(listScanRoots).toHaveBeenCalledTimes(1));
 
-    await user.click(screen.getByRole("button", { name: "Add games" }));
-    await user.click(screen.getByRole("menuitem", { name: "Add folder" }));
+    expect(screen.queryByRole("button", { name: "Find local games" })).not.toBeInTheDocument();
+    const nav = within(screen.getByRole("navigation", { name: "Main" }));
+    await user.click(nav.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Add folder" }));
     await waitFor(() =>
       expect(addScanRoot).toHaveBeenCalledWith("/home/deck/More Games"),
     );
+    expect(await screen.findByText("/home/deck/More Games")).toBeInTheDocument();
+    await user.click(nav.getByRole("button", { name: "Library" }));
     expect(await screen.findByText(/1 scan folder/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Rescan games" }));
@@ -202,14 +236,16 @@ describe("LibraryScreen live status and scanning", () => {
       compatibilityTool: null,
       manual: true,
     };
-    const addManualExecutable = vi.fn(async () => ({
-      ...mockLibrary,
-      candidates: [...mockLibrary.candidates, manual],
-    }));
+    let snapshot = mockLibrary;
+    const addManualExecutable = vi.fn(async () => {
+      snapshot = { ...mockLibrary, candidates: [...mockLibrary.candidates, manual] };
+      return snapshot;
+    });
 
     render(
-      <LibraryScreen
+      <App
         api={createTestApi({
+          listLibrary: async () => snapshot,
           chooseExecutable: async () => manual.executable,
           addManualExecutable,
         })}
@@ -217,18 +253,18 @@ describe("LibraryScreen live status and scanning", () => {
     );
 
     await screen.findByRole("article", { name: "Aster" });
-    await user.click(screen.getByRole("button", { name: "Add games" }));
-    await user.click(screen.getByRole("menuitem", { name: "Add executable" }));
+    const nav = within(screen.getByRole("navigation", { name: "Main" }));
+    await user.click(nav.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Add executable" }));
 
     await waitFor(() =>
       expect(addManualExecutable).toHaveBeenCalledWith(manual.executable),
     );
     expect(
-      await screen.findByRole("heading", { name: "Manual" }),
+      await screen.findByText("Executable added to the library."),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Executable added to the library."),
-    ).toBeInTheDocument();
+    await user.click(nav.getByRole("button", { name: "Library" }));
+    expect(await screen.findByRole("heading", { name: "Manual" })).toBeVisible();
   });
 
   it("dismisses a scan roots failure without opening the folder picker", async () => {

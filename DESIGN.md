@@ -195,8 +195,8 @@ not shadows. Every state is named with text, not colour alone.
 The shell is a full-height flex layout inside a frameless transparent window
 with a 12px outer radius: a 56px global header with the symbol-and-wordmark
 lockup, Steam connection state and close action; a 56px icon navigation rail; a compact
-library header and toolbar; an independently scrolling shelf; a persistent 44px
-status rail and, when a game is open, a 328px inspector. Browsing is the default
+library header and toolbar; an independently scrolling shelf; and, when a game
+is open, a 328px inspector. Browsing is the default
 activity. Import review, artwork selection and detection diagnostics are
 contextual. Selection mode is explicit and adds its own footer only while it is
 active. The primary composition is 1280×800; the Tauri window minimum is
@@ -232,15 +232,14 @@ This document is the usage contract; it does not introduce a second palette.
   edit controls on browsing cards.
 - A 328px inspector for launch target, compatibility, artwork, properties,
   detection evidence and manual removal.
-- A persistent, non-overlapping 44px status rail for writes, scans and catalog
-  work.
+- Contextual scan and catalog feedback in the Library header, with no idle footer.
 - A deterministic fallback cover: a neutral title-hash surface with an inline
   SVG motif, visibly different from loading art.
 - Portrait cover art from a confirmed SteamGridDB or Steam Store selection.
 - A verified local Steam catalog that resolves titles before official artwork,
   with real download progress rather than a simulated percentage. The cached
   library is visible immediately; catalog work and startup scanning stay in the
-  background and report in the status rail.
+  background and report in the Library header.
 - Sentence case throughout; no tracked uppercase labels.
 - 40px controls and visible 40×40 targets; no hover-only actions.
 
@@ -400,25 +399,27 @@ tone; the content uses window ground. The rail has a single right border. Below
 768px it becomes a 48px top navigation bar with visible labels.
 
 The main column contains the compact library header, the toolbar, an
-independently scrollable content area and a 44px status rail. The library header
+independently scrollable content area. The library header
 carries the page title, real game count and scan-folder count, then `Select games`
-or `Cancel selection`, a `Rescan` action and an `Add games` menu with folder and
-executable actions. The toolbar keeps search and the four status filters together in one left-hand
+or `Exit selection`, and a `Rescan` action. Settings owns approved folders and
+manual executable setup. The toolbar keeps search, status, and artwork filters together in one left-hand
 cluster, with sort, density, the grid/list switch and the overflow menu in a
-right-hand cluster. Scan cancellation and progress stay in the status rail.
+right-hand cluster. Scan progress and cancellation live in the header.
 When the two clusters wrap to separate lines they keep a 20px vertical gap;
 controls never shrink below 40px.
 
-At 1100px and wider, opening a game adds a 328px right inspector with its own
-header, scroll region and footer; the grid keeps its scroll position. Below
-1100px the inspector becomes an overlay drawer above the content, with the same
-width and a single elevation shadow. It is not a nested modal.
+Game details opens a right-hand drawer above the shelf so grid and list geometry
+and scroll position stay fixed. The drawer uses the shared dialog focus and
+dismissal behavior, with a close button and its own scroll region. The display
+name is always editable. Artwork is the first disclosure and starts open;
+launch settings and detection details start closed. The save footer appears
+only for pending edits.
 
 The library grid uses `repeat(auto-fill, minmax(...))` with 16px column gaps and
 20px row gaps. Density sets the minimum card width: 144px compact, 196px normal
 and 220px large. Normal density is tuned to show five covers at the primary
 1280×800 composition and four at the 960×600 window minimum, with the inspector
-closed. With the inspector open, four or five remain reasonable. Covers keep a
+closed. The drawer does not change the cover count. Covers keep a
 2:3 aspect ratio and the title block never collapses. List mode uses 64px rows
 with a 36px thumbnail, title, status and, at wide widths, the relative path.
 
@@ -434,7 +435,7 @@ inspector is 328px, with 300–340px acceptable.
   page padding is 16px, rising to 24px at `md`.
 - Controls are 40px high by default; compact buttons are 36px. Selection and
   edit targets are at least 40×40px; the navigation rail uses 44×44px targets.
-  The status rail is 44px and the selection footer at least 64px.
+  The selection footer is at least 64px.
 - Library content caps at 1500px, Settings at 768px, the inspector at 328px,
   the artwork picker at 672px, import review at 640px and the Steam match
   chooser at 480px.
@@ -443,7 +444,7 @@ inspector is 328px, with 300–340px acceptable.
 
 ### Scrolling
 
-The header, library header, toolbar, inspector header and status rail do not
+The header, library header, toolbar and inspector header do not
 scroll with content. The shelf and the inspector body scroll independently.
 Scrollbars are thin (10px), with a transparent track, a `line` thumb with an 8px
 radius and a `lineHover` thumb on hover. The caret and text-selection tint use
@@ -453,9 +454,9 @@ the accent; text selection is accent at 32% with primary text.
 
 | Width | Behavior |
 | --- | --- |
-| 1280×800 (primary) | 56px header, 56px rail, five normal-density covers, inspector docks at 328px when open |
+| 1280×800 (primary) | 56px header, 56px rail, five normal-density covers, right overlay drawer |
 | 960×600 (window minimum) | 56px rail, four covers, library header and toolbar wrap |
-| 768–1099px | rail remains; inspector becomes an overlay drawer; toolbar wraps before clipping |
+| 768–1099px | rail remains; toolbar wraps before clipping |
 | below 768px | rail becomes a 48px top navigation bar with visible labels; inspector remains an overlay drawer |
 | below 640px | search becomes full width; secondary detail text and the hidden-selection warning may collapse; controls stay at 40px and wrap |
 
@@ -464,7 +465,7 @@ the accent; text selection is accent at 32% with primary text.
 The shipping target is Steam Deck Desktop Mode at 1280×800 logical pixels with
 mouse, touch and keyboard. The layout keeps five covers visible at normal
 density, 40px targets, a frameless window shell and no hover-only actions. The
-status rail and selection footer stay in normal flow, and content scrolls
+selection footer stays in normal flow, and content scrolls
 independently so action bands remain reachable.
 
 Gamepad navigation is not implemented. Do not describe the app as
@@ -473,9 +474,8 @@ in WebKit on real hardware.
 
 ### Named Rules
 
-**The Rail Owns the Edge Rule.** Write protection, scan progress, warnings and
-catalog work live in the bottom status rail. The rail is in normal flow and
-never floats over content. It does not carry bulk selection controls.
+**Contextual Status Rule.** Scan progress, warnings and catalog work live in
+the Library header. Steam write safeguards are explained in import review.
 
 **The Selection Is Explicit Rule.** Browsing cards show no checkboxes. Entering
 selection mode reveals a 28px rounded checkbox at the card's top-left without a
@@ -493,7 +493,7 @@ to keep a row from wrapping.
 ## Elevation & Depth
 
 The system is flat at rest. Depth comes from tonal layering and 1px borders:
-window → surface → raised, with sunken wells for search, the status rail, the
+window → surface → raised, with sunken wells for search, the
 inspector hero and the fallback cover. There are no glows, coloured halos or
 persistent zero-offset shadows.
 
@@ -506,7 +506,7 @@ no backdrop blur.
 
 - **Dialog** (`0 18px 48px rgba(0, 0, 0, 0.5)`): Artwork picker, import review and
   Steam match dialogs.
-- **Menu** (`0 14px 36px rgba(0, 0, 0, 0.45)`): Transient `Add games` and
+- **Menu** (`0 14px 36px rgba(0, 0, 0, 0.45)`): Transient Library and
   overflow menus.
 - **Overlay inspector** (`0 18px 48px rgba(0, 0, 0, 0.5)`): The 328px inspector
   only when it becomes a drawer below 1100px.
@@ -565,16 +565,18 @@ borders, add inner frames or stack a border on a border to create emphasis.
 ### Library Header and Toolbar
 
 - **Library header:** page title at 27px, then real game count and scan-folder
-  count. Actions are 40px and wrap. `Select games` enters selection mode;
-  `Cancel selection` leaves it. A 40×40 icon-only `Rescan` starts a scan and is
-  disabled while scanning or without an approved folder. `Add games` is a
-  primary menu with `Add folder` and `Add executable`. The toolbar overflow menu
-  holds `Discovery report` and `Show helpers`; scan progress and cancellation
-  stay in the status rail.
-- **Toolbar:** 40px search and the filters `All games`, `Not imported`, `In
-  Steam` and `Needs attention` form one left cluster; sort (`Name A–Z`, `Name
+count. Actions are 40px and wrap. `Select games` enters selection mode;
+  `Exit selection` or Escape clears the selection and returns to browsing. A 40×40 icon-only `Rescan` starts a scan and is
+  replaced by Cancel scan while scanning and disabled without an approved folder.
+  The toolbar overflow menu
+  holds `Discovery report` and `Show helpers`. The scan button becomes
+  `Cancel scan` in place while scanning, with progress in the Library header.
+- **Toolbar:** 40px search, a status select (`All games`, `Not imported`, `In
+  Steam`, `Steam name conflict`), and a `Missing artwork` toggle
+  form one left cluster. Artwork and status filters compose with search; the
+  artwork toggle matches games with no artwork saved in DeckLink. Sort (`Name A–Z`, `Name
   Z–A`, `Status`), density (`Compact`, `Normal`, `Large`), the grid/list switch and an
-  overflow menu. A filtered view states `N shown`. The row wraps; it never
+  overflow menu. The result count always states `N shown`. The row wraps; it never
   scrolls horizontally or clips controls.
 - **Density:** 144px, 196px and 220px minimum card widths. The preference is
   saved locally.
@@ -587,13 +589,13 @@ secondary actions.
 - **Shape:** 40px high, 6px radius, 13px medium text, 16px icon, 8px gap. The
   compact size is 36px high with 12px text.
 - **Primary:** Orbit blue fill, accent-ink text, 16px horizontal padding. One per
-  region: `Add games`, `Add folder` in an empty state, `Add to Steam`, `Manage
+  region: `Open Settings` in an empty state, `Review Steam import`, `Manage
   shortcut`, `Review in Steam` or `Review import`.
 - **Secondary:** transparent with a 1px hairline border and muted text; hover
   raises the surface. Used for `Select games`, the icon-only `Rescan`, `Select
-  visible`, `Select unimported`, `Apply official artwork` and `Choose artwork`.
+  all shown`, `Deselect shown`, `Apply official artwork` and `Choose artwork`.
 - **Ghost:** transparent with muted text; hover raises the surface. Used for
-  `Cancel`, `Close`, `Clear`, `Deselect visible`, `Show helpers` and menu items.
+  `Cancel`, `Close`, `Clear`, `Deselect all`, `Show helpers` and menu items.
 - **Danger:** transparent with red text; hover adds a danger tint. Used for
   `Cancel scan` and the confirmed manual removal.
 - **Icon-only:** 40×40px with a centered 16px icon for overflow, close and
@@ -696,37 +698,37 @@ secondary actions.
 
 - **Geometry:** 328px wide (300–340 acceptable), surface ground, single left
   border, full height under the global header. Header, scrollable body and
-  footer are separate bands. At 1100px and below it becomes a fixed overlay
-  drawer on the right, with the same width capped by the viewport, top offset
-  below the header, z-index above content and the single drawer shadow.
+  footer are separate bands. The fixed right drawer is capped by the viewport
+  and sits below the global header without changing shelf geometry.
 - **Header:** `Game details` label and a 40px close button. Escape closes.
   Closing returns focus to the originating card and preserves the shelf scroll
   position.
-- **Hero and title:** a 144px hero from saved hero, landscape or portrait art,
+- **Hero and title:** a 112px hero from saved hero, landscape or portrait art,
   falling back to a cover-tone ground with a controller motif. The full title is
-  22px and wraps; below it sits the same status line as the card.
-- **Primary action:** `Add to Steam` for a new game, `Manage shortcut` for an
+  shown as an editable Display name field, followed by the card's status line.
+- **Primary action:** `Review Steam import` for a new game, `Manage shortcut` for an
   existing one, `Review in Steam` for a name conflict. It opens the existing
   import review workflow and never writes on click. An unavailable executable
   shows a disabled `Executable unavailable` action.
 - **Existing shortcut:** when a shortcut match exists, a quiet sunken row names
   it and its App ID.
-- **Launch target:** a 40px select when the installation has alternatives, the
-  full executable path in monospace and a note that the choice updates the
-  executable used for import. The choice is saved through the existing
-  installation update.
+- **Launch target:** a 40px select only when the installation has alternatives.
+  The choice is saved through the existing installation update. Full paths and
+  compatibility are in the Launch settings disclosure.
 - **Compatibility:** Windows executables only. A 40px select lists the real
   installed Proton builds and custom tools, plus `Steam default`. A saved tool
   that is no longer installed remains visible as `Saved (id)` instead of being
   silently substituted. The value is saved with the game and applied when the
   shortcut is imported.
-- **Artwork:** an 84×126 portrait preview or neutral slot, source and selected
-  image count, then `Choose artwork`, `Use official artwork` and `Delete
-  artwork`. Choosing opens the artwork picker. Official artwork uses the
-  configured source and may open the Steam match chooser. Deletion removes the
-  local selection only. The panel notes `Saved locally; not written to Steam.`
-- **Game properties:** display name, executable, working directory and launch
-  arguments. Paths use monospace. Edits are draft values until `Save changes`;
+- **Artwork:** shows saved image count and source, then `Use official artwork`
+  and `Use SteamGridDB`. Official artwork uses the configured source and always
+  opens the match chooser when using Steam. `Use SteamGridDB` opens the picker. `View saved
+  artwork` opens a read-only dialog with a full-width hero and a proportioned
+  grid: the wide cover gets the most width in the second row, while portrait,
+  logo and icon use their own aspect ratios. Images fit without cropping; unset
+  slots are labeled. `Delete artwork` removes the local selection only.
+- **Launch settings:** executable, working directory, launch arguments and
+  compatibility. Paths use monospace. Rename and launch settings are drafts until `Save changes`;
   the inspector footer has `Close` and `Save changes`. Saving reuses the
   existing candidate/installation save semantics. Do not present unsaved values
   as already applied.
@@ -744,37 +746,43 @@ secondary actions.
 
 ### Selection Footer
 
+`Review import` and `Apply official artwork` stay in the Library header across
+filters and selection mode. Review uses selected games in selection mode and
+eligible shown games in browse mode. Artwork opens a scope confirmation with
+radio options and game counts: selected games (default if available), games
+with no artwork saved (default otherwise), and all games (may replace saved
+artwork). Global options ignore search and filters. No changes are made in Steam.
+
 - **When:** only while selection mode is active. It replaces the browsing
-  silence with one contextual footer and is not part of the status rail.
+  silence with one contextual footer.
 - **Shape:** at least 64px high, surface ground, 1px top border, 16px horizontal
   padding rising to 24px at `md`. Controls are at least 40px high.
 - **Left:** `N games selected` with tabular numerals and `aria-live="polite"`,
-  then `Select visible` / `Deselect visible`, `Select unimported` and `Clear`.
-  `Select visible` acts on the current filtered result; `Select unimported`
-  targets every selectable game that is not already in Steam.
+  then `Select all shown` / `Deselect shown` for eligible games matching the
+  current search and filter. `Deselect all` clears the entire selection,
+  including hidden games, without leaving selection mode.
 - **Hidden warning:** when selected games are filtered out, a warning icon and
   amber text state `N selected games are hidden by filters`, with a `Show all`
   action that resets search and filters without discarding selection.
-- **Right:** `Apply official artwork` when a selection exists, `Cancel` to leave
-  selection mode and primary `Review import`. Review import is disabled with no
-  selection or while saved artwork is loading. Bulk artwork reports how many
-  games were applied, which needed a Steam match and which failed.
+- **Header actions:** Review import opens the existing preview, never writes on
+  click, and is disabled in selection mode until a game is selected. Bulk
+  artwork reports successes, ambiguous matches and failures.
 
-### Status Rail
+### Library Header Status
 
-- **Shape:** full-width, 44px high, sunken background, 1px top border and 11px
-  text. Horizontal padding is 16px, rising to 24px at `md`.
-- **Left:** shield icon and `Protected writes`, hidden below `sm`.
-- **Middle:** scan counts, the latest notice, warnings or the last scan time.
+Reserve one status line so scan startup, progress and completion never change
+the shelf's vertical position. Keep the prior notice until the scan starts.
+
+- **Content:** scan counts, the latest notice and warnings. No idle `Library ready`
+  or `Protected writes` labels.
   Warnings are amber and may sit beside the notice without replacing it. Scan
   progress reports folder, file and candidate counts, never a fake percentage,
-  with `Cancel scan` while active. A compact `Catalog` status reports the
+  with `Cancel scan` in the rescan button while active. Catalog status reports the
   cached-catalog opening, update check, download percentage or received bytes,
-  and preparation. A failed update offers `Retry`; it never blocks the library
+  and preparation. A failed update offers `Retry catalog`; it never blocks the library
   or shortcut-only use.
-- **No bulk controls:** the status rail does not carry selection counts,
-  `Apply official artwork` or `Review import`.
-- **Live regions:** the message and catalog status use `aria-live="polite"`.
+- **Live regions:** announce scan milestones and catalog phases politely without
+  announcing each progress count.
 
 ### Artwork Picker Dialog
 
@@ -799,13 +807,17 @@ secondary actions.
 - **Shape:** 480px maximum width, raised ground, 8px radius, 1px border and the
   same dialog shadow. It opens above the inspector and reuses the dialog
   overlay.
-- **Purpose:** when the Steam catalog finds more than one credible match, the
-  user confirms the exact store entry. Nothing is saved until a candidate is
-  chosen.
+- **Purpose:** confirm the exact Steam entry, even when there is one suggestion
+  or a previously saved match. Search again to correct a match. Nothing is saved
+  until a candidate is chosen. `Also update game name` is checked by default,
+  uses the Library's square checkmark style, and updates only DeckLink's display
+  name, not the Steam shortcut. Uncheck it to keep the current name.
+  A successful name change briefly highlights the display-name field without
+  adding a visible message. The highlight respects reduced motion.
 - **Rows:** each candidate is a 40px-minimum full-width button with the game
   name, the reason it matched and its App ID. Up to five candidates are shown.
   `Cancel` closes the chooser without changing the saved artwork.
-- **Focus:** the first candidate receives focus; Tab is trapped; Escape cancels.
+- **Focus:** the search field receives focus; Tab is trapped; Escape cancels.
   Confirming sets the saved Steam match and retries official artwork once.
 
 ### Import Review Dialog
@@ -866,7 +878,7 @@ secondary actions.
 ### Catalog Status
 
 - **When:** while the cached catalog opens, updates, downloads, prepares or
-  fails. Once it is ready, the status rail drops the catalog entry and Settings
+  fails. Once it is ready, the Library header drops the catalog entry and Settings
   keeps the verified count and last-check time. The cached library is rendered
   immediately on launch while the prepared catalog index opens and a background
   scan refreshes discovered games. No modal blocks the library, and there is no
@@ -876,11 +888,10 @@ secondary actions.
   download and its declared total. If the total is unknown, only received bytes
   are shown. The preparing phase reports its own label. No fake percentage is
   used.
-- **Actions:** a failed catalog update offers `Retry` beside the status. The
+- **Actions:** a failed catalog update offers `Retry catalog` beside the status. The
   library remains usable; exact-title Steam Store search still covers official
   artwork while the catalog is unavailable.
-- **Space:** the catalog status hides below `md` to keep the 960px status rail
-  legible. Scan progress remains available.
+- **Space:** status messages wrap within the Library header at narrow sizes.
 
 ### Settings Rows
 
@@ -896,7 +907,7 @@ secondary actions.
 - Scan roots use one divided surface with a destructive `Remove` action per row.
 - The Steam catalog row shows the cached game count and last-check time with a
   `Refresh now` action. While refreshing it shows the same real progress track
-  as the status rail. It never presents an unverified count as ready.
+  underlying counts as the Library header. It never presents an unverified count as ready.
 - Official artwork source uses a 40px select with `Steam Store (default)` and
   `SteamGridDB`. The helper text explains the source and that Steam Store needs
   no key.
@@ -926,7 +937,7 @@ secondary actions.
   13px title, 12px muted message and a danger `Try again` action. Errors name the
   problem and offer recovery; they do not become generic.
 - **Inline errors:** compact danger-tinted rows inside the inspector or settings.
-  They never replace the persistent status rail.
+  They remain separate from header notices.
 
 ### Interaction States
 
@@ -969,16 +980,15 @@ secondary actions.
 - **Do** keep the 56px header, 56px rail and frameless window shell.
 - **Do** keep the 196px normal-density minimum and show five covers at 1280px and
   four at 960px.
-- **Do** keep the inspector at 328px, docked at wide widths and an overlay drawer
-  below 1100px.
-- **Do** keep the status rail in normal flow and consolidate write protection,
-  scan and catalog state there.
+- **Do** keep the inspector in a 328px overlay drawer so opening it never reflows
+  the shelf.
+- **Do** keep scan and catalog state in the Library header.
 - **Do** use sentence case, a reserved two-line title block and one quiet status
   line per card.
 - **Do** use explicit selection mode with checkboxes and the contextual footer
   only while it is active.
 - **Do** keep selection and edit targets at 40×40px, buttons and inputs at 40px,
-  compact controls at 36px, the status rail at 44px and the selection footer at
+  compact controls at 36px and the selection footer at
   64px.
 - **Do** use the deterministic neutral fallback with its inline SVG motif when no
   artwork is selected or an image fails to load; selected portrait artwork
@@ -1001,9 +1011,7 @@ secondary actions.
   Recommended labels or executable pickers on library cards.
 - **Don't** use full paths, confidence labels or reason chips on browsing cards.
 - **Don't** use colour alone to communicate status.
-- **Don't** float the status rail over content or hide recovery actions.
-- **Don't** put bulk selection controls in the status rail or show the selection
-  footer outside selection mode.
+- **Don't** hide recovery actions or show the selection footer outside selection mode.
 - **Don't** repeat the write-protection notice in the header, rail and every
   panel.
 - **Don't** fake window controls or imply that this build writes to Steam without

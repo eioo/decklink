@@ -67,9 +67,14 @@ describe("LibraryScreen browsing and selection", () => {
 
     await screen.findByRole("article", { name: "Aster" });
     await user.click(screen.getByRole("button", { name: "Select games" }));
-    await user.click(screen.getByRole("button", { name: "Select visible" }));
+    expect(screen.getByRole("button", { name: "Exit selection" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Select all shown" }));
 
     expect(screen.getByText("6 games selected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Deselect all" }));
+    expect(screen.getByText("0 games selected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Exit selection" }));
+    expect(screen.getByRole("button", { name: "Select games" })).toHaveFocus();
   });
 
   it("keeps selected games when filters hide them and offers a reset", async () => {
@@ -89,9 +94,17 @@ describe("LibraryScreen browsing and selection", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("1 game selected")).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: "Select all shown" }));
+    expect(screen.getByText("2 games selected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Deselect shown" }));
+    expect(screen.getByText("1 game selected")).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Show all" }));
     expect(screen.getByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(screen.getByText("1 game selected")).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox", { name: "Search library" }), "lanternfall");
+    await user.click(screen.getByRole("button", { name: "Deselect all" }));
+    expect(screen.getByText("0 games selected")).toBeInTheDocument();
   });
 
   it("leaves selection mode with Escape", async () => {
@@ -163,7 +176,7 @@ describe("LibraryScreen browsing and selection", () => {
       within(card).getByRole("button", { name: "Open details for Aster" }),
     );
 
-    const inspector = screen.getByRole("complementary", {
+    const inspector = screen.getByRole("dialog", {
       name: "Game details",
     });
     const target = within(inspector).getByLabelText(
@@ -185,8 +198,8 @@ describe("LibraryScreen browsing and selection", () => {
     );
     expect(
       await within(
-        screen.getByRole("complementary", { name: "Game details" }),
-      ).findByRole("heading", { name: "Aster Alt Test" }),
+        screen.getByRole("dialog", { name: "Game details" }),
+      ).findByDisplayValue("Aster Alt Test"),
     ).toBeInTheDocument();
   });
 
@@ -228,7 +241,7 @@ describe("LibraryScreen browsing and selection", () => {
     await user.click(
       within(card).getByRole("button", { name: "Open details for Aster" }),
     );
-    const inspector = screen.getByRole("complementary", {
+    const inspector = screen.getByRole("dialog", {
       name: "Game details",
     });
     await user.selectOptions(
@@ -311,7 +324,7 @@ describe("LibraryScreen browsing and selection", () => {
     await user.click(
       within(card).getByRole("button", { name: "Open details for Aster" }),
     );
-    const inspector = screen.getByRole("complementary", {
+    const inspector = screen.getByRole("dialog", {
       name: "Game details",
     });
     const target = within(inspector).getByLabelText(
@@ -322,7 +335,7 @@ describe("LibraryScreen browsing and selection", () => {
     expect(await screen.findByText("Steam is read-only")).toBeInTheDocument();
     expect(
       within(
-        screen.getByRole("complementary", { name: "Game details" }),
+        screen.getByRole("dialog", { name: "Game details" }),
       ).getByLabelText("Launch target"),
     ).toHaveValue("candidate-aster");
   });
@@ -370,8 +383,8 @@ describe("LibraryScreen browsing and selection", () => {
     );
     expect(
       await within(
-        screen.getByRole("complementary", { name: "Game details" }),
-      ).findByRole("heading", { name: "Aster Alt Retry" }),
+        screen.getByRole("dialog", { name: "Game details" }),
+      ).findByDisplayValue("Aster Alt Retry"),
     ).toBeInTheDocument();
   });
 });

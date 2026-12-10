@@ -48,7 +48,7 @@ export const libraryStatusMeta: Record<
     description: "Already exists as a non-Steam shortcut",
   },
   conflict: {
-    label: "Needs review",
+    label: "Steam name conflict",
     tone: "text-warning",
     description:
       "A Steam shortcut already uses this display name; review the title before import",

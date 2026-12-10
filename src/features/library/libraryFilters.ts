@@ -1,6 +1,7 @@
+import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
 
-export type LibraryFilter = "all" | "new" | "in-steam" | "attention";
+export type LibraryFilter = "all" | "new" | "in-steam" | "conflict";
 
 export const libraryFilters: ReadonlyArray<{
   id: LibraryFilter;
@@ -9,8 +10,12 @@ export const libraryFilters: ReadonlyArray<{
   { id: "all", label: "All games" },
   { id: "new", label: "Not imported" },
   { id: "in-steam", label: "In Steam" },
-  { id: "attention", label: "Needs attention" },
+  { id: "conflict", label: "Steam name conflict" },
 ];
+
+export function hasNoSavedArtwork(artwork: CandidateArtwork | undefined): boolean {
+  return !artwork?.choices.length;
+}
 
 export function isSelectable(candidate: Candidate): boolean {
   return candidate.status === "discovered";
@@ -25,12 +30,8 @@ export function matchesLibraryFilter(
       return true;
     case "new":
       return isSelectable(candidate);
-    case "in-steam":
-      return candidate.status === "in-steam";
-    case "attention":
-      return (
-        candidate.status === "conflict" || candidate.status === "unavailable"
-      );
+    default:
+      return candidate.status === filter;
   }
 }
 

@@ -75,7 +75,7 @@ export function useLibrarySelection(
     setSelected(new Set());
   }
 
-  function selectVisible() {
+  function toggleVisibleSelection() {
     setSelected((previous) => {
       const next = new Set(previous);
       for (const candidate of visibleSelectable) {
@@ -89,14 +89,6 @@ export function useLibrarySelection(
     });
   }
 
-  function selectUnimported() {
-    setSelected(
-      new Set(
-        candidates.filter(isSelectable).map((candidate) => candidate.id),
-      ),
-    );
-  }
-
   return {
     selectionMode,
     setSelectionMode,
@@ -108,8 +100,7 @@ export function useLibrarySelection(
     allVisibleSelected,
     toggle,
     cancelSelectionMode,
-    selectVisible,
-    selectUnimported,
+    toggleVisibleSelection,
     clearSelection: () => setSelected(new Set()),
   };
 }

@@ -185,6 +185,7 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
   const [state, setState] = useState<LibraryState>(initialState);
   const [reloadToken, setReloadToken] = useState(0);
   const [job, setJob] = useState<ScanJob | null>(null);
+  const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -329,14 +330,14 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
           return;
         }
 
-        setJob(status);
-
         if (status.state === "running") {
+          setJob(status);
           timer = window.setTimeout(poll, 500);
           return;
         }
 
         await applyScanStatus(status);
+        if (active) setJob(status);
       } catch (error) {
         if (active) {
           setScanError(errorMessage(error, "Could not read scan progress."));
@@ -377,18 +378,11 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
     [applyLiveStatus],
   );
 
-  const addExecutable = useCallback(
-    async (path: string) => {
-      const library = await api.addManualExecutable(path);
-      applyLibrary(library, "Executable added to the library.");
-    },
-    [api, applyLibrary],
-  );
-
   const saveCandidate = useCallback(
     async (edit: CandidateEdit) => {
       const library = await api.updateCandidate(edit);
       applyLibrary(library, `Saved ${edit.title.trim()}.`);
+      return library.candidates.find((candidate) => candidate.id === edit.id);
     },
     [api, applyLibrary],
   );
@@ -434,7 +428,7 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
     }
 
     setScanError(null);
-    setNotice(null);
+    setCancellingJobId(null);
     try {
       const started = await api.startScan(roots.roots.map((root) => root.id));
       setJob(started);
@@ -447,16 +441,17 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
   }, [api, applyScanStatus, roots.roots]);
 
   const cancelScan = useCallback(async () => {
-    if (!job || job.state !== "running") {
+    if (!job || job.state !== "running" || cancellingJobId === job.jobId) {
       return;
     }
+    setCancellingJobId(job.jobId);
     try {
       await api.cancelScan(job.jobId);
-      setNotice("Cancelling scan…");
     } catch (error) {
+      setCancellingJobId((current) => current === job.jobId ? null : current);
       setScanError(errorMessage(error, "Could not cancel the scan."));
     }
-  }, [api, job]);
+  }, [api, cancellingJobId, job]);
 
   const scanning = job?.state === "running";
 
@@ -473,13 +468,13 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
     reloadRoots: roots.reload,
     startScan,
     cancelScan,
-    addExecutable,
     saveCandidate,
     saveInstallation,
     validateInstallations,
     removeManualCandidate,
     markImported,
     scanning,
+    cancellingScan: scanning && cancellingJobId === job.jobId,
     progress: job?.progress ?? null,
     scanError,
     notice,

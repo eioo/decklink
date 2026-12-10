@@ -72,4 +72,4 @@ export type ArtworkKeyStatus = {
 
 export type OfficialArtworkOutcome =
   | { kind: "applied"; artworks: CandidateArtwork[] }
-  | { kind: "needsMatch"; candidates: SteamCandidate[] };
+  | { kind: "needsMatch"; candidates: SteamCandidate[]; error?: string };

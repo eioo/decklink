@@ -28,8 +28,7 @@ type LibraryShelfProps = {
   artworkLoading: boolean;
   onOpen: (candidate: Candidate) => void;
   onToggle: (candidate: Candidate) => void;
-  onAddFolder: () => void;
-  onAddExecutable: () => void;
+  onOpenSettings?: () => void;
   onRescan: () => void;
   onResetFilters: () => void;
 };
@@ -69,8 +68,7 @@ export function LibraryShelf({
   artworkLoading,
   onOpen,
   onToggle,
-  onAddFolder,
-  onAddExecutable,
+  onOpenSettings,
   onRescan,
   onResetFilters,
 }: LibraryShelfProps) {
@@ -95,32 +93,25 @@ export function LibraryShelf({
           }
           description={
             rootsCount === 0
-              ? "Choose a folder you own. DeckLink looks for Windows .exe and Linux executables and never runs them."
-              : "The approved folders did not contain a readable Windows or Linux executable. Add another folder or choose an executable manually."
+              ? "Add a games folder or an individual executable in Settings. DeckLink never runs discovered files."
+              : "No readable games were found. Rescan or add another folder or executable in Settings."
           }
           icon={rootsCount === 0 ? "folder" : "search"}
           action={
-            rootsCount === 0 ? (
-              <>
-                <Button variant="primary" onClick={onAddFolder}>
-                  <Icon name="folder" className="size-[18px]" />
-                  Add folder
+            <>
+              {rootsCount > 0 ? (
+                <Button variant="primary" onClick={onRescan} disabled={scanning}>
+                  <Icon name="refresh" className="size-[18px]" />
+                  Rescan games
                 </Button>
-                <Button variant="secondary" onClick={onAddExecutable}>
-                  <Icon name="file-plus" className="size-[18px]" />
-                  Add executable
+              ) : null}
+              {onOpenSettings ? (
+                <Button variant={rootsCount === 0 ? "primary" : "secondary"} onClick={onOpenSettings}>
+                  <Icon name="settings" className="size-[18px]" />
+                  Open Settings
                 </Button>
-              </>
-            ) : (
-              <Button
-                variant="primary"
-                onClick={onRescan}
-                disabled={scanning}
-              >
-                <Icon name="refresh" className="size-[18px]" />
-                Rescan games
-              </Button>
-            )
+              ) : null}
+            </>
           }
         />
       ) : visibleGroups.length === 0 ? (

@@ -109,6 +109,7 @@ export type DeckLinkApi = {
   applyOfficialArtwork(
     candidateId: string,
     title: string,
+    reviewMatch?: boolean,
   ): Promise<OfficialArtworkOutcome>;
   listCandidateArtwork(): Promise<CandidateArtwork[]>;
   saveCandidateArtwork(artwork: CandidateArtwork): Promise<CandidateArtwork[]>;

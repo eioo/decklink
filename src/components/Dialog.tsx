@@ -21,10 +21,11 @@ type DialogProps = {
   bodyClassName?: string;
   overlayTint?: OverlayTint;
   layer?: Layer;
+  placement?: "center" | "right";
 };
 
 const focusableSelector =
-  "button:not(:disabled), input:not(:disabled), [href], select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
+  "button:not(:disabled), input:not(:disabled), [href], select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex='-1'])";
 
 const overlayTints: Record<OverlayTint, string> = {
   "85": "bg-window/85",
@@ -48,19 +49,21 @@ export function Dialog({
   bodyClassName = "",
   overlayTint = "85",
   layer = 50,
+  placement = "center",
 }: DialogProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const drawer = placement === "right";
 
   useEffect(() => {
     const previous = document.activeElement;
     const target = initialFocusRef
       ? (initialFocusRef.current ?? surfaceRef.current)
       : surfaceRef.current?.querySelector<HTMLElement>(focusableSelector);
-    target?.focus();
+    target?.focus({ preventScroll: true });
 
     return () => {
       if (previous instanceof HTMLElement) {
-        previous.focus();
+        previous.focus({ preventScroll: true });
       }
     };
   }, [initialFocusRef]);
@@ -74,9 +77,10 @@ export function Dialog({
       }
       return;
     }
-    if (event.key !== "Tab") {
+    if (event.key !== "Tab" || event.defaultPrevented) {
       return;
     }
+    event.stopPropagation();
 
     const surface = surfaceRef.current;
     if (!surface) {
@@ -85,7 +89,11 @@ export function Dialog({
 
     const focusable = Array.from(
       surface.querySelectorAll<HTMLElement>(focusableSelector),
-    ).filter((element) => !element.hasAttribute("hidden"));
+    ).filter((element) => {
+      if (element.tabIndex < 0 || element.matches(":disabled") || element.closest("[hidden], [inert]")) return false;
+      const disclosure = element.closest("details:not([open])");
+      return !disclosure || disclosure.firstElementChild === element;
+    });
     if (focusable.length === 0) {
       event.preventDefault();
       surface.focus();
@@ -113,7 +121,7 @@ export function Dialog({
   return (
     <div
       role="presentation"
-      className={`fixed inset-0 flex items-center justify-center p-4 ${overlayTints[overlayTint]} ${layers[layer]}`}
+      className={`fixed inset-0 flex ${drawer ? "top-14 z-40 justify-end bg-window/55 min-[1536px]:top-16" : `items-center justify-center p-4 ${overlayTints[overlayTint]} ${layers[layer]}`}`}
       onMouseDown={(event) => {
         if (!closeDisabled && event.target === event.currentTarget) {
           onClose();
@@ -127,7 +135,7 @@ export function Dialog({
         aria-labelledby={labelledBy}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className={`max-h-[calc(100vh-2rem)] w-full rounded-lg border border-line bg-raised shadow-[0_18px_48px_rgba(0,0,0,0.5)] ${className}`}
+        className={`shadow-[0_18px_48px_rgba(0,0,0,0.5)] ${drawer ? "flex h-full w-[min(100%,328px)] flex-col border-l border-line bg-surface" : "max-h-[calc(100vh-2rem)] w-full rounded-lg border border-line bg-raised"} ${className}`}
       >
         {header}
         <div className={bodyClassName}>{children}</div>

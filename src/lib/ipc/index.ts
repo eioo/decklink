@@ -401,13 +401,15 @@ export const api: DeckLinkApi = {
   async applyOfficialArtwork(
     candidateId: string,
     title: string,
+    reviewMatch?: boolean,
   ): Promise<OfficialArtworkOutcome> {
     if (!isTauri()) {
-      return (await preview()).applyOfficialArtwork(candidateId, title);
+      return (await preview()).applyOfficialArtwork(candidateId, title, reviewMatch);
     }
     return invoke<OfficialArtworkOutcome>("apply_official_artwork", {
       candidateId,
       title,
+      reviewMatch,
     });
   },
 

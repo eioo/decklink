@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
+import { Icon, type IconName } from "../../../components/Icon";
 import type { Confidence } from "../../../types/library";
+
+export const inspectorFieldClass =
+  "h-10 w-full rounded-md border border-line bg-window px-3 text-[13px] text-fg hover:border-line-hover focus:border-accent";
 
 const confidenceTone: Record<Confidence, string> = {
   high: "bg-success",
@@ -7,6 +11,29 @@ const confidenceTone: Record<Confidence, string> = {
   low: "bg-danger",
   unknown: "bg-fg-faint",
 };
+
+export function InspectorDisclosure({
+  title,
+  icon,
+  initiallyOpen,
+  children,
+}: {
+  title: string;
+  icon: IconName;
+  initiallyOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={initiallyOpen} className="group border-t border-line-subtle">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-[13px] font-medium text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+        <Icon name={icon} className="size-4 text-fg-faint" />
+        {title}
+        <Icon name="chevron-right" className="ml-auto size-4 group-open:rotate-90" />
+      </summary>
+      <div className="pt-1 pb-4">{children}</div>
+    </details>
+  );
+}
 
 export function InspectorSection({
   title,

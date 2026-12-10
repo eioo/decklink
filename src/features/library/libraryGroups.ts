@@ -97,10 +97,7 @@ export function filterGroups(
   const needle = query.trim().toLocaleLowerCase();
 
   return groups.filter((group) => {
-    if (
-      filter !== "all" &&
-      !group.targets.some((candidate) => matchesLibraryFilter(candidate, filter))
-    ) {
+    if (!matchesLibraryFilter(group.target, filter)) {
       return false;
     }
     if (needle.length === 0) {

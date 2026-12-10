@@ -138,11 +138,18 @@
 }
 
 @layer utilities {
+  .name-update-highlight {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: name-update-highlight 850ms ease-out;
+    }
+  }
+
   .progress-indeterminate {
     animation: progress-slide 1.35s ease-in-out infinite;
   }
+}
 
-  .library-add-games > button {
-    padding-inline: 0.75rem;
-  }
+@keyframes name-update-highlight {
+  0%, 20% { opacity: 1; }
+  100% { opacity: 0; }
 }

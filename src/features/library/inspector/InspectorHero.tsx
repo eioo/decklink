@@ -19,7 +19,7 @@ export function InspectorHero({
 
   return (
     <div
-      className={`relative h-36 overflow-hidden rounded-lg border border-line ${tone}`}
+      className={`relative h-28 overflow-hidden rounded-lg border border-line ${tone}`}
     >
       {asset ? (
         <img
@@ -55,7 +55,6 @@ export function InspectorHero({
           />
         </div>
       )}
-      <div className="absolute inset-x-0 bottom-0 h-12 bg-sunken/45" />
     </div>
   );
 }

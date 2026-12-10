@@ -4,15 +4,11 @@ import type { FailedTargetSave } from "./useLibraryTargetSave";
 type LibraryErrorBannersProps = {
   libraryError: string | null;
   scanError: string | null;
-  folderError: string | null;
-  executableError: string | null;
   targetError: FailedTargetSave | null;
   rootsError: string | null;
   artworkError: string | null;
   onRetryLibrary: () => void;
   onRetryScan: () => void;
-  onRetryFolder: () => void;
-  onRetryExecutable: () => void;
   onRetryTarget: () => void;
   onDismissRoots: () => void;
   onRetryArtwork: () => void;
@@ -21,15 +17,11 @@ type LibraryErrorBannersProps = {
 export function LibraryErrorBanners({
   libraryError,
   scanError,
-  folderError,
-  executableError,
   targetError,
   rootsError,
   artworkError,
   onRetryLibrary,
   onRetryScan,
-  onRetryFolder,
-  onRetryExecutable,
   onRetryTarget,
   onDismissRoots,
   onRetryArtwork,
@@ -37,8 +29,6 @@ export function LibraryErrorBanners({
   const hasErrors =
     libraryError ||
     scanError ||
-    folderError ||
-    executableError ||
     targetError ||
     rootsError ||
     artworkError;
@@ -61,20 +51,6 @@ export function LibraryErrorBanners({
           title="Scan failed"
           message={scanError}
           onRetry={onRetryScan}
-        />
-      ) : null}
-      {folderError ? (
-        <ErrorBanner
-          title="Folder action failed"
-          message={folderError}
-          onRetry={onRetryFolder}
-        />
-      ) : null}
-      {executableError ? (
-        <ErrorBanner
-          title="Executable action failed"
-          message={executableError}
-          onRetry={onRetryExecutable}
         />
       ) : null}
       {targetError ? (

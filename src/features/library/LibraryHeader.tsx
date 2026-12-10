@@ -1,5 +1,5 @@
+import type { ReactNode, RefObject } from "react";
 import { Button } from "../../components/Button";
-import { DropdownMenu } from "../../components/DropdownMenu";
 import { Icon } from "../../components/Icon";
 
 type LibraryHeaderProps = {
@@ -7,13 +7,20 @@ type LibraryHeaderProps = {
   scanFolderCount: number;
   selectableCount: number;
   selectionMode: boolean;
+  selectionButtonRef: RefObject<HTMLButtonElement | null>;
+  reviewCount: number;
+  artworkLoading: boolean;
+  reviewHint: string;
+  onReviewImport: () => void;
+  artworkDisabled: boolean;
+  artworkButtonRef: RefObject<HTMLButtonElement | null>;
+  onApplyArtwork: () => void;
   scanning: boolean;
-  rootsBusy: boolean;
-  addingExecutable: boolean;
+  cancellingScan: boolean;
+  status: ReactNode;
   onToggleSelection: () => void;
   onRescan: () => void;
-  onAddFolder: () => void;
-  onAddExecutable: () => void;
+  onCancelScan: () => void;
 };
 
 export function LibraryHeader({
@@ -21,17 +28,26 @@ export function LibraryHeader({
   scanFolderCount,
   selectableCount,
   selectionMode,
+  selectionButtonRef,
+  reviewCount,
+  artworkLoading,
+  reviewHint,
+  onReviewImport,
+  artworkDisabled,
+  artworkButtonRef,
+  onApplyArtwork,
   scanning,
-  rootsBusy,
-  addingExecutable,
+  cancellingScan,
+  status,
   onToggleSelection,
   onRescan,
-  onAddFolder,
-  onAddExecutable,
+  onCancelScan,
 }: LibraryHeaderProps) {
+  const scanLabel = cancellingScan ? "Cancelling scan…" : scanning ? "Cancel scan" : "Rescan games";
+
   return (
-    <header className="shrink-0 bg-window px-4 pt-5 pb-3 md:px-6">
-      <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-start justify-between gap-3">
+    <header className="shrink-0 bg-window px-4 pt-5 pb-1 md:px-6">
+      <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[27px] font-semibold leading-tight tracking-[-0.04em] text-fg">
             Library
@@ -48,58 +64,51 @@ export function LibraryHeader({
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
+            ref={selectionButtonRef}
             variant="secondary"
+            className="min-w-[116px]"
             onClick={onToggleSelection}
             disabled={!selectionMode && selectableCount === 0}
-            aria-pressed={selectionMode}
           >
-            {selectionMode ? "Cancel selection" : "Select games"}
+            {selectionMode ? "Exit selection" : "Select games"}
           </Button>
           <Button
             variant="secondary"
             iconOnly
-            onClick={onRescan}
-            disabled={scanning || scanFolderCount === 0}
-            aria-label="Rescan games"
+            onClick={cancellingScan ? undefined : scanning ? onCancelScan : onRescan}
+            disabled={!scanning && scanFolderCount === 0}
+            aria-disabled={cancellingScan || undefined}
+            aria-label={scanLabel}
+            className={cancellingScan ? "opacity-60" : ""}
             title={
-              scanFolderCount === 0
+              scanning
+                ? scanLabel
+                : scanFolderCount === 0
                 ? "Add and approve a games folder first"
-                : scanning
-                  ? "A scan is already running"
-                  : "Rescan approved folders"
+                : "Rescan approved folders"
             }
           >
             <Icon
-              name="refresh"
-              className={`size-[18px] ${scanning ? "motion-safe:animate-spin" : ""}`}
+              name={scanning ? "close" : "refresh"}
+              className="size-[18px]"
             />
           </Button>
-          <DropdownMenu
-            className="library-add-games"
-            label="Add games"
-            icon="plus"
-            variant="primary"
-            items={[
-              {
-                id: "folder",
-                label: rootsBusy ? "Updating folders…" : "Add folder",
-                icon: "folder",
-                disabled: rootsBusy,
-                onSelect: onAddFolder,
-              },
-              {
-                id: "executable",
-                label: addingExecutable
-                  ? "Adding executable…"
-                  : "Add executable",
-                icon: "file-plus",
-                disabled: addingExecutable,
-                onSelect: onAddExecutable,
-              },
-            ]}
-          />
+          <Button ref={artworkButtonRef} onClick={onApplyArtwork} disabled={artworkDisabled} aria-haspopup="dialog">
+            Apply official artwork
+          </Button>
+            <Button
+              variant="primary"
+              onClick={onReviewImport}
+              disabled={reviewCount === 0 || artworkLoading}
+              aria-haspopup="dialog"
+              title={artworkLoading ? "Waiting for saved artwork" : reviewHint}
+            >
+              Review import
+              <Icon name="chevron-right" className="size-[18px]" />
+            </Button>
         </div>
       </div>
+      {status}
     </header>
   );
 }

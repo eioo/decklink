@@ -87,7 +87,7 @@ describe("App", () => {
     );
   });
 
-  it("shows real Steam catalog download progress in the footer while the library is usable", async () => {
+  it("shows real Steam catalog download progress in the library header", async () => {
     render(
       <App
         api={createTestApi({
@@ -98,10 +98,9 @@ describe("App", () => {
     );
 
     expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
-    expect(
-      await screen.findByText("Downloading Steam catalog"),
-    ).toBeInTheDocument();
-    expect(await screen.findByText("50%")).toBeInTheDocument();
+    const header = screen.getByRole("heading", { name: "Library" }).closest("header")!;
+    expect(await within(header).findByText("Downloading Steam catalog")).toBeVisible();
+    expect(within(header).getByText("50%")).toBeVisible();
     expect(
       screen.queryByText("Continue without catalog"),
     ).not.toBeInTheDocument();
@@ -130,7 +129,7 @@ describe("App", () => {
     expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(await screen.findByText("Catalog update failed")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Retry" }),
+      screen.getByRole("button", { name: "Retry catalog" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText("Continue without catalog"),

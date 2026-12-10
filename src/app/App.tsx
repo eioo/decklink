@@ -71,6 +71,7 @@ export function App({ api = defaultApi }: AppProps) {
                 catalogStatus={catalog.status}
                 onRetryCatalog={catalog.retry}
                 scanRoots={scanRoots}
+                onOpenSettings={() => setScreen("settings")}
               />
             ) : (
               <SettingsScreen

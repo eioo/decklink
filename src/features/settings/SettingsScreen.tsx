@@ -162,6 +162,9 @@ export function SettingsScreen({
   const { overview, loading, error, reload, selectTarget } =
     useSteamOverview(api);
   const [pickerError, setPickerError] = useState<string | null>(null);
+  const [executableStatus, setExecutableStatus] = useState<
+    { kind: "busy" | "saved" } | { kind: "error"; message: string } | null
+  >(null);
   const [selectingTarget, setSelectingTarget] = useState(false);
   const [targetError, setTargetError] = useState<string | null>(null);
 
@@ -192,6 +195,17 @@ export function SettingsScreen({
   }
 
   const rootsError = pickerError ?? scanRoots.error;
+
+  async function addExecutable() {
+    setExecutableStatus({ kind: "busy" });
+    try {
+      const path = await api.chooseExecutable();
+      if (path) await api.addManualExecutable(path);
+      setExecutableStatus(path ? { kind: "saved" } : null);
+    } catch (caught) {
+      setExecutableStatus({ kind: "error", message: errorMessage(caught, "Could not add that executable.") });
+    }
+  }
 
   return (
     <div className="h-full overflow-y-auto">
@@ -316,6 +330,21 @@ export function SettingsScreen({
                   ))}
                 </ul>
               )}
+            </div>
+            <div className="mt-4 border-t border-line-subtle pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-fg-muted">Add a single game without scanning a folder.</p>
+                <Button onClick={() => void addExecutable()} disabled={executableStatus?.kind === "busy"}>
+                  <Icon name="file-plus" className="size-[18px]" />
+                  {executableStatus?.kind === "busy" ? "Adding executable…" : "Add executable"}
+                </Button>
+              </div>
+              {executableStatus?.kind === "error" ? (
+                <ErrorBanner variant="inline" className="mt-2" message={executableStatus.message} />
+              ) : null}
+              <p role="status" className="text-xs text-success empty:hidden">
+                {executableStatus?.kind === "saved" ? "Executable added to the library." : null}
+              </p>
             </div>
           </SettingsSection>
 

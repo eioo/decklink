@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button } from "../../components/Button";
 import { DropdownMenu } from "../../components/DropdownMenu";
 import { SearchField } from "../../components/SearchField";
 import { Select } from "../../components/Select";
@@ -18,6 +19,9 @@ type LibraryToolbarProps = {
   onQueryChange: (value: string) => void;
   filter: LibraryFilter;
   onFilterChange: (filter: LibraryFilter) => void;
+  missingArtwork: boolean;
+  onToggleMissingArtwork: () => void;
+  artworkFilterUnavailable: boolean;
   view: LibraryView;
   onViewChange: (view: LibraryView) => void;
   density: LibraryDensity;
@@ -29,7 +33,6 @@ type LibraryToolbarProps = {
   reportOpen: boolean;
   onToggleReport: () => void;
   shownCount: number;
-  filtersActive: boolean;
 };
 
 function Segment({
@@ -50,7 +53,7 @@ function Segment({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`flex min-w-10 items-center justify-center gap-1.5 rounded px-3 text-xs font-medium transition-colors ${
+      className={`flex size-10 items-center justify-center rounded px-2 text-xs font-medium transition-colors ${
         pressed
           ? "bg-raised text-accent"
           : "text-fg-muted hover:bg-surface hover:text-fg"
@@ -66,6 +69,9 @@ export function LibraryToolbar({
   onQueryChange,
   filter,
   onFilterChange,
+  missingArtwork,
+  onToggleMissingArtwork,
+  artworkFilterUnavailable,
   view,
   onViewChange,
   density,
@@ -77,45 +83,42 @@ export function LibraryToolbar({
   reportOpen,
   onToggleReport,
   shownCount,
-  filtersActive,
 }: LibraryToolbarProps) {
   return (
     <div className="shrink-0 border-b border-line-subtle bg-window px-4 py-3 md:px-6">
-      <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center gap-x-2 gap-y-5">
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:w-auto xl:flex-1">
+      <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center gap-x-5 gap-y-5">
+        <div className="flex flex-[1_1_510px] flex-wrap items-center gap-2">
           <SearchField
             value={query}
             onChange={onQueryChange}
             className="relative w-full min-w-[180px] sm:w-auto sm:flex-1 sm:max-w-[320px]"
           />
 
-          <div
-            role="group"
-            aria-label="Filter library"
-            className="flex h-10 shrink-0 items-stretch gap-1"
+          <Select
+            aria-label="Game status"
+            value={filter}
+            onChange={(event) => onFilterChange(event.target.value as LibraryFilter)}
           >
             {libraryFilters.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={filter === option.id}
-                onClick={() => onFilterChange(option.id)}
-                className={`flex items-center rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors ${
-                  filter === option.id
-                    ? "bg-raised text-accent"
-                    : "text-fg-muted hover:bg-surface hover:text-fg"
-                }`}
-              >
-                {option.label}
-              </button>
+              <option key={option.id} value={option.id}>{option.label}</option>
             ))}
-          </div>
+          </Select>
+          <Button
+            variant={missingArtwork ? "ghost" : "secondary"}
+            className={missingArtwork ? "border border-accent bg-raised text-accent" : ""}
+            aria-pressed={missingArtwork}
+            aria-description="Show games with no artwork saved in DeckLink"
+            title={artworkFilterUnavailable ? "Saved artwork is not available yet" : "Show games with no artwork saved in DeckLink"}
+            disabled={artworkFilterUnavailable && !missingArtwork}
+            onClick={onToggleMissingArtwork}
+          >
+            <Icon name={missingArtwork ? "check" : "image"} className="size-4" />
+            Missing artwork
+          </Button>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {filtersActive ? (
-            <p className="text-[11px] text-fg-faint">{shownCount} shown</p>
-          ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="status" className="min-w-[7ch] text-right text-[11px] text-fg-muted tabular-nums whitespace-nowrap">{shownCount} shown</p>
 
           <Select
             aria-label="Sort library"
@@ -148,7 +151,7 @@ export function LibraryToolbar({
           <div
             role="group"
             aria-label="Library view"
-            className="flex h-10 items-center rounded-md bg-sunken p-0.5 outline-1 -outline-offset-1 outline-line"
+            className="flex h-10 items-center rounded-md bg-sunken outline-1 -outline-offset-1 outline-line"
           >
             <Segment
               label="Grid view"

@@ -2,7 +2,7 @@ import { Button } from "../../../components/Button";
 import { Icon } from "../../../components/Icon";
 import { engineLabel, roleLabel } from "../../../lib/libraryPresentation";
 import type { Candidate, Installation } from "../../../types/library";
-import { ConfidenceLine } from "./InspectorParts";
+import { ConfidenceLine, InspectorDisclosure } from "./InspectorParts";
 
 export function InspectorDetectionDetails({
   candidate,
@@ -13,14 +13,11 @@ export function InspectorDetectionDetails({
   candidate: Candidate;
   installation: Installation | null;
   excluded: Candidate[];
-  onOpenReport: () => void;
+  onOpenReport?: () => void;
 }) {
   return (
-    <details className="border-t border-line-subtle py-4">
-      <summary className="cursor-pointer text-xs font-semibold text-fg-muted">
-        Detection details
-      </summary>
-      <div className="mt-3 space-y-3">
+    <InspectorDisclosure title="Detection details" icon="shield">
+      <div className="space-y-3 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap gap-x-3 gap-y-1.5">
           <span className="text-[11px] text-fg-muted">
             {roleLabel[candidate.role ?? "game-binary"]}
@@ -119,11 +116,11 @@ export function InspectorDetectionDetails({
           )}
         </div>
 
-        <Button variant="secondary" size="sm" onClick={onOpenReport}>
+        <Button variant="secondary" size="sm" onClick={onOpenReport} disabled={!onOpenReport}>
           Open detection report
           <Icon name="chevron-right" className="size-[18px]" />
         </Button>
       </div>
-    </details>
+    </InspectorDisclosure>
   );
 }

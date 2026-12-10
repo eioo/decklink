@@ -61,8 +61,10 @@ describe("library filtering", () => {
   it("classifies library status", () => {
     expect(matchesLibraryFilter(candidates[0]!, "new")).toBe(true);
     expect(matchesLibraryFilter(candidates[1]!, "in-steam")).toBe(true);
-    expect(matchesLibraryFilter(candidates[2]!, "attention")).toBe(true);
-    expect(matchesLibraryFilter(candidates[0]!, "attention")).toBe(false);
+    expect(matchesLibraryFilter(candidates[2]!, "conflict")).toBe(true);
+    const unavailable = { ...candidates[2]!, status: "unavailable" as const };
+    expect(matchesLibraryFilter(unavailable, "all")).toBe(true);
+    expect(matchesLibraryFilter(unavailable, "new")).toBe(false);
   });
 
   it("filters the production group view by status and query", () => {
@@ -75,7 +77,7 @@ describe("library filtering", () => {
       filterGroups(groups, "", "in-steam").map((group) => group.title),
     ).toEqual(["Already Installed"]);
     expect(
-      filterGroups(groups, "", "attention").map((group) => group.title),
+      filterGroups(groups, "", "conflict").map((group) => group.title),
     ).toEqual(["Needs Review"]);
     expect(
       filterGroups(groups, "installed", "all").map((group) => group.title),

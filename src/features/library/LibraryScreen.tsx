@@ -3,18 +3,18 @@ import { useCandidateArtwork } from "../artwork/useCandidateArtwork";
 import type { ScanRootsController } from "../discovery/useScanRoots";
 import { ImportReviewDialog } from "../import/ImportReviewDialog";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
-import { errorMessage } from "../../lib/errors";
 import type { Candidate, Installation } from "../../types/library";
 import type { SteamCatalogStatus } from "../../types/steam";
 import { InstallationReport } from "./InstallationReport";
 import { LibraryErrorBanners } from "./LibraryErrorBanners";
 import { LibraryHeader } from "./LibraryHeader";
-import { LibraryInspector } from "./LibraryInspector";
+import { BulkArtworkDialog } from "./BulkArtworkDialog";
+import { GameInspector } from "./GameInspector";
 import { LibraryShelf } from "./LibraryShelf";
-import { LibraryStatusBar } from "./LibraryStatusBar";
+import { LibraryHeaderStatus } from "./LibraryHeaderStatus";
 import { LibraryToolbar } from "./LibraryToolbar";
 import { SelectionFooter } from "./SelectionFooter";
-import { isSelectable, type LibraryFilter } from "./libraryFilters";
+import { hasNoSavedArtwork, isSelectable, type LibraryFilter } from "./libraryFilters";
 import {
   buildLibraryGroups,
   filterGroups,
@@ -48,6 +48,7 @@ type LibraryScreenProps = {
   catalogStatus?: SteamCatalogStatus;
   onRetryCatalog?: () => void;
   scanRoots: ScanRootsController;
+  onOpenSettings?: () => void;
 };
 
 export function LibraryScreen({
@@ -57,6 +58,7 @@ export function LibraryScreen({
   catalogStatus = defaultCatalogStatus,
   onRetryCatalog = () => {},
   scanRoots,
+  onOpenSettings,
 }: LibraryScreenProps) {
   const {
     library,
@@ -65,19 +67,17 @@ export function LibraryScreen({
     reload,
     roots,
     rootsLoading,
-    rootsBusy,
     rootsError,
     clearRootsError,
-    addRoot,
     startScan,
     cancelScan,
-    addExecutable,
     saveCandidate,
     saveInstallation,
     validateInstallations,
     removeManualCandidate,
     markImported,
     scanning,
+    cancellingScan,
     progress,
     scanError,
     notice,
@@ -85,22 +85,24 @@ export function LibraryScreen({
   const candidateArtwork = useCandidateArtwork(api);
   const autoScanRequested = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const selectionButtonRef = useRef<HTMLButtonElement>(null);
+  const artworkButtonRef = useRef<HTMLButtonElement>(null);
   const inspectorReturnFocusRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<LibraryFilter>("all");
+  const [missingArtwork, setMissingArtwork] = useState(false);
+  const artworkUnavailable = candidateArtwork.loading || candidateArtwork.error !== null;
   const { preferences, setView, setDensity, setSort } =
     useLibraryViewPreferences();
   const {
     applyingArtwork,
     artworkProgress,
     artworkMessage,
-    applyOfficialArtwork: applyOfficialArtworkToSelected,
+    applyOfficialArtwork,
     clearArtworkMessage,
   } = useBulkOfficialArtwork(api, candidateArtwork.replace);
+  const [artworkConfirmation, setArtworkConfirmation] = useState(false);
   const [inspectorId, setInspectorId] = useState<string | null>(null);
-  const [folderError, setFolderError] = useState<string | null>(null);
-  const [executableError, setExecutableError] = useState<string | null>(null);
-  const [addingExecutable, setAddingExecutable] = useState(false);
   const [importCandidates, setImportCandidates] = useState<Candidate[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -126,10 +128,12 @@ export function LibraryScreen({
   const visibleGroups = useMemo(
     () =>
       sortGroups(
-        filterGroups(displayGroups, query, filter),
+        filterGroups(displayGroups, query, filter).filter(({ target }) =>
+          !missingArtwork || (!artworkUnavailable && hasNoSavedArtwork(candidateArtwork.byCandidateId.get(target.id))),
+        ),
         preferences.sort,
       ),
-    [displayGroups, filter, preferences.sort, query],
+    [displayGroups, filter, preferences.sort, query, missingArtwork, artworkUnavailable, candidateArtwork.byCandidateId],
   );
   const {
     selectionMode,
@@ -142,10 +146,20 @@ export function LibraryScreen({
     allVisibleSelected,
     toggle,
     cancelSelectionMode: resetSelectionMode,
-    selectVisible,
-    selectUnimported,
+    toggleVisibleSelection,
     clearSelection,
   } = useLibrarySelection(candidates, visibleGroups);
+  const reviewTargets = reportOpen ? [] : selectionMode ? selectedCandidates : visibleSelectable;
+  const allArtworkTargets = useMemo(() => {
+    const groups = showAuxiliary
+      ? buildLibraryGroups(installations, candidates, targetChoices, false)
+      : displayGroups;
+    return groups.map((group) => group.target);
+  }, [showAuxiliary, installations, candidates, targetChoices, displayGroups]);
+  const missingArtworkTargets = allArtworkTargets.filter(({ id }) => hasNoSavedArtwork(candidateArtwork.byCandidateId.get(id)));
+  const artworkStatus = applyingArtwork && artworkProgress
+    ? `Applying artwork · ${artworkProgress.completed}/${artworkProgress.total}`
+    : artworkMessage ?? notice;
   const { targetError, setTargetError, changeTarget } = useLibraryTargetSave({
     candidates,
     selected,
@@ -156,7 +170,6 @@ export function LibraryScreen({
     targetChoices,
     setTargetChoices,
   });
-  const filtersActive = query.trim().length > 0 || filter !== "all";
 
   const inspectorGroup =
     displayGroups.find(
@@ -187,14 +200,6 @@ export function LibraryScreen({
     library?.warnings
       .filter((warning) => !warning.startsWith("No scan has been run yet"))
       .join(" · ") ?? "";
-  const baseMessage = notice
-    ? notice
-    : warningMessage
-      ? warningMessage
-      : roots.length === 0
-        ? "Choose a games folder to begin"
-        : "Library ready";
-  const secondaryWarning = notice && warningMessage ? warningMessage : null;
 
   useEffect(() => {
     if (!autoScan || autoScanRequested.current || loading || rootsLoading) {
@@ -231,7 +236,7 @@ export function LibraryScreen({
     const previous = inspectorReturnFocusRef.current;
     inspectorReturnFocusRef.current = null;
     if (previous) {
-      window.requestAnimationFrame(() => previous.focus());
+      window.requestAnimationFrame(() => previous.focus({ preventScroll: true }));
     }
   }
 
@@ -244,11 +249,13 @@ export function LibraryScreen({
   function cancelSelectionMode() {
     resetSelectionMode();
     clearArtworkMessage();
+    selectionButtonRef.current?.focus({ preventScroll: true });
   }
 
   function resetFilters() {
     setQuery("");
     setFilter("all");
+    setMissingArtwork(false);
   }
 
   function openReport() {
@@ -263,10 +270,6 @@ export function LibraryScreen({
     }
     setImportCandidates(targets);
     setImportOpen(true);
-  }
-
-  function reviewImport() {
-    requestImport(selectedCandidates);
   }
 
   function finishImport(ids: ReadonlySet<string>) {
@@ -285,36 +288,7 @@ export function LibraryScreen({
     setImportCandidates([]);
   }
 
-  async function addFolder() {
-    setFolderError(null);
-    try {
-      const path = await api.chooseScanFolder();
-      if (path) {
-        await addRoot(path);
-      }
-    } catch (caught) {
-      setFolderError(errorMessage(caught, "Could not open the folder picker."));
-    }
-  }
-
-  async function addExecutableManually() {
-    setExecutableError(null);
-    setAddingExecutable(true);
-    try {
-      const path = await api.chooseExecutable();
-      if (path) {
-        await addExecutable(path);
-      }
-    } catch (caught) {
-      setExecutableError(
-        errorMessage(caught, "Could not add that executable."),
-      );
-    } finally {
-      setAddingExecutable(false);
-    }
-  }
-
-  function retryTargetSave() {
+  async function retryTargetSave() {
     if (!targetError) {
       return;
     }
@@ -322,47 +296,69 @@ export function LibraryScreen({
       (value) => value.id === targetError.groupId,
     );
     if (group?.targets.some((target) => target.id === targetError.candidateId)) {
-      void changeTarget(group, targetError.candidateId);
+      await changeTarget(group, targetError.candidateId);
     } else {
       setTargetError(null);
     }
   }
 
   return (
-    <div
-      className="flex h-full min-h-0 flex-col"
-      onKeyDown={(event) => {
-        if (
-          event.key === "Escape" &&
-          selectionMode &&
-          !importOpen &&
-          !event.defaultPrevented
-        ) {
-          event.preventDefault();
-          cancelSelectionMode();
-        }
-      }}
-    >
+    <>
+      <div
+        className="flex h-full min-h-0 flex-col"
+        inert={Boolean(inspectorCandidate) || importOpen || artworkConfirmation}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && selectionMode && !event.defaultPrevented) {
+            event.preventDefault();
+            cancelSelectionMode();
+          }
+        }}
+      >
       <LibraryHeader
         gameCount={displayGroups.length}
         scanFolderCount={roots.length}
         selectableCount={selectableCount}
         selectionMode={selectionMode}
+        selectionButtonRef={selectionButtonRef}
+        reviewCount={reviewTargets.length}
+        artworkLoading={candidateArtwork.loading || applyingArtwork}
+        reviewHint={reportOpen ? "Close the discovery report to review games" : selectionMode
+          ? "Review selected games before adding to Steam"
+          : "Review eligible games shown before adding to Steam"}
+        onReviewImport={() => requestImport(reviewTargets)}
+        artworkDisabled={(allArtworkTargets.length === 0 && selectedCandidates.length === 0) || applyingArtwork || loading || artworkUnavailable}
+        artworkButtonRef={artworkButtonRef}
+        onApplyArtwork={() => setArtworkConfirmation(true)}
         scanning={scanning}
-        rootsBusy={rootsBusy}
-        addingExecutable={addingExecutable}
+        cancellingScan={cancellingScan}
+        status={
+          <LibraryHeaderStatus
+            message={artworkStatus}
+            warning={warningMessage}
+            scanning={scanning}
+            cancellingScan={cancellingScan}
+            progress={progress}
+            catalogStatus={catalogStatus}
+            onRetryCatalog={onRetryCatalog}
+          />
+        }
         onToggleSelection={() =>
           selectionMode ? cancelSelectionMode() : enterSelectionMode()
         }
-        onRescan={() => void startScan()}
-        onAddFolder={() => void addFolder()}
-        onAddExecutable={() => void addExecutableManually()}
+        onRescan={() => {
+          clearArtworkMessage();
+          void startScan();
+        }}
+        onCancelScan={() => void cancelScan()}
       />
       <LibraryToolbar
         query={query}
         onQueryChange={setQuery}
         filter={filter}
         onFilterChange={setFilter}
+        missingArtwork={missingArtwork}
+        artworkFilterUnavailable={artworkUnavailable}
+        onToggleMissingArtwork={() => setMissingArtwork((value) => !value)}
         view={preferences.view}
         onViewChange={setView}
         density={preferences.density}
@@ -374,12 +370,10 @@ export function LibraryScreen({
         reportOpen={reportOpen}
         onToggleReport={() => setReportOpen((value) => !value)}
         shownCount={visibleGroups.length}
-        filtersActive={filtersActive}
       />
 
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
             <div className="mx-auto w-full max-w-[1500px] px-4 py-5 md:px-6">
               {reportOpen ? (
                 <InstallationReport
@@ -396,15 +390,11 @@ export function LibraryScreen({
               <LibraryErrorBanners
                 libraryError={error}
                 scanError={scanError}
-                folderError={folderError}
-                executableError={executableError}
-                targetError={targetError}
+                targetError={inspectorGroup?.id === targetError?.groupId ? null : targetError}
                 rootsError={rootsError}
                 artworkError={candidateArtwork.error}
                 onRetryLibrary={reload}
                 onRetryScan={() => void startScan()}
-                onRetryFolder={() => void addFolder()}
-                onRetryExecutable={() => void addExecutableManually()}
                 onRetryTarget={retryTargetSave}
                 onDismissRoots={clearRootsError}
                 onRetryArtwork={candidateArtwork.reload}
@@ -426,8 +416,7 @@ export function LibraryScreen({
                 artworkLoading={candidateArtwork.loading}
                 onOpen={openInspector}
                 onToggle={toggle}
-                onAddFolder={() => void addFolder()}
-                onAddExecutable={() => void addExecutableManually()}
+                onOpenSettings={onOpenSettings}
                 onRescan={() => void startScan()}
                 onResetFilters={resetFilters}
               />
@@ -438,61 +427,57 @@ export function LibraryScreen({
             <SelectionFooter
               selectedCount={selectedCandidates.length}
               hiddenCount={hiddenSelectedCount}
-              selectableCount={selectableCount}
               allVisibleSelected={allVisibleSelected}
               visibleSelectableCount={visibleSelectable.length}
-              applyingArtwork={applyingArtwork}
-              artworkProgress={artworkProgress}
-              artworkLoading={candidateArtwork.loading}
-              onToggleVisible={selectVisible}
-              onSelectUnimported={selectUnimported}
+              onToggleVisible={toggleVisibleSelection}
               onClear={() => {
                 clearSelection();
                 clearArtworkMessage();
               }}
-              onCancel={cancelSelectionMode}
-              onReviewImport={reviewImport}
-              onApplyOfficialArtwork={() =>
-                void applyOfficialArtworkToSelected(selectedCandidates)
-              }
               onResetFilters={resetFilters}
             />
           ) : null}
 
-          <LibraryStatusBar
-            message={artworkMessage ?? baseMessage}
-            warning={secondaryWarning}
-            scanning={scanning}
-            progress={progress}
-            onCancelScan={() => void cancelScan()}
-            catalogStatus={catalogStatus}
-            onRetryCatalog={onRetryCatalog}
-          />
         </div>
-
-        {inspectorGroup && inspectorCandidate ? (
-          <LibraryInspector
-            api={api}
-            candidate={inspectorCandidate}
-            group={inspectorGroup}
-            installation={inspectorGroup.installation}
-            installationCandidates={installationCandidates}
-            shortcutMatch={inspectorShortcutMatch}
-            artwork={
-              candidateArtwork.byCandidateId.get(inspectorCandidate.id) ?? null
-            }
-            onArtworkSaved={candidateArtwork.replace}
-            onClose={closeInspector}
-            onSave={saveCandidate}
-            onRemoveManual={removeManualCandidate}
-            onChangeTarget={(candidateId) =>
-              void changeTarget(inspectorGroup, candidateId)
-            }
-            onOpenReport={openReport}
-            onRequestImport={(candidate) => requestImport([candidate])}
-          />
-        ) : null}
       </div>
+
+      {inspectorGroup && inspectorCandidate ? (
+        <GameInspector
+          key={inspectorCandidate.id}
+          api={api}
+          candidate={inspectorCandidate}
+          group={inspectorGroup}
+          installation={inspectorGroup.installation}
+          installationCandidates={installationCandidates}
+          shortcutMatch={inspectorShortcutMatch}
+          artwork={candidateArtwork.byCandidateId.get(inspectorCandidate.id) ?? null}
+          onArtworkSaved={candidateArtwork.replace}
+          onClose={closeInspector}
+          onSave={saveCandidate}
+          onRemoveManual={removeManualCandidate}
+          onChangeTarget={(candidateId) => changeTarget(inspectorGroup, candidateId)}
+          targetError={targetError?.groupId === inspectorGroup.id ? targetError.message : undefined}
+          onRetryTarget={retryTargetSave}
+          onOpenReport={openReport}
+          onRequestImport={(candidate) => requestImport([candidate])}
+        />
+      ) : null}
+
+      {artworkConfirmation ? (
+        <BulkArtworkDialog
+          all={allArtworkTargets}
+          missing={missingArtworkTargets}
+          selected={selectedCandidates}
+          onClose={() => {
+            setArtworkConfirmation(false);
+            window.requestAnimationFrame(() => artworkButtonRef.current?.focus({ preventScroll: true }));
+          }}
+          onConfirm={(targets) => {
+            setArtworkConfirmation(false);
+            if (!artworkUnavailable) void applyOfficialArtwork(targets);
+          }}
+        />
+      ) : null}
 
       {importOpen ? (
         <ImportReviewDialog
@@ -503,6 +488,6 @@ export function LibraryScreen({
           onClose={closeImport}
         />
       ) : null}
-    </div>
+    </>
   );
 }

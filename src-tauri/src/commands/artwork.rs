@@ -4,8 +4,10 @@
 //! disclosed owner-only file fallback. It is cached in process memory, never
 //! returned to the webview and never attached to image requests.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -42,6 +44,9 @@ use super::discovery::library::candidate_exists;
 
 const KEY_MIN_LENGTH: usize = 16;
 const KEY_MAX_LENGTH: usize = 256;
+const MATCH_CACHE_TTL: Duration = Duration::from_secs(300);
+const MATCH_CACHE_LIMIT: usize = 128;
+type MatchCache = HashMap<String, (Instant, Vec<SteamCandidate>)>;
 
 /// One snapshot of the in-process credential cache.
 ///
@@ -71,6 +76,7 @@ pub struct ArtworkState {
     grid_client: OnceLock<SteamGridDbClient>,
     store_client: OnceLock<SteamStoreClient>,
     official_client: Mutex<Option<(PathBuf, Arc<OfficialArtworkClient>)>>,
+    match_cache: Mutex<MatchCache>,
 }
 
 impl ArtworkState {
@@ -133,8 +139,14 @@ impl ArtworkKeyStatus {
     rename_all_fields = "camelCase"
 )]
 pub enum OfficialArtworkOutcome {
-    Applied { artworks: Vec<CandidateArtwork> },
-    NeedsMatch { candidates: Vec<SteamCandidate> },
+    Applied {
+        artworks: Vec<CandidateArtwork>,
+    },
+    NeedsMatch {
+        candidates: Vec<SteamCandidate>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
 }
 
 #[tauri::command]
@@ -266,6 +278,7 @@ pub async fn apply_official_artwork(
     catalog: State<'_, CatalogState>,
     candidate_id: String,
     title: String,
+    review_match: Option<bool>,
 ) -> Result<OfficialArtworkOutcome, String> {
     validate_candidate_id(&candidate_id)?;
     let query = validate_title(&title)?;
@@ -277,6 +290,20 @@ pub async fn apply_official_artwork(
     let source = load_artwork_preferences(&preferences_path(&app)?)?.official_source;
     match source {
         OfficialArtworkSource::Steam => {
+            if review_match == Some(true) {
+                return Ok(
+                    match review_steam_matches(&app, state.inner(), catalog.inner(), &query).await {
+                        Ok(candidates) => OfficialArtworkOutcome::NeedsMatch {
+                            candidates,
+                            error: None,
+                        },
+                        Err(error) => OfficialArtworkOutcome::NeedsMatch {
+                            candidates: Vec::new(),
+                            error: Some(error),
+                        },
+                    },
+                );
+            }
             let matched = match confirmed_match(&app, &candidate_id) {
                 Some(app_id) => SteamStoreMatch {
                     app_id: u64::from(app_id),
@@ -286,7 +313,10 @@ pub async fn apply_official_artwork(
                     match resolve_steam_match(&app, state.inner(), catalog.inner(), &query).await? {
                         ResolvedSteam::Match(value) => value,
                         ResolvedSteam::NeedsMatch(candidates) => {
-                            return Ok(OfficialArtworkOutcome::NeedsMatch { candidates });
+                            return Ok(OfficialArtworkOutcome::NeedsMatch {
+                                candidates,
+                                error: None,
+                            });
                         }
                     }
                 }
@@ -316,6 +346,44 @@ pub async fn apply_official_artwork(
 enum ResolvedSteam {
     Match(SteamStoreMatch),
     NeedsMatch(Vec<SteamCandidate>),
+}
+
+async fn review_steam_matches(
+    app: &AppHandle,
+    state: &ArtworkState,
+    catalog: &CatalogState,
+    query: &str,
+) -> Result<Vec<SteamCandidate>, String> {
+    // Keep case: the catalog distinguishes an exact title from a normalized match.
+    if let Ok(cache) = state.match_cache.lock()
+        && let Some((cached_at, candidates)) = cache.get(query)
+        && cached_at.elapsed() < MATCH_CACHE_TTL
+    {
+        return Ok(candidates.clone());
+    }
+
+    let candidates = match resolve_steam_match(app, state, catalog, query).await? {
+        ResolvedSteam::Match(value) => vec![SteamCandidate {
+            app_id: u32::try_from(value.app_id).map_err(|_| "Invalid Steam App ID.")?,
+            name: value.name,
+            score: 1.0,
+            reason: "Suggested match".to_owned(),
+        }],
+        ResolvedSteam::NeedsMatch(candidates) => candidates,
+    };
+    if let Ok(mut cache) = state.match_cache.lock() {
+        cache.retain(|_, (added_at, _)| added_at.elapsed() < MATCH_CACHE_TTL);
+        if cache.len() >= MATCH_CACHE_LIMIT
+            && let Some(oldest) = cache
+                .iter()
+                .min_by_key(|(_, (added_at, _))| *added_at)
+                .map(|(key, _)| key.clone())
+        {
+            cache.remove(&oldest);
+        }
+        cache.insert(query.to_owned(), (Instant::now(), candidates.clone()));
+    }
+    Ok(candidates)
 }
 
 async fn resolve_steam_match(
