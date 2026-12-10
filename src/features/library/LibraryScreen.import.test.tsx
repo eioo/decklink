@@ -1,9 +1,21 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
 import { createTestApi } from "../../test/api";
-import { LibraryScreen } from "./LibraryScreen";
+import { useScanRoots } from "../discovery/useScanRoots";
+import { LibraryScreen as LibraryScreenView } from "./LibraryScreen";
+
+type TestLibraryScreenProps = Omit<
+  ComponentProps<typeof LibraryScreenView>,
+  "scanRoots"
+>;
+
+function LibraryScreen(props: TestLibraryScreenProps) {
+  const scanRoots = useScanRoots(props.api);
+  return <LibraryScreenView {...props} scanRoots={scanRoots} />;
+}
 
 describe("LibraryScreen import review", () => {
   it("opens the review with the selected games and their saved artwork", async () => {

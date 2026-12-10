@@ -116,8 +116,14 @@ export function useCatalogBootstrap(api: DeckLinkApi) {
     setAttempt((value) => value + 1);
   }, []);
 
+  const refreshNow = useCallback(async () => {
+    const next = await api.steamCatalogRefresh(true);
+    setStatus(next);
+  }, [api]);
+
   return {
     status: status ?? loadingStatus,
     retry,
+    refreshNow,
   };
 }

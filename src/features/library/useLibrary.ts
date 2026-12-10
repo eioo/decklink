@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useScanRoots } from "../discovery/useScanRoots";
+import type { ScanRootsController } from "../discovery/useScanRoots";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import { executableKey } from "../../lib/identity";
@@ -181,10 +181,9 @@ function mergeLiveStatus(
   return changed ? { ...previous, candidates } : previous;
 }
 
-export function useLibrary(api: DeckLinkApi) {
+export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
   const [state, setState] = useState<LibraryState>(initialState);
   const [reloadToken, setReloadToken] = useState(0);
-  const roots = useScanRoots(api);
   const [job, setJob] = useState<ScanJob | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -311,14 +310,17 @@ export function useLibrary(api: DeckLinkApi) {
     [api, applyLiveStatus],
   );
 
+  const scanJobId = job?.jobId ?? null;
+  const scanJobState = job?.state ?? null;
+
   useEffect(() => {
-    if (!job || job.state !== "running") {
+    if (!scanJobId || scanJobState !== "running") {
       return;
     }
 
+    const jobId = scanJobId;
     let active = true;
     let timer: number | undefined;
-    const jobId = job.jobId;
 
     async function poll() {
       try {
@@ -350,7 +352,7 @@ export function useLibrary(api: DeckLinkApi) {
         window.clearTimeout(timer);
       }
     };
-  }, [api, applyScanStatus, job]);
+  }, [api, applyScanStatus, scanJobId, scanJobState]);
 
   const reload = useCallback(() => {
     setState((previous) => ({

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { MobileNav, NavRail } from "../components/NavRail";
 import { useCatalogBootstrap } from "../features/catalog/useCatalogBootstrap";
+import { useScanRoots } from "../features/discovery/useScanRoots";
 import { LibraryScreen } from "../features/library/LibraryScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { api as defaultApi } from "../lib/ipc";
@@ -17,6 +18,7 @@ export function App({ api = defaultApi }: AppProps) {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [startupScanStarted, setStartupScanStarted] = useState(false);
   const catalog = useCatalogBootstrap(api);
+  const scanRoots = useScanRoots(api);
 
   useEffect(() => {
     let active = true;
@@ -58,9 +60,16 @@ export function App({ api = defaultApi }: AppProps) {
               onAutoScanStarted={() => setStartupScanStarted(true)}
               catalogStatus={catalog.status}
               onRetryCatalog={catalog.retry}
+              scanRoots={scanRoots}
             />
           ) : (
-            <SettingsScreen appInfo={appInfo} api={api} />
+            <SettingsScreen
+              appInfo={appInfo}
+              api={api}
+              scanRoots={scanRoots}
+              catalogStatus={catalog.status}
+              onRefreshCatalog={catalog.refreshNow}
+            />
           )}
         </main>
       </div>
