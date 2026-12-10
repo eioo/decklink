@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -180,6 +180,13 @@ where
                 }
             }
 
+            let mut entry_context = EntryContext {
+                directory: &directory,
+                root,
+                root_path: &root_path,
+                seen: &mut seen,
+            };
+
             for entry in entries {
                 if cancel.load(Ordering::Relaxed) {
                     cancelled = true;
@@ -197,113 +204,40 @@ where
                     }
                 };
 
-                if file_type.is_symlink() {
-                    continue;
-                }
-
-                if file_type.is_dir() {
-                    let name = entry.file_name();
-                    let Some(name) = name.to_str() else {
-                        continue;
-                    };
-                    if should_skip_directory(name) {
+                match consider_entry(&entry, file_type, &mut entry_context, &mut warnings) {
+                    EntryDecision::Skip => {}
+                    EntryDecision::IgnoredDirectory => {
                         directories_skipped = directories_skipped.saturating_add(1);
                         progress.directories_skipped = directories_skipped;
-                        continue;
                     }
-                    if depth < limits.max_depth {
-                        stack.push((entry.path(), depth + 1));
-                    } else {
-                        depth_limited = true;
+                    EntryDecision::Directory => {
+                        if depth < limits.max_depth {
+                            stack.push((entry.path(), depth + 1));
+                        } else {
+                            depth_limited = true;
+                        }
                     }
-                    continue;
-                }
-
-                if !file_type.is_file() {
-                    continue;
-                }
-
-                progress.files_inspected = progress.files_inspected.saturating_add(1);
-
-                let path = entry.path();
-                let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
-                    warnings.push(format!(
-                        "Skipped a file with a non-UTF-8 name in {}.",
-                        directory.display()
-                    ));
-                    continue;
-                };
-
-                let metadata = match fs::symlink_metadata(&path) {
-                    Ok(metadata) => metadata,
-                    Err(error) => {
-                        warnings.push(format!("Could not inspect {}: {error}", path.display()));
-                        continue;
+                    EntryDecision::File {
+                        metadata_bytes_read: bytes,
+                    } => {
+                        progress.files_inspected = progress.files_inspected.saturating_add(1);
+                        metadata_bytes_read = metadata_bytes_read.saturating_add(bytes);
                     }
-                };
-                if metadata.file_type().is_symlink() || !metadata.is_file() {
-                    continue;
-                }
+                    EntryDecision::Candidate {
+                        draft,
+                        metadata_bytes_read: bytes,
+                    } => {
+                        progress.files_inspected = progress.files_inspected.saturating_add(1);
+                        metadata_bytes_read = metadata_bytes_read.saturating_add(bytes);
+                        drafts.push(*draft);
+                        progress.candidates_found = progress.candidates_found.saturating_add(1);
+                        maybe_report(&mut progress, started, &mut last_report, &mut report);
 
-                let kind = match detect_executable(&path, file_name, &metadata) {
-                    Ok(Some(kind)) => kind,
-                    Ok(None) => continue,
-                    Err(error) => {
-                        warnings.push(format!("Could not inspect {}: {error}", path.display()));
-                        continue;
+                        if drafts.len() >= limits.max_candidates {
+                            candidate_limited = true;
+                            break 'scan;
+                        }
                     }
-                };
-
-                let canonical = match fs::canonicalize(&path) {
-                    Ok(canonical) => canonical,
-                    Err(error) => {
-                        warnings.push(format!(
-                            "Could not resolve the executable {}: {error}",
-                            path.display()
-                        ));
-                        continue;
-                    }
-                };
-
-                if !seen.insert(canonical.clone()) {
-                    continue;
-                }
-
-                let relative = path.strip_prefix(&root_path).unwrap_or(&path);
-                let Some(relative_text) = relative.to_str() else {
-                    warnings.push(format!(
-                        "Skipped a file with a non-UTF-8 path under {}.",
-                        root_path.display()
-                    ));
-                    continue;
-                };
-
-                let executable_metadata = inspect_metadata(&path, file_name, kind);
-                metadata_bytes_read =
-                    metadata_bytes_read.saturating_add(executable_metadata.bytes_read);
-                let Some(draft) = build_draft(
-                    &root.id,
-                    &root_path,
-                    &path,
-                    &canonical,
-                    relative_text,
-                    kind,
-                    executable_metadata,
-                ) else {
-                    warnings.push(format!(
-                        "Skipped an unsupported path under {}.",
-                        root_path.display()
-                    ));
-                    continue;
-                };
-
-                drafts.push(draft);
-                progress.candidates_found = progress.candidates_found.saturating_add(1);
-                maybe_report(&mut progress, started, &mut last_report, &mut report);
-
-                if drafts.len() >= limits.max_candidates {
-                    candidate_limited = true;
-                    break 'scan;
                 }
             }
         }
@@ -351,6 +285,154 @@ where
             directories_skipped,
             metadata_bytes_read,
         },
+    }
+}
+
+/// Per-directory state needed to decide what one entry means. The walker keeps
+/// ownership of traversal, cancellation, ordering and limit accounting.
+struct EntryContext<'a> {
+    directory: &'a Path,
+    root: &'a ScanRoot,
+    root_path: &'a Path,
+    seen: &'a mut HashSet<PathBuf>,
+}
+
+/// Outcome of inspecting one directory entry. Regular files are reported even
+/// when they are rejected, so the caller can keep the `files_inspected` stat and
+/// the entry limit unchanged.
+#[derive(Debug)]
+enum EntryDecision {
+    Skip,
+    Directory,
+    IgnoredDirectory,
+    File {
+        metadata_bytes_read: u64,
+    },
+    Candidate {
+        draft: Box<CandidateDraft>,
+        metadata_bytes_read: u64,
+    },
+}
+
+fn consider_entry(
+    entry: &fs::DirEntry,
+    file_type: fs::FileType,
+    context: &mut EntryContext<'_>,
+    warnings: &mut WarningBuffer,
+) -> EntryDecision {
+    if file_type.is_symlink() {
+        return EntryDecision::Skip;
+    }
+
+    if file_type.is_dir() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            return EntryDecision::Skip;
+        };
+        if should_skip_directory(name) {
+            return EntryDecision::IgnoredDirectory;
+        }
+        return EntryDecision::Directory;
+    }
+
+    if !file_type.is_file() {
+        return EntryDecision::Skip;
+    }
+
+    let path = entry.path();
+    let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+        warnings.push(format!(
+            "Skipped a file with a non-UTF-8 name in {}.",
+            context.directory.display()
+        ));
+        return EntryDecision::File {
+            metadata_bytes_read: 0,
+        };
+    };
+
+    let metadata = match fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            warnings.push(format!("Could not inspect {}: {error}", path.display()));
+            return EntryDecision::File {
+                metadata_bytes_read: 0,
+            };
+        }
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return EntryDecision::File {
+            metadata_bytes_read: 0,
+        };
+    }
+
+    let kind = match detect_executable(&path, file_name, &metadata) {
+        Ok(Some(kind)) => kind,
+        Ok(None) => {
+            return EntryDecision::File {
+                metadata_bytes_read: 0,
+            };
+        }
+        Err(error) => {
+            warnings.push(format!("Could not inspect {}: {error}", path.display()));
+            return EntryDecision::File {
+                metadata_bytes_read: 0,
+            };
+        }
+    };
+
+    let canonical = match fs::canonicalize(&path) {
+        Ok(canonical) => canonical,
+        Err(error) => {
+            warnings.push(format!(
+                "Could not resolve the executable {}: {error}",
+                path.display()
+            ));
+            return EntryDecision::File {
+                metadata_bytes_read: 0,
+            };
+        }
+    };
+
+    if !context.seen.insert(canonical.clone()) {
+        return EntryDecision::File {
+            metadata_bytes_read: 0,
+        };
+    }
+
+    let relative = path.strip_prefix(context.root_path).unwrap_or(&path);
+    let Some(relative_text) = relative.to_str() else {
+        warnings.push(format!(
+            "Skipped a file with a non-UTF-8 path under {}.",
+            context.root_path.display()
+        ));
+        return EntryDecision::File {
+            metadata_bytes_read: 0,
+        };
+    };
+
+    let executable_metadata = inspect_metadata(&path, file_name, kind);
+    let metadata_bytes_read = executable_metadata.bytes_read;
+    let Some(draft) = build_draft(
+        &context.root.id,
+        context.root_path,
+        &path,
+        &canonical,
+        relative_text,
+        kind,
+        executable_metadata,
+    ) else {
+        warnings.push(format!(
+            "Skipped an unsupported path under {}.",
+            context.root_path.display()
+        ));
+        return EntryDecision::File {
+            metadata_bytes_read,
+        };
+    };
+
+    EntryDecision::Candidate {
+        draft: Box::new(draft),
+        metadata_bytes_read,
     }
 }
 
