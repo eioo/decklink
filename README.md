@@ -1,70 +1,85 @@
-# DeckLink
+<p align="center">
+  <img src="assets/social/banner.svg" alt="DeckLink — Your games. Your library." width="100%" />
+</p>
 
-DeckLink is a lightweight, Steam Deck-first desktop app for discovering local
-games and adding them to Steam as non-Steam shortcuts, with official artwork
-from Steam or SteamGridDB.
+<p align="center">
+  <a href="https://github.com/eioo/decklink/actions/workflows/ci.yml"><img src="https://github.com/eioo/decklink/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI" /></a>
+  <a href="https://github.com/eioo/decklink/actions/workflows/release-appimage.yml"><img src="https://github.com/eioo/decklink/actions/workflows/release-appimage.yml/badge.svg" alt="Release AppImage" /></a>
+  <a href="https://github.com/eioo/decklink/releases"><img src="https://img.shields.io/github/v/release/eioo/decklink" alt="Latest release" /></a>
+</p>
 
-DeckLink is not affiliated with Valve. It is a manager, not a launcher,
-storefront or compatibility layer.
+DeckLink is a lightweight, Steam Deck-first desktop app for bringing local games
+into your Steam library. It discovers Windows and Linux games, resolves their
+Steam titles, curates official artwork from Steam or SteamGridDB, and adds them
+as non-Steam shortcuts with preview, backup, verification and rollback.
+
+It is a manager, not a launcher, storefront or compatibility layer. DeckLink is
+an independent project and is not affiliated with Valve.
+
+## What it does
+
+- **Find your games.** Scan chosen folders for playable Windows and Linux
+  executables, then group multiple executables from one installation into a
+  single library card with a launch-target selector.
+- **Get the details right.** Match games against a verified Steam catalog, edit
+  display metadata, choose a launch target and save Proton compatibility for
+  Windows games.
+- **Make it look good.** Use Steam Store artwork by default, or search
+  SteamGridDB for portrait, wide, hero, logo and icon artwork. Selections persist
+  locally and are applied during import.
+- **Add to Steam safely.** Preview every change, confirm explicitly, and rely on
+  a preserving serializer, stale-plan checks, backup, transaction journal,
+  read-back verification and rollback. Writes go through the running Steam
+  client or the offline backend only when Steam is closed.
+- **Stay responsive.** Open the cached library immediately while DeckLink scans
+  in the background, downloads the daily Steam catalog and reports real progress
+  in the status rail.
 
 ## Status
 
-M0 is complete and M1 is in progress:
+M0 is complete and M1 is in progress.
 
-- Tauri 2 + React + TypeScript + Vite + Tailwind CSS shell.
-- Touch-friendly library with real discovered candidates, manual executable
-  selection, editing, filters and selection.
-- Typed IPC boundary for Steam, discovery and artwork commands.
-- Read-only Steam detection for native and Flatpak roots, `loginusers.vdf`
-  labels and existing shortcut counts.
+- Tauri 2, React, TypeScript, Vite and Tailwind CSS desktop shell.
+- Touch-friendly Library with discovery, manual executable selection, editing,
+  filters, selection and grouped installations.
+- Typed IPC boundary for Steam, discovery, import and artwork commands.
+- Read-only Steam detection for native and Flatpak roots, account labels and
+  existing shortcut counts.
 - Folder picker, atomically persisted scan roots, bounded PE/ELF discovery,
   progress polling and cooperative cancellation.
-- Persisted candidate edits and manual selections with missing-file states.
-- Persisted SteamGridDB key (system keyring, with a disclosed owner-only file
-  fallback), debounced search, match confirmation and portrait/wide/hero/logo/icon
-  selection persisted locally. Settings chooses the official-artwork source;
-  Steam Store is the default and needs no key. Selected portrait artwork renders
-  in the library. Saved artwork is applied to the live shortcut during import.
-- The editor can save an installed Proton compatibility choice for Windows games.
-  It is applied to the live shortcut during import.
-- Live Steam import review creates shortcuts sequentially through the running
-  client, skips duplicates, applies saved artwork, verifies shortcut fields by
-  read-back and reports per-game warnings or failures with retry. Shortcut,
-  compatibility and artwork commands require explicit confirmation.
-- A verified daily Steam catalog is published from this repository to GitHub
-  Pages at <https://eioo.github.io/decklink/manifest.json>. Rust downloads,
-  verifies and caches it locally, then resolves titles before loading official
-  Steam artwork. After the first build, a prepared binary index is cached so
-  startup skips decompression, delta parsing and title normalization. The last
-  library snapshot is cached too: DeckLink opens the library immediately, scans
-  in the background, and reports cached-index opening, real download progress
-  and failures in the status rail.
+- Offline `shortcuts.vdf` import with a preserving serializer, duplicate policy,
+  SHA-256 stale-plan checks, backups, transaction journal, rollback and restore.
+- Live Steam import through the running client, with duplicate skipping,
+  artwork application, field read-back and per-game retry.
+- SteamGridDB credentials stored in the system keyring, with a disclosed
+  owner-only file fallback.
+- A daily verified Steam catalog published to GitHub Pages, downloaded,
+  checksummed and cached locally.
 - Read-only binary KeyValues parser and shortcut AppID spike, covered by
-  synthetic fixtures and tests.
-- BoilR findings recorded in [`docs/REFERENCE.md`](docs/REFERENCE.md).
+  synthetic fixtures. BoilR findings are recorded in
+  [`docs/REFERENCE.md`](docs/REFERENCE.md).
 
-Steam, discovery and artwork operations validate their inputs; live writes go
-only through the running Steam client after explicit confirmation. The offline
-`shortcuts.vdf` backend now has a preserving serializer, validated plan,
-duplicate policy, SHA-256 stale-plan checks, backup, transaction journal,
-rollback and restore; it refuses to write while Steam is running. Offline
-import review and Settings recovery UI are implemented. A confirmed Steam
-account is persisted as the Library target, and its existing shortcuts are matched offline
-for duplicate and `In Steam` indicators; the running client refreshes the same
-state. The Library groups executables into one card per installation with a
-launch-target selector. Official Steam ownership is not inferred from local
-AppIDs. The Deck WebKit smoke test is still pending. See
-[`docs/ROADMAP.md`](docs/ROADMAP.md) and
-[`docs/M2_SAFE_IMPORT_PLAN.md`](docs/M2_SAFE_IMPORT_PLAN.md).
+The Deck WebKit smoke test is still pending. See
+[`docs/ROADMAP.md`](docs/ROADMAP.md) for the current milestone order and
+[`docs/M2_SAFE_IMPORT_PLAN.md`](docs/M2_SAFE_IMPORT_PLAN.md) for the offline
+import design.
+
+## Safety model
+
+Live shortcut, compatibility and artwork writes require explicit confirmation.
+DeckLink validates paths, URLs and launch arguments in Rust, never executes
+discovered binaries, preserves unrelated shortcut fields and refuses destructive
+offline writes while Steam is running. Tests use temporary fixtures and never
+touch real Steam files.
 
 ## Steam catalog publishing
 
-`.github/workflows/publish-catalog.yml` runs daily and on manual dispatch. It
-fetches the Steam app list with the `STEAM_API_KEY` Actions secret, rejects
-suspiciously small snapshots or control characters, delta-encodes and Brotli
-compresses the list, publishes SHA-256 checksums, and deploys `catalog-dist/` to
-GitHub Pages. The app has no API key and reads only the fixed Pages manifest and
-snapshot.
+[`.github/workflows/publish-catalog.yml`](.github/workflows/publish-catalog.yml)
+runs daily and on manual dispatch. It fetches the Steam app list with the
+`STEAM_API_KEY` Actions secret, rejects suspiciously small snapshots or control
+characters, delta-encodes and Brotli-compresses the list, publishes SHA-256
+checksums, and deploys `catalog-dist/` to GitHub Pages. The app has no API key
+and reads only the fixed Pages manifest and snapshot.
 
 The first publication requires a manual run with `bootstrap=true` because no
 previous manifest exists:
@@ -88,7 +103,7 @@ bun tauri dev          # desktop shell
 bun run dev            # browser-only shell with mock data
 ```
 
-Checks:
+Run the checks before opening a pull request:
 
 ```sh
 bun run typecheck
@@ -102,15 +117,26 @@ cargo test --manifest-path src-tauri/Cargo.toml downloads_the_published_catalog 
 bun tauri build --no-bundle
 ```
 
+## Releases
+
 Release AppImages are built by
 [`.github/workflows/release-appimage.yml`](.github/workflows/release-appimage.yml)
 on a `v*` tag push or from the Actions tab. The workflow publishes the AppImage
 to the matching GitHub Release. See
-[`docs/PACKAGING.md`](docs/PACKAGING.md) for the Steam Deck compatibility and
-size notes.
+[`docs/PACKAGING.md`](docs/PACKAGING.md) for Steam Deck compatibility and size
+notes.
 
 ## Documentation
 
-Start at [`docs/README.md`](docs/README.md). Product and integration specs live
-under `docs/`. `boilr-reference/` is a read-only upstream clone and is ignored
-by Git.
+Start at [`docs/README.md`](docs/README.md). Product, architecture and
+integration specs live under `docs/`. The visual contract is
+[`DESIGN.md`](DESIGN.md). `boilr-reference/` is a read-only upstream clone and
+is ignored by Git.
+
+## Brand assets
+
+The banner, lockups, app icons and social artwork live under
+[`assets/`](assets/). Use the horizontal dark lockup on dark surfaces, the light
+lockup on light surfaces, and the standalone symbol for app icons and avatars.
+See [`assets/brand/GUIDELINES.md`](assets/brand/GUIDELINES.md) for usage and
+clear-space guidance.
