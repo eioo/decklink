@@ -99,7 +99,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q11 — typed import statuses and skip reasons
 - [x] Q12 — remove or wire `filterCandidates`
 - [x] Q13 — reuse `ErrorBanner`
-- [ ] Q14 — consolidate text/path normalisers
+- [x] Q14 — consolidate title/path normalisers into named discovery folds
 - [x] Q15 — schema-checked prepared catalog cache
 - [x] Q16 — single credential-cache lock
 - [x] Q17 — remove redundant confidence fields
@@ -882,4 +882,20 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
   preview neither creates the placeholder nor preserves the previous
   recommendation. The confirmed Q7 divergences are fixed, but this merge edge
   remains unmirrored.
+
+### Additional findings from Q14
+
+- **Installation identity still compares a raw name with a cleaned title.**
+  `discovery/identity.rs` folds manifest, GOG and `Game.ini` names with the
+  plain `fold_title`, while `installation_title` has already passed through
+  `strip_title_decorations`. A store name that still carries a version suffix
+  (for example `Aster v1.0`) therefore does not match the cleaned title
+  `Aster`. The call sites were kept on `fold_title` to preserve behavior;
+  switching them to `fold_title_without_decorations` is a behavior change and
+  needs identity fixtures first.
+- **Decoration stripping only recognises the markers it names.** A bare version
+  such as `1.0.2` (no `v` prefix) is kept, and marker detection lower-cases ASCII
+  only. This is intentional enough for the current store-name fixtures, but it
+  is the limit of the policy and is now documented on
+  `discovery::text::strip_title_decorations`.
 

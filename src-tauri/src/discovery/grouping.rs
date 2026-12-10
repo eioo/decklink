@@ -100,11 +100,11 @@ pub fn installation_id(relative_root: &str) -> String {
 
 /// Display title from the last path component, with version/build decoration
 /// removed by the caller's title rules.
-pub fn root_title(relative_root: &str, clean_title: fn(&str) -> String) -> String {
+pub fn root_title(relative_root: &str, title_transform: fn(&str) -> String) -> String {
     relative_root
         .rsplit('/')
         .next()
-        .map(clean_title)
+        .map(title_transform)
         .filter(|title| !title.is_empty())
         .unwrap_or_else(|| relative_root.to_owned())
 }

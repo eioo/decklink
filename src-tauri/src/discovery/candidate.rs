@@ -12,7 +12,7 @@ pub(crate) use super::finalize::finalize;
 use super::metadata::ExecutableMetadata;
 pub use super::model::Confidence;
 use super::model::{Engine, Evidence, ExecutableRole, Installation};
-use super::roles::clean_title;
+use super::text::{fold_title, strip_title_decorations};
 
 const GENERIC_DIRECTORIES: &[&str] = &[
     "bin",
@@ -120,9 +120,9 @@ pub(crate) fn build_draft(
     let id = canonical.to_str()?.to_owned();
     let context = nearest_named_folder(working_directory, root).unwrap_or_default();
     let title = if context.is_empty() {
-        clean_title(stem)
+        strip_title_decorations(stem)
     } else {
-        clean_title(&context)
+        strip_title_decorations(&context)
     };
 
     if file_name.is_empty() {
@@ -164,18 +164,10 @@ fn nearest_named_folder(start: &Path, root: &Path) -> Option<String> {
 }
 
 fn is_generic_directory(name: &str) -> bool {
-    let normalized = normalize(name);
+    let normalized = fold_title(name);
     GENERIC_DIRECTORIES
         .iter()
-        .any(|candidate| normalize(candidate) == normalized)
-}
-
-fn normalize(value: &str) -> String {
-    value
-        .chars()
-        .filter(|character| character.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
+        .any(|candidate| fold_title(candidate) == normalized)
 }
 
 #[cfg(test)]

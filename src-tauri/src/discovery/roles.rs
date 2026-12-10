@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use super::model::{Evidence, ExecutableRole};
+use super::text::fold_title_without_decorations;
 
 const RUNTIME_NAMES: &[&str] = &[
     "java",
@@ -229,73 +230,14 @@ fn is_alternative_edition(stem_lower: &str, path_lower: &str, root_lower: &str) 
     path_lower.contains("/_hd3_data/") && stem_lower == "heroes3"
 }
 
-/// Removes version/build/platform decoration for matching and display.
-pub fn clean_title(value: &str) -> String {
-    let tokens: Vec<&str> = value
-        .split(|character: char| {
-            character.is_whitespace()
-                || matches!(character, '.' | '_' | '(' | ')' | '[' | ']' | '~')
-        })
-        .filter(|token| !token.is_empty())
-        .collect();
-
-    let mut kept = Vec::new();
-    for (index, token) in tokens.iter().enumerate() {
-        let lower = token.to_ascii_lowercase();
-        let previous = index
-            .checked_sub(1)
-            .and_then(|previous| tokens.get(previous))
-            .map(|value| value.to_ascii_lowercase());
-        let marker = lower.starts_with('v')
-            && lower
-                .chars()
-                .nth(1)
-                .is_some_and(|character| character.is_ascii_digit())
-            || lower == "build"
-            || matches!(
-                lower.as_str(),
-                "win64"
-                    | "win32"
-                    | "linux64"
-                    | "linux32"
-                    | "public"
-                    | "csf"
-                    | "repack"
-                    | "portable"
-            )
-            || (lower.starts_with('b')
-                && lower.chars().skip(1).filter(char::is_ascii_digit).count() >= 6);
-        if marker {
-            break;
-        }
-        kept.push(*token);
-    }
-
-    let joined = if kept.is_empty() {
-        value.to_owned()
-    } else {
-        kept.join(" ")
-    };
-    joined.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// Matching form: lower-case alphanumerics only.
-pub fn normalize_match(value: &str) -> String {
-    clean_title(value)
-        .chars()
-        .filter(|character| character.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
 /// True when an executable stem plausibly names the installation.
 pub fn stem_matches_installation(stem: &str, installation_title: &str, context: &str) -> bool {
-    let stem = normalize_match(stem);
+    let stem = fold_title_without_decorations(stem);
     if stem.is_empty() {
         return false;
     }
-    let title = normalize_match(installation_title);
-    let context = normalize_match(context);
+    let title = fold_title_without_decorations(installation_title);
+    let context = fold_title_without_decorations(context);
     if stem == title || stem == context {
         return true;
     }
@@ -309,7 +251,7 @@ pub fn wrapper_directory_match(
     installation_root: &str,
     all_paths: &[String],
 ) -> Option<String> {
-    let stem = normalize_match(stem);
+    let stem = fold_title_without_decorations(stem);
     if stem.len() < 3 {
         return None;
     }
@@ -325,7 +267,7 @@ pub fn wrapper_directory_match(
             let Some(name) = component.as_os_str().to_str() else {
                 continue;
             };
-            let normalized = normalize_match(name);
+            let normalized = fold_title_without_decorations(name);
             if normalized.len() < 3 {
                 continue;
             }
@@ -340,28 +282,6 @@ pub fn wrapper_directory_match(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn strips_versions_builds_and_distribution_suffixes() {
-        assert_eq!(clean_title("BroForce v3148"), "BroForce");
-        assert_eq!(
-            clean_title("Quartz Relay.v5.0.1"),
-            "Quartz Relay"
-        );
-        assert_eq!(
-            clean_title("Zip-Zip.Grove.v1.0.25831(1)"),
-            "Zip-Zip Grove"
-        );
-        assert_eq!(
-            clean_title("Beacon.Yard.2.Paradise.v127a.Build.24203915-CSF"),
-            "Beacon Yard 2 Paradise"
-        );
-        assert_eq!(
-            clean_title("Beacon.Yard.Idle.Build.20253672.Win64.public"),
-            "Beacon Yard Idle"
-        );
-        assert_eq!(clean_title("NARO B21547055~AG"), "NARO");
-    }
 
     #[test]
     fn matches_abbreviated_and_noisy_names_without_destroying_titles() {
