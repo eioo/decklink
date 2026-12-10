@@ -1,11 +1,6 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
@@ -51,8 +46,6 @@ export function ArtworkPicker({
 }: ArtworkPickerProps) {
   const headingId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
   const gridDbExisting =
     existing?.provider === undefined || existing.provider === "steamgriddb"
       ? existing
@@ -82,33 +75,6 @@ export function ArtworkPicker({
   >(() => choiceMap(gridDbExisting));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    if (searchRef.current) {
-      searchRef.current.focus();
-    } else {
-      dialogRef.current?.focus();
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onCloseRef.current();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      if (previous instanceof HTMLElement) {
-        previous.focus();
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (keyStatus?.configured) {
@@ -321,29 +287,6 @@ export function ArtworkPicker({
     }
   }
 
-  function trapFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Tab" || !dialogRef.current) {
-      return;
-    }
-    const focusable = Array.from(
-      dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      ),
-    ).filter((element) => !element.hasAttribute("hidden"));
-    if (focusable.length === 0) {
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   const selectedCount = artworkCategories.filter(
     (value) => choices[value] !== undefined,
   ).length;
@@ -353,24 +296,15 @@ export function ArtworkPicker({
   const keyReady = keyStatus?.configured === true;
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-window/90 p-4"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        tabIndex={-1}
-        onKeyDown={trapFocus}
-        className="flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-raised shadow-[0_18px_48px_rgba(0,0,0,0.5)]"
-      >
+    <Dialog
+      labelledBy={headingId}
+      onClose={onClose}
+      initialFocusRef={searchRef}
+      overlayTint="90"
+      layer={60}
+      className="flex max-w-2xl flex-col overflow-hidden"
+      bodyClassName="min-h-0 flex-1 overflow-y-auto px-5 py-5"
+      header={
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line-subtle px-5 py-4">
           <div className="min-w-0">
             <h2
@@ -393,37 +327,8 @@ export function ArtworkPicker({
             <Icon name="close" className="size-4" />
           </Button>
         </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-          <ArtworkMatchSearch
-            keyStatus={keyStatus}
-            keyError={keyError}
-            searchRef={searchRef}
-            query={query}
-            onQueryChange={updateQuery}
-            searchDirty={searchDirty}
-            searching={searching}
-            searchError={searchError}
-            matches={matches}
-            game={game}
-            onSelectMatch={selectMatch}
-            onClearMatch={clearMatch}
-          />
-
-          {game && keyReady ? (
-            <ArtworkGallery
-              category={category}
-              onCategoryChange={setCategory}
-              choices={choices}
-              assets={assets}
-              loading={categoryLoading}
-              error={categoryError}
-              onRetry={retryCategory}
-              onToggleChoice={toggleChoice}
-            />
-          ) : null}
-        </div>
-
+      }
+      footer={
         <div className="shrink-0 border-t border-line-subtle px-5 py-4">
           {saveError ? (
             <ErrorBanner
@@ -458,7 +363,35 @@ export function ArtworkPicker({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <ArtworkMatchSearch
+        keyStatus={keyStatus}
+        keyError={keyError}
+        searchRef={searchRef}
+        query={query}
+        onQueryChange={updateQuery}
+        searchDirty={searchDirty}
+        searching={searching}
+        searchError={searchError}
+        matches={matches}
+        game={game}
+        onSelectMatch={selectMatch}
+        onClearMatch={clearMatch}
+      />
+
+      {game && keyReady ? (
+        <ArtworkGallery
+          category={category}
+          onCategoryChange={setCategory}
+          choices={choices}
+          assets={assets}
+          loading={categoryLoading}
+          error={categoryError}
+          onRetry={retryCategory}
+          onToggleChoice={toggleChoice}
+        />
+      ) : null}
+    </Dialog>
   );
 }

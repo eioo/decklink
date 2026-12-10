@@ -1,10 +1,6 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  type KeyboardEvent,
-} from "react";
+import { useId } from "react";
 import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { ProgressBar } from "../../components/ProgressBar";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
@@ -30,8 +26,6 @@ export function ImportReviewDialog({
   onClose,
 }: ImportReviewDialogProps) {
   const headingId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
   const {
     status,
     offlinePlan,
@@ -77,58 +71,9 @@ export function ImportReviewDialog({
     onImported,
   });
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    const first = dialogRef.current?.querySelector<HTMLElement>(
-      "button:not(:disabled)",
-    );
-    first?.focus();
-
-    return () => {
-      if (previous instanceof HTMLElement) {
-        previous.focus();
-      }
-    };
-  }, []);
-
   function close() {
     if (!busy) {
       onClose();
-    }
-  }
-
-  function trapFocus(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      return;
-    }
-    if (event.key !== "Tab" || !dialogRef.current) {
-      return;
-    }
-
-    const focusable = Array.from(
-      dialogRef.current.querySelectorAll<HTMLElement>(
-        "button:not(:disabled), input:not(:disabled), [href], select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])",
-      ),
-    ).filter((element) => !element.hasAttribute("hidden"));
-    if (focusable.length === 0) {
-      return;
-    }
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
     }
   }
 
@@ -205,23 +150,12 @@ export function ImportReviewDialog({
             : `Add ${readyIds.length} ${readyIds.length === 1 ? "game" : "games"} to Steam`;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-window/85 p-4"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          close();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        onKeyDown={trapFocus}
-        className="flex max-h-[calc(100vh-2rem)] w-full max-w-[640px] flex-col overflow-hidden rounded-lg border border-line bg-raised shadow-[0_18px_48px_rgba(0,0,0,0.5)]"
-      >
+    <Dialog
+      labelledBy={headingId}
+      onClose={close}
+      className="flex max-w-[640px] flex-col overflow-hidden"
+      bodyClassName="min-h-0 flex-1 overflow-y-auto px-5 py-4"
+      header={
         <div className="flex items-start justify-between gap-4 border-b border-line-subtle px-5 py-3">
           <div className="min-w-0">
             <h2 id={headingId} className="text-lg font-semibold text-fg">
@@ -244,60 +178,8 @@ export function ImportReviewDialog({
             <Icon name="close" className="size-4" />
           </Button>
         </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <div className="space-y-3">
-            {liveStatus}
-            {!checking && checkError ? (
-              <div className="flex justify-end">
-                <Button variant="secondary" size="sm" onClick={() => void loadReview()}>
-                  Check again
-                </Button>
-              </div>
-            ) : null}
-
-            <div>
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="text-xs font-medium text-fg-muted">
-                  {items.length} selected {items.length === 1 ? "game" : "games"}
-                </p>
-                {readyIds.length > 0 && !hasCompleted ? (
-                  <p className="text-[11px] text-fg-faint">
-                    {readyIds.length} ready to add
-                  </p>
-                ) : null}
-              </div>
-              <ul
-                aria-label="Games to import"
-                aria-busy={busy}
-                className="mt-1.5 divide-y divide-line-subtle overflow-hidden rounded-md border border-line bg-surface"
-              >
-                {items.map((item) => (
-                  <ImportReviewRow
-                    key={item.candidate.id}
-                    item={item}
-                    outcome={outcomes[item.candidate.id]}
-                  />
-                ))}
-              </ul>
-            </div>
-
-            {uniqueWarnings.length > 0 ? (
-              <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-warning">
-                <span
-                  aria-hidden="true"
-                  className="mt-1 size-1.5 shrink-0 rounded-full bg-current"
-                />
-                <div className="space-y-0.5">
-                  {uniqueWarnings.map((warning) => (
-                    <p key={warning}>{warning}</p>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
-
+      }
+      footer={
         <div className="border-t border-line-subtle px-5 py-3">
           {busy && progress && progress.total > 0 ? (
             <div className="mb-2.5 space-y-1.5">
@@ -378,7 +260,58 @@ export function ImportReviewDialog({
             </div>
           </div>
         </div>
+      }
+    >
+      <div className="space-y-3">
+        {liveStatus}
+        {!checking && checkError ? (
+          <div className="flex justify-end">
+            <Button variant="secondary" size="sm" onClick={() => void loadReview()}>
+              Check again
+            </Button>
+          </div>
+        ) : null}
+
+        <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-xs font-medium text-fg-muted">
+              {items.length} selected {items.length === 1 ? "game" : "games"}
+            </p>
+            {readyIds.length > 0 && !hasCompleted ? (
+              <p className="text-[11px] text-fg-faint">
+                {readyIds.length} ready to add
+              </p>
+            ) : null}
+          </div>
+          <ul
+            aria-label="Games to import"
+            aria-busy={busy}
+            className="mt-1.5 divide-y divide-line-subtle overflow-hidden rounded-md border border-line bg-surface"
+          >
+            {items.map((item) => (
+              <ImportReviewRow
+                key={item.candidate.id}
+                item={item}
+                outcome={outcomes[item.candidate.id]}
+              />
+            ))}
+          </ul>
+        </div>
+
+        {uniqueWarnings.length > 0 ? (
+          <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-warning">
+            <span
+              aria-hidden="true"
+              className="mt-1 size-1.5 shrink-0 rounded-full bg-current"
+            />
+            <div className="space-y-0.5">
+              {uniqueWarnings.map((warning) => (
+                <p key={warning}>{warning}</p>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
-    </div>
+    </Dialog>
   );
 }
