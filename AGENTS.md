@@ -1,7 +1,34 @@
 # Agent instructions for DeckLink
 
-Read `docs/AGENTS.md`, `docs/README.md`, `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`
-and `docs/ROADMAP.md` before implementation. The visual contract is `DESIGN.md`.
+Start at [`docs/README.md`](docs/README.md). Read the relevant technical guide
+before changing a subsystem. [`DESIGN.md`](DESIGN.md) is the frontend contract.
+
+## Scope and implementation
+
+- DeckLink manages local games as non-Steam shortcuts on Linux, with Steam Deck
+  Desktop Mode first. Keep Tauri 2, Rust, React, TypeScript, Tailwind and Bun.
+  Don't add launcher integrations, stores, emulator discovery, background
+  services or automatic Proton setup without an explicit decision.
+- Keep privileged operations in Rust and IPC narrow and typed. Revalidate paths,
+  URLs and Steam targets at the backend boundary. Never expose arbitrary shell,
+  filesystem, network or debugger calls; never execute discovered binaries.
+- Work in small, testable slices. Keep docs in sync with implemented behavior;
+  distinguish automated, mock and hardware verification from proposed work.
+- Preserve unrelated user changes. Treat the optional `boilr-reference/` clone as
+  read-only. Verify upstream revision, source and license before considering reuse.
+
+## Steam data and tests
+
+- Require preview and explicit approval for Steam changes. Prefer the verified
+  live client; never edit Steam files directly while Steam is running or its
+  process state is uncertain. Offline writes require a fresh plan, verified
+  backup and recovery journal. Never force-kill Steam.
+- Preserve unrelated shortcut fields and artwork. Don't silently overwrite or
+  remove entries. Never log credentials, commit API keys, or share real userdata.
+- Use mock IPC, synthetic fixtures and temporary directories for default tests.
+  Never run write tests against real Steam without explicit approval and a
+  disposable profile. Run relevant checks from
+  [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) and report what wasn't run.
 
 ## Frontend design contract
 

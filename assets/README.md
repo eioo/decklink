@@ -1,6 +1,6 @@
 # DeckLink — Assets
 
-DeckLink is a lightweight desktop application project for discovering local games, adding them to Steam and selecting SteamGridDB artwork. Steam Deck and Linux are the initial focus. These assets describe the project, not a released feature set.
+See the [brand guidelines](brand/GUIDELINES.md) for logo selection, clear space and usage.
 
 ## Assets
 - `logos/`: horizontal and stacked lockups; dark-background, light-background, white and black variants, SVG and PNG.
@@ -9,7 +9,7 @@ DeckLink is a lightweight desktop application project for discovering local game
 - `social/`: avatar, GitHub social preview, Open Graph card and banner, SVG and PNG.
 - `brand/`: usage guidance and design tokens.
 
-Use the horizontal dark variant on dark surfaces and light variant on light surfaces. The monochrome variants have transparent chain cutouts. SVG wordmarks are outlined using Inter Display Bold; no font files are required.
+The horizontal dark variant is for dark backgrounds; the light variant is for light backgrounds. Outlined SVG wordmarks need no font files.
 
 For Tauri, use the 1024px transparent PNG as the input to `bunx tauri icon path/to/1024.png` in your configured project, and verify platform-specific generated assets before shipping.
 
