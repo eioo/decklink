@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       bootstrap:
-        description: "Allow first deployment without a previous manifest"
+        description: "Allow publishing when the previous manifest returns 404"
         type: boolean
         default: false
 
