@@ -38,7 +38,7 @@ use crate::storage::steam_pics::STEAM_PICS_CACHE_FILE_NAME;
 
 use super::catalog::confirmed_match;
 use super::discovery::DiscoveryState;
-use super::discovery::library::build_library;
+use super::discovery::library::candidate_exists;
 
 const KEY_MIN_LENGTH: usize = 16;
 const KEY_MAX_LENGTH: usize = 256;
@@ -229,12 +229,7 @@ pub async fn apply_official_artwork(
     validate_candidate_id(&candidate_id)?;
     let query = validate_title(&title)?;
 
-    let library = build_library(&app, discovery.inner())?;
-    if !library
-        .candidates
-        .iter()
-        .any(|candidate| candidate.id == candidate_id)
-    {
+    if !candidate_exists(&app, discovery.inner(), &candidate_id)? {
         return Err("The candidate is no longer in the library.".to_owned());
     }
 
@@ -426,12 +421,7 @@ pub fn save_candidate_artwork(
         .map_err(|_| "The artwork selection lock is unavailable.".to_owned())?;
     validate_candidate_artwork(&artwork)?;
 
-    let library = build_library(&app, discovery.inner())?;
-    if !library
-        .candidates
-        .iter()
-        .any(|candidate| candidate.id == artwork.candidate_id)
-    {
+    if !candidate_exists(&app, discovery.inner(), &artwork.candidate_id)? {
         return Err("The candidate is no longer in the library.".to_owned());
     }
 

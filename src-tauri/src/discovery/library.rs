@@ -39,6 +39,21 @@ pub fn merge_candidates(
     candidates
 }
 
+/// Resolves whether an id survives the scan/override merge without building
+/// the full library.
+///
+/// This mirrors [`merge_candidates`]: scanned candidates keep their id, and a
+/// manual override contributes its own id only when it is not already present.
+/// A non-manual override never creates a candidate.
+pub fn candidate_exists(
+    scan_candidates: &[ScanCandidate],
+    overrides: &[CandidateOverride],
+    id: &str,
+) -> bool {
+    scan_candidates.iter().any(|candidate| candidate.id == id)
+        || overrides.iter().any(|edit| edit.manual && edit.id == id)
+}
+
 fn apply_override(candidate: &mut ScanCandidate, edit: &CandidateOverride) {
     candidate.title = edit.title.clone();
     candidate.executable = edit.executable.clone();
@@ -229,6 +244,42 @@ mod tests {
         scan_only.manual = false;
         let missing_manual = merge_candidates(&[], &[scan_only]);
         assert!(missing_manual.is_empty());
+    }
+
+    #[test]
+    fn resolves_candidate_existence_without_building_the_library() {
+        let scan_edit = edit("/games/Aster/Aster.exe", "/games/Aster/Aster.exe", "/games");
+        let mut manual = edit("/chosen/Manual.exe", "/chosen/Manual.exe", "/chosen");
+        manual.manual = true;
+        let unmatched = edit(
+            "/not/scanned/Edit.exe",
+            "/not/scanned/Edit.exe",
+            "/not/scanned",
+        );
+        let scan = [scanned("/games/Aster/Aster.exe")];
+        let overrides = [scan_edit, manual, unmatched];
+
+        assert!(candidate_exists(
+            &scan,
+            &overrides,
+            "/games/Aster/Aster.exe"
+        ));
+        assert!(candidate_exists(&[], &overrides, "/chosen/Manual.exe"));
+        assert!(!candidate_exists(&[], &overrides, "/not/scanned/Edit.exe"));
+        assert!(!candidate_exists(&scan, &overrides, "/missing/Aster.exe"));
+    }
+
+    #[test]
+    fn an_override_does_not_create_a_second_id_for_a_scanned_candidate() {
+        let scan = [scanned("/games/Aster/Aster.exe")];
+        let overrides = [edit("override-only-id", "/games/Aster/Aster.exe", "/games")];
+
+        assert!(candidate_exists(
+            &scan,
+            &overrides,
+            "/games/Aster/Aster.exe"
+        ));
+        assert!(!candidate_exists(&scan, &overrides, "override-only-id"));
     }
 
     #[test]
