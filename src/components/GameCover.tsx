@@ -54,11 +54,7 @@ function FallbackCover({
           </svg>
           {compact ? null : (
             <span className="relative z-10 flex max-h-full flex-col items-center gap-3 px-4">
-              <Icon
-                name="controller"
-                className="size-8 text-fg/55"
-                strokeWidth={1.5}
-              />
+              <Icon name="controller" className="size-8 text-fg/55" strokeWidth={1.5} />
               <span className="line-clamp-4 text-balance text-[15px] font-semibold leading-snug text-fg/90 [overflow-wrap:anywhere]">
                 {title}
               </span>
@@ -80,9 +76,7 @@ export function GameCover({
   loading = false,
 }: GameCoverProps) {
   const unavailable = candidate.status === "unavailable";
-  const portrait = artwork?.choices.find(
-    (choice) => choice.category === "portrait",
-  )?.asset;
+  const portrait = artwork?.choices.find((choice) => choice.category === "portrait")?.asset;
   const asset = portrait ?? (allowOtherArtwork ? artwork?.choices[0]?.asset : undefined);
   const imageUrl = asset ? (compact ? asset.thumbUrl : asset.url) : null;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);

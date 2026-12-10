@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ArtworkAsset, ArtworkGame } from "../../types/artwork";
-import {
-  artworkPickerReducer,
-  initialArtworkPickerState,
-} from "./artworkPickerState";
+import { artworkPickerReducer, initialArtworkPickerState } from "./artworkPickerState";
 
 const game: ArtworkGame = {
   id: 7,
@@ -47,9 +44,7 @@ describe("artworkPickerReducer", () => {
 
   it("keeps state when the same match is selected again", () => {
     const state = initialArtworkPickerState(game, { portrait: asset });
-    expect(artworkPickerReducer(state, { type: "select-match", game })).toBe(
-      state,
-    );
+    expect(artworkPickerReducer(state, { type: "select-match", game })).toBe(state);
   });
 
   it("clears the match without changing the selected category or save error", () => {

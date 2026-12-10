@@ -67,9 +67,7 @@ export const api: DeckLinkApi = {
     if (!isTauri()) {
       return normalizeLibrarySnapshot(await (await preview()).listLibrary());
     }
-    return normalizeLibrarySnapshot(
-      await invoke<LibrarySnapshotWire>("list_library"),
-    );
+    return normalizeLibrarySnapshot(await invoke<LibrarySnapshotWire>("list_library"));
   },
 
   async listSteamTargets(): Promise<SteamOverview> {
@@ -156,9 +154,7 @@ export const api: DeckLinkApi = {
     });
   },
 
-  async planOfflineImport(
-    drafts: ShortcutDraft[],
-  ): Promise<OfflineImportPlan> {
+  async planOfflineImport(drafts: ShortcutDraft[]): Promise<OfflineImportPlan> {
     if (!isTauri()) {
       return (await preview()).planOfflineImport(drafts);
     }
@@ -185,10 +181,7 @@ export const api: DeckLinkApi = {
     return invoke<ImportBackupList>("list_import_backups");
   },
 
-  async restoreImportBackup(
-    backupId: string,
-    confirm: boolean,
-  ): Promise<ImportBackupSummary> {
+  async restoreImportBackup(backupId: string, confirm: boolean): Promise<ImportBackupSummary> {
     if (!isTauri()) {
       return (await preview()).restoreImportBackup(backupId, confirm);
     }
@@ -219,10 +212,7 @@ export const api: DeckLinkApi = {
     return invoke<SteamCatalogStatus>("steam_catalog_refresh", { force });
   },
 
-  async steamResolveGame(
-    title: string,
-    gameKey?: string,
-  ): Promise<SteamResolution> {
+  async steamResolveGame(title: string, gameKey?: string): Promise<SteamResolution> {
     if (!isTauri()) {
       return (await preview()).steamResolveGame(title, gameKey);
     }
@@ -313,9 +303,7 @@ export const api: DeckLinkApi = {
 
   async addManualExecutable(path: string): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return normalizeLibrarySnapshot(
-        await (await preview()).addManualExecutable(path),
-      );
+      return normalizeLibrarySnapshot(await (await preview()).addManualExecutable(path));
     }
     return normalizeLibrarySnapshot(
       await invoke<LibrarySnapshotWire>("add_manual_executable", { path }),
@@ -324,9 +312,7 @@ export const api: DeckLinkApi = {
 
   async updateCandidate(edit: CandidateEdit): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return normalizeLibrarySnapshot(
-        await (await preview()).updateCandidate(edit),
-      );
+      return normalizeLibrarySnapshot(await (await preview()).updateCandidate(edit));
     }
     return normalizeLibrarySnapshot(
       await invoke<LibrarySnapshotWire>("update_candidate", { edit }),
@@ -335,9 +321,7 @@ export const api: DeckLinkApi = {
 
   async updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return normalizeLibrarySnapshot(
-        await (await preview()).updateInstallation(edit),
-      );
+      return normalizeLibrarySnapshot(await (await preview()).updateInstallation(edit));
     }
     return normalizeLibrarySnapshot(
       await invoke<LibrarySnapshotWire>("update_installation", { edit }),
@@ -357,9 +341,7 @@ export const api: DeckLinkApi = {
 
   async removeManualCandidate(id: string): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return normalizeLibrarySnapshot(
-        await (await preview()).removeManualCandidate(id),
-      );
+      return normalizeLibrarySnapshot(await (await preview()).removeManualCandidate(id));
     }
     return normalizeLibrarySnapshot(
       await invoke<LibrarySnapshotWire>("remove_manual_candidate", { id }),
@@ -373,13 +355,13 @@ export const api: DeckLinkApi = {
     return invoke<ArtworkPreferences>("get_artwork_preferences");
   },
 
-  async setOfficialArtworkSource(
-    source: OfficialArtworkSource,
-  ): Promise<ArtworkPreferences> {
+  async setOfficialArtworkSource(source: OfficialArtworkSource): Promise<ArtworkPreferences> {
     if (!isTauri()) {
       return (await preview()).setOfficialArtworkSource(source);
     }
-    return invoke<ArtworkPreferences>("set_official_artwork_source", { source });
+    return invoke<ArtworkPreferences>("set_official_artwork_source", {
+      source,
+    });
   },
 
   async getArtworkKeyStatus(): Promise<ArtworkKeyStatus> {
@@ -417,10 +399,7 @@ export const api: DeckLinkApi = {
     return invoke<ArtworkGame[]>("search_artwork_games", { query });
   },
 
-  async listArtwork(
-    gameId: number,
-    category: ArtworkCategory,
-  ): Promise<ArtworkAsset[]> {
+  async listArtwork(gameId: number, category: ArtworkCategory): Promise<ArtworkAsset[]> {
     if (!isTauri()) {
       return (await preview()).listArtwork(gameId, category);
     }
@@ -451,21 +430,19 @@ export const api: DeckLinkApi = {
     return invoke<CandidateArtwork[]>("list_candidate_artwork");
   },
 
-  async saveCandidateArtwork(
-    artwork: CandidateArtwork,
-  ): Promise<CandidateArtwork[]> {
+  async saveCandidateArtwork(artwork: CandidateArtwork): Promise<CandidateArtwork[]> {
     if (!isTauri()) {
       return (await preview()).saveCandidateArtwork(artwork);
     }
     return invoke<CandidateArtwork[]>("save_candidate_artwork", { artwork });
   },
 
-  async clearCandidateArtwork(
-    candidateId: string,
-  ): Promise<CandidateArtwork[]> {
+  async clearCandidateArtwork(candidateId: string): Promise<CandidateArtwork[]> {
     if (!isTauri()) {
       return (await preview()).clearCandidateArtwork(candidateId);
     }
-    return invoke<CandidateArtwork[]>("clear_candidate_artwork", { candidateId });
+    return invoke<CandidateArtwork[]>("clear_candidate_artwork", {
+      candidateId,
+    });
   },
 };

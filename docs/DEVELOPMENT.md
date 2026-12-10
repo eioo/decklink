@@ -17,6 +17,7 @@ Follow the [repository instructions](../AGENTS.md). Use temp directories and san
 ```sh
 bun run typecheck
 bun run lint
+bun run format:check
 bun run test
 bun run build
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check

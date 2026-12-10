@@ -26,9 +26,7 @@ export function InstallationReport({
   scannedAt?: string | null;
   scanFolderCount?: number;
   onSave: (edit: InstallationEdit) => Promise<unknown>;
-  onValidate: (
-    requests: SteamIdentityRequest[],
-  ) => Promise<SteamIdentityValidation[]>;
+  onValidate: (requests: SteamIdentityRequest[]) => Promise<SteamIdentityValidation[]>;
   onClose: () => void;
 }) {
   const scannedLabel = scannedAt
@@ -43,8 +41,7 @@ export function InstallationReport({
         <div>
           <h2 className="text-sm font-semibold text-fg">Discovery report</h2>
           <p className="mt-0.5 text-xs text-fg-muted">
-            {installations.length}{" "}
-            {installations.length === 1 ? "installation" : "installations"} ·
+            {installations.length} {installations.length === 1 ? "installation" : "installations"} ·
             review targets, identity and evidence
             {shortcutMatches.length > 0
               ? ` · ${shortcutMatches.length} shortcut ${
@@ -53,8 +50,7 @@ export function InstallationReport({
               : ""}
           </p>
           <p className="mt-1 text-[11px] text-fg-faint">
-            {scanFolderCount} scan{" "}
-            {scanFolderCount === 1 ? "folder" : "folders"}
+            {scanFolderCount} scan {scanFolderCount === 1 ? "folder" : "folders"}
             {scannedLabel ? ` · scanned ${scannedLabel}` : " · not scanned yet"}
           </p>
         </div>

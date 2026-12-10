@@ -21,28 +21,18 @@ const candidate: Candidate = {
 describe("GameCover", () => {
   it("draws a deterministic title fallback when artwork is missing", () => {
     const { container } = render(<GameCover candidate={candidate} />);
-    const fallback = container.querySelector(
-      "[data-cover-state='missing']",
-    );
+    const fallback = container.querySelector("[data-cover-state='missing']");
 
     expect(fallback).toBeInTheDocument();
     expect(fallback).toHaveTextContent(candidate.title);
-    expect(fallback?.className).toContain(
-      `bg-cover-${fallbackToneIndex(candidate.title) + 1}`,
-    );
+    expect(fallback?.className).toContain(`bg-cover-${fallbackToneIndex(candidate.title) + 1}`);
   });
 
   it("distinguishes loading artwork from missing artwork", () => {
-    const { container } = render(
-      <GameCover candidate={candidate} loading />,
-    );
+    const { container } = render(<GameCover candidate={candidate} loading />);
 
-    expect(
-      container.querySelector("[data-cover-state='loading']"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(candidate.title),
-    ).not.toBeInTheDocument();
+    expect(container.querySelector("[data-cover-state='loading']")).toBeInTheDocument();
+    expect(screen.queryByText(candidate.title)).not.toBeInTheDocument();
   });
 
   it("uses the cached thumbnail in compact list rows", () => {

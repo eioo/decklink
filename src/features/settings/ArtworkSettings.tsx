@@ -64,9 +64,7 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
       })
       .catch((caught: unknown) => {
         if (active) {
-          setSourceError(
-            errorMessage(caught, "Could not read the artwork source setting."),
-          );
+          setSourceError(errorMessage(caught, "Could not read the artwork source setting."));
         }
       });
     return () => {
@@ -87,9 +85,7 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
       })
       .catch((caught: unknown) => {
         if (active) {
-          setLoadError(
-            errorMessage(caught, "Could not read the artwork key status."),
-          );
+          setLoadError(errorMessage(caught, "Could not read the artwork key status."));
           setEditing(true);
         }
       });
@@ -108,9 +104,7 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
       setSource(value.officialSource);
     } catch (caught) {
       setSource(previous);
-      setSourceError(
-        errorMessage(caught, "Could not save the artwork source setting."),
-      );
+      setSourceError(errorMessage(caught, "Could not save the artwork source setting."));
     } finally {
       setSourceBusy(false);
     }
@@ -187,9 +181,7 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
             id={sourceId}
             value={source}
             onChange={(event) =>
-              void changeSource(
-                event.currentTarget.value as OfficialArtworkSource,
-              )
+              void changeSource(event.currentTarget.value as OfficialArtworkSource)
             }
             disabled={sourceBusy}
           >
@@ -233,17 +225,14 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
           role="status"
           className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs leading-relaxed text-fg-muted"
         >
-          The system keyring is unavailable. The key is stored in an owner-only
-          file in DeckLink&apos;s config directory; it is not encrypted at rest.
+          The system keyring is unavailable. The key is stored in an owner-only file in
+          DeckLink&apos;s config directory; it is not encrypted at rest.
         </p>
       ) : null}
 
       {editing ? (
         <div>
-          <label
-            htmlFor={keyId}
-            className="text-xs font-medium text-fg-muted"
-          >
+          <label htmlFor={keyId} className="text-xs font-medium text-fg-muted">
             {configured ? "Replace SteamGridDB key" : "SteamGridDB API key"}
           </label>
           <div className="mt-1 flex flex-col gap-2 sm:flex-row">
@@ -279,10 +268,9 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
             ) : null}
           </div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-fg-faint">
-            Create a key in your SteamGridDB profile preferences. DeckLink
-            saves it in the system keyring when available, otherwise in an
-            owner-only local file. It is never logged or sent anywhere except
-            SteamGridDB.
+            Create a key in your SteamGridDB profile preferences. DeckLink saves it in the system
+            keyring when available, otherwise in an owner-only local file. It is never logged or
+            sent anywhere except SteamGridDB.
           </p>
         </div>
       ) : (
@@ -300,11 +288,7 @@ export function ArtworkSettings({ api }: ArtworkSettingsProps) {
           >
             Replace key
           </Button>
-          <Button
-            variant="danger"
-            onClick={() => void clearKey()}
-            disabled={busy}
-          >
+          <Button variant="danger" onClick={() => void clearKey()} disabled={busy}>
             Clear key
           </Button>
         </div>

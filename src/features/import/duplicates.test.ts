@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import type { Candidate } from "../../types/library";
-import type {
-  LiveShortcut,
-  OfflineSkippedShortcut,
-} from "../../types/steam";
+import type { LiveShortcut, OfflineSkippedShortcut } from "../../types/steam";
 import { duplicateFor, offlineDuplicateFor } from "./duplicates";
 
 function candidate(id: string, overrides: Partial<Candidate> = {}): Candidate {
@@ -45,7 +42,9 @@ describe("duplicateFor", () => {
 
   it("falls back to a display-name conflict when the executable differs", () => {
     const aster = candidate("candidate-aster");
-    const shortcut = liveShortcut({ appName: `  ${aster.title.toUpperCase()} ` });
+    const shortcut = liveShortcut({
+      appName: `  ${aster.title.toUpperCase()} `,
+    });
 
     expect(duplicateFor(aster, [shortcut])).toEqual({
       kind: "name",

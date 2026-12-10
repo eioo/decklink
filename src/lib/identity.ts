@@ -12,10 +12,7 @@ function unquoteExecutable(value: string): string {
 
 /** The shared comparison key for an executable path. */
 export function executableKey(value: string): string {
-  return unquoteExecutable(value.trim())
-    .trim()
-    .replace(/\\/g, "/")
-    .toLowerCase();
+  return unquoteExecutable(value.trim()).trim().replace(/\\/g, "/").toLowerCase();
 }
 
 /** The shared comparison key for a display title. */

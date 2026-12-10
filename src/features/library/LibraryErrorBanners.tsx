@@ -26,12 +26,7 @@ export function LibraryErrorBanners({
   onDismissRoots,
   onRetryArtwork,
 }: LibraryErrorBannersProps) {
-  const hasErrors =
-    libraryError ||
-    scanError ||
-    targetError ||
-    rootsError ||
-    artworkError;
+  const hasErrors = libraryError || scanError || targetError || rootsError || artworkError;
 
   if (!hasErrors) {
     return null;
@@ -40,18 +35,10 @@ export function LibraryErrorBanners({
   return (
     <div className="mb-3 space-y-2">
       {libraryError ? (
-        <ErrorBanner
-          title="Library unavailable"
-          message={libraryError}
-          onRetry={onRetryLibrary}
-        />
+        <ErrorBanner title="Library unavailable" message={libraryError} onRetry={onRetryLibrary} />
       ) : null}
       {scanError ? (
-        <ErrorBanner
-          title="Scan failed"
-          message={scanError}
-          onRetry={onRetryScan}
-        />
+        <ErrorBanner title="Scan failed" message={scanError} onRetry={onRetryScan} />
       ) : null}
       {targetError ? (
         <ErrorBanner

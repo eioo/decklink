@@ -17,11 +17,7 @@ export type ScanProgress = {
 
 export type ScanStats = ScanProgress;
 
-export type ScanJobState =
-  | "running"
-  | "completed"
-  | "cancelled"
-  | "failed";
+export type ScanJobState = "running" | "completed" | "cancelled" | "failed";
 
 export type DiscoverySnapshot = {
   scannedAt: string;

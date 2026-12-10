@@ -54,9 +54,7 @@ function Segment({
       title={label}
       onClick={onClick}
       className={`flex size-10 items-center justify-center rounded px-2 text-xs font-medium transition-colors ${
-        pressed
-          ? "bg-raised text-accent"
-          : "text-fg-muted hover:bg-surface hover:text-fg"
+        pressed ? "bg-raised text-accent" : "text-fg-muted hover:bg-surface hover:text-fg"
       }`}
     >
       {children}
@@ -100,7 +98,9 @@ export function LibraryToolbar({
             onChange={(event) => onFilterChange(event.target.value as LibraryFilter)}
           >
             {libraryFilters.map((option) => (
-              <option key={option.id} value={option.id}>{option.label}</option>
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
             ))}
           </Select>
           <Button
@@ -108,7 +108,11 @@ export function LibraryToolbar({
             className={missingArtwork ? "border border-accent bg-raised text-accent" : ""}
             aria-pressed={missingArtwork}
             aria-description="Show games with no artwork saved in DeckLink"
-            title={artworkFilterUnavailable ? "Saved artwork is not available yet" : "Show games with no artwork saved in DeckLink"}
+            title={
+              artworkFilterUnavailable
+                ? "Saved artwork is not available yet"
+                : "Show games with no artwork saved in DeckLink"
+            }
             disabled={artworkFilterUnavailable && !missingArtwork}
             onClick={onToggleMissingArtwork}
           >
@@ -118,7 +122,12 @@ export function LibraryToolbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <p role="status" className="min-w-[7ch] text-right text-[11px] text-fg-muted tabular-nums whitespace-nowrap">{shownCount} shown</p>
+          <p
+            role="status"
+            className="min-w-[7ch] text-right text-[11px] text-fg-muted tabular-nums whitespace-nowrap"
+          >
+            {shownCount} shown
+          </p>
 
           <Select
             aria-label="Sort library"
@@ -136,9 +145,7 @@ export function LibraryToolbar({
           <Select
             aria-label="Library density"
             value={density}
-            onChange={(event) =>
-              onDensityChange(event.target.value as LibraryDensity)
-            }
+            onChange={(event) => onDensityChange(event.target.value as LibraryDensity)}
             className="w-[112px]"
           >
             {(Object.keys(densityLabel) as LibraryDensity[]).map((value) => (
@@ -176,9 +183,7 @@ export function LibraryToolbar({
             items={[
               {
                 id: "report",
-                label: reportOpen
-                  ? "Hide discovery report"
-                  : "Discovery report",
+                label: reportOpen ? "Hide discovery report" : "Discovery report",
                 icon: "list",
                 detail: "Targets, identity, PICS and evidence",
                 onSelect: onToggleReport,

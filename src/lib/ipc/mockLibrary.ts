@@ -97,8 +97,7 @@ export const mockLibrary: LibrarySnapshot = {
       id: "candidate-juniper",
       rootId: "root-sdcard",
       title: "Juniper Harbor",
-      executable:
-        "/run/media/deck/SDCard/Games/Juniper Harbor/Juniper Harbor.exe",
+      executable: "/run/media/deck/SDCard/Games/Juniper Harbor/Juniper Harbor.exe",
       workingDirectory: "/run/media/deck/SDCard/Games/Juniper Harbor",
       kind: "windows-pe",
       reasons: ["Windows PE executable", "Name contains spaces"],

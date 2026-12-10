@@ -18,11 +18,7 @@ type ConnectionMeta = {
   tone: string;
 };
 
-function connectionMeta({
-  status,
-  loading,
-  error,
-}: SteamConnectionStatusProps): ConnectionMeta {
+function connectionMeta({ status, loading, error }: SteamConnectionStatusProps): ConnectionMeta {
   if (error) {
     return {
       label: "Steam status unavailable",
@@ -34,7 +30,11 @@ function connectionMeta({
     return { label: "Checking Steam", detail: null, tone: "text-fg-faint" };
   }
   if (!status) {
-    return { label: "Steam not connected", detail: null, tone: "text-fg-faint" };
+    return {
+      label: "Steam not connected",
+      detail: null,
+      tone: "text-fg-faint",
+    };
   }
 
   switch (status.mode) {
@@ -69,7 +69,7 @@ export function SteamConnectionStatus(props: SteamConnectionStatusProps) {
   const meta = connectionMeta(props);
   const title = props.status?.warnings.length
     ? props.status.warnings.join(" · ")
-    : props.status?.message ?? meta.label;
+    : (props.status?.message ?? meta.label);
 
   return (
     <span
@@ -77,15 +77,10 @@ export function SteamConnectionStatus(props: SteamConnectionStatusProps) {
       title={title}
       className="flex min-w-0 items-center gap-2.5 text-[13px] text-fg-muted"
     >
-      <span
-        aria-hidden="true"
-        className={`size-2 shrink-0 rounded-full bg-current ${meta.tone}`}
-      />
+      <span aria-hidden="true" className={`size-2 shrink-0 rounded-full bg-current ${meta.tone}`} />
       <span className={`truncate font-medium ${meta.tone}`}>{meta.label}</span>
       {meta.detail ? (
-        <span className="hidden truncate text-fg-faint sm:inline">
-          {meta.detail}
-        </span>
+        <span className="hidden truncate text-fg-faint sm:inline">{meta.detail}</span>
       ) : null}
     </span>
   );
@@ -106,15 +101,20 @@ function NativeWindowControls() {
     const appWindow = getCurrentWindow();
     let active = true;
     function syncMaximized() {
-      void appWindow.isMaximized().then((value) => {
-        if (active) setMaximized(value);
-      }).catch(console.error);
+      void appWindow
+        .isMaximized()
+        .then((value) => {
+          if (active) setMaximized(value);
+        })
+        .catch(console.error);
     }
 
     const listener = appWindow.onResized(syncMaximized);
-    void listener.then(() => {
-      if (active) syncMaximized();
-    }).catch(console.error);
+    void listener
+      .then(() => {
+        if (active) syncMaximized();
+      })
+      .catch(console.error);
     return () => {
       active = false;
       void listener.then((unlisten) => unlisten()).catch(console.error);
@@ -152,10 +152,7 @@ function NativeWindowControls() {
 export function AppHeader(props: SteamConnectionStatusProps) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-surface pl-0 pr-5 2xl:h-16">
-      <div
-        data-tauri-drag-region
-        className="flex min-w-0 flex-1 items-center self-stretch"
-      >
+      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center self-stretch">
         <BrandLogo className="pl-4" />
       </div>
       <div className="flex min-w-0 items-center gap-3">

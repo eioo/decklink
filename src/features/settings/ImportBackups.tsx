@@ -3,11 +3,7 @@ import { Button } from "../../components/Button";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
-import type {
-  ImportBackupSummary,
-  ImportStatus,
-  UnreadableImportBackup,
-} from "../../types/steam";
+import type { ImportBackupSummary, ImportStatus, UnreadableImportBackup } from "../../types/steam";
 
 type ImportBackupsProps = {
   api: DeckLinkApi;
@@ -118,9 +114,7 @@ export function ImportBackups({ api }: ImportBackupsProps) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-medium text-fg-faint">
-          Offline import backups
-        </p>
+        <p className="text-[11px] font-medium text-fg-faint">Offline import backups</p>
         <Button
           variant="secondary"
           size="sm"
@@ -133,11 +127,7 @@ export function ImportBackups({ api }: ImportBackupsProps) {
       </div>
 
       {error ? (
-        <ErrorBanner
-          className="mt-2"
-          title="Backup operation failed"
-          message={error}
-        />
+        <ErrorBanner className="mt-2" title="Backup operation failed" message={error} />
       ) : null}
 
       {message ? (
@@ -153,8 +143,7 @@ export function ImportBackups({ api }: ImportBackupsProps) {
           </p>
         ) : backups.length === 0 && unreadable.length === 0 ? (
           <p className="text-xs leading-relaxed text-fg-muted">
-            No import backups yet. Offline imports create one automatically
-            before writing.
+            No import backups yet. Offline imports create one automatically before writing.
           </p>
         ) : (
           <>
@@ -191,25 +180,19 @@ export function ImportBackups({ api }: ImportBackupsProps) {
                             backup.status,
                           )}`}
                         >
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 rounded-full bg-current"
-                          />
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                           {statusLabel(backup.status)}
                         </p>
                         {!backup.hasOriginal ? (
                           <p className="mt-1 text-[11px] text-fg-faint">
-                            No earlier file existed. Restoring removes the
-                            imported shortcuts file.
+                            No earlier file existed. Restoring removes the imported shortcuts file.
                           </p>
                         ) : null}
                       </div>
 
                       {confirmingId === backup.id ? (
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                          <p className="text-[11px] text-warning">
-                            Replace current shortcuts?
-                          </p>
+                          <p className="text-[11px] text-warning">Replace current shortcuts?</p>
                           <Button
                             variant="secondary"
                             size="sm"
@@ -224,9 +207,7 @@ export function ImportBackups({ api }: ImportBackupsProps) {
                             onClick={() => void restore(backup.id)}
                             disabled={busy}
                           >
-                            {restoringId === backup.id
-                              ? "Restoring…"
-                              : "Restore"}
+                            {restoringId === backup.id ? "Restoring…" : "Restore"}
                           </Button>
                         </div>
                       ) : (
@@ -244,9 +225,7 @@ export function ImportBackups({ api }: ImportBackupsProps) {
                               : "Restore this backup. Steam must be closed."
                           }
                         >
-                          {backup.status === "restored"
-                            ? "Restored"
-                            : "Restore"}
+                          {backup.status === "restored" ? "Restored" : "Restore"}
                         </Button>
                       )}
                     </div>

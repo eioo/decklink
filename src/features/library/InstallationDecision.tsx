@@ -35,19 +35,10 @@ function parseOptionalId(
   return { id: parsed, error: null };
 }
 
-function ConfidenceLabel({
-  label,
-  value,
-}: {
-  label: string;
-  value: Confidence;
-}) {
+function ConfidenceLabel({ label, value }: { label: string; value: Confidence }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-[11px] text-fg-muted">
-      <span
-        aria-hidden="true"
-        className={`size-1.5 rounded-full ${confidenceTone[value]}`}
-      />
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${confidenceTone[value]}`} />
       {label}: {value}
     </span>
   );
@@ -84,9 +75,7 @@ function TargetRow({
       />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-xs font-medium text-fg">
-            {candidate.title}
-          </span>
+          <span className="truncate text-xs font-medium text-fg">{candidate.title}</span>
           <span className="text-[11px] text-fg-muted">
             {roleLabel[candidate.role ?? "game-binary"]}
           </span>
@@ -96,28 +85,19 @@ function TargetRow({
           {candidate.auxiliary ? (
             <span className="text-[11px] text-fg-faint">Auxiliary</span>
           ) : null}
-          {ignored ? (
-            <span className="text-[11px] text-danger">Ignored</span>
-          ) : null}
+          {ignored ? <span className="text-[11px] text-danger">Ignored</span> : null}
           {candidate.status === "unavailable" ? (
             <span className="text-[11px] text-danger">Unavailable</span>
           ) : null}
           {shortcutMatch ? (
             <span
               className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
-                shortcutMatch.kind === "executable"
-                  ? "text-success"
-                  : "text-warning"
+                shortcutMatch.kind === "executable" ? "text-success" : "text-warning"
               }`}
               title={`Existing Steam shortcut: ${shortcutMatch.appName} (App ID ${shortcutMatch.appId})`}
             >
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-current"
-              />
-              {shortcutMatch.kind === "executable"
-                ? "In Steam"
-                : "Name already in Steam"}
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+              {shortcutMatch.kind === "executable" ? "In Steam" : "Name already in Steam"}
               <span className="font-normal text-fg-faint">
                 {shortcutMatch.appName} · {shortcutMatch.appId}
               </span>
@@ -147,16 +127,10 @@ function TargetRow({
             Ignore
           </label>
           {candidate.selectionConfidence ? (
-            <ConfidenceLabel
-              label="Selection"
-              value={candidate.selectionConfidence}
-            />
+            <ConfidenceLabel label="Selection" value={candidate.selectionConfidence} />
           ) : null}
           {candidate.launchConfidence ? (
-            <ConfidenceLabel
-              label="Launch"
-              value={candidate.launchConfidence}
-            />
+            <ConfidenceLabel label="Launch" value={candidate.launchConfidence} />
           ) : null}
         </div>
       </div>
@@ -175,19 +149,11 @@ export function InstallationDecision({
   candidates: Candidate[];
   shortcutMatches: ShortcutMatch[];
   onSave: (edit: InstallationEdit) => Promise<unknown>;
-  onValidate: (
-    requests: SteamIdentityRequest[],
-  ) => Promise<SteamIdentityValidation[]>;
+  onValidate: (requests: SteamIdentityRequest[]) => Promise<SteamIdentityValidation[]>;
 }) {
-  const targets = candidates.filter(
-    (candidate) => candidate.installationId === installation.id,
-  );
-  const matchesByCandidate = new Map(
-    shortcutMatches.map((match) => [match.candidateId, match]),
-  );
-  const duplicateCount = targets.filter((candidate) =>
-    matchesByCandidate.has(candidate.id),
-  ).length;
+  const targets = candidates.filter((candidate) => candidate.installationId === installation.id);
+  const matchesByCandidate = new Map(shortcutMatches.map((match) => [match.candidateId, match]));
+  const duplicateCount = targets.filter((candidate) => matchesByCandidate.has(candidate.id)).length;
   const [title, setTitle] = useState(installation.title);
   const [preferredId, setPreferredId] = useState(
     installation.recommendedTarget ?? targets[0]?.id ?? "",
@@ -202,31 +168,21 @@ export function InstallationDecision({
   );
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(
     () =>
-      new Set(
-        targets
-          .filter((candidate) => candidate.ignored)
-          .map((candidate) => candidate.id),
-      ),
+      new Set(targets.filter((candidate) => candidate.ignored).map((candidate) => candidate.id)),
   );
   const [appId, setAppId] = useState(
     installation.identity.appId ? String(installation.identity.appId) : "",
   );
   const [sgdbId, setSgdbId] = useState(
-    installation.identity.sgdbGameId
-      ? String(installation.identity.sgdbGameId)
-      : "",
+    installation.identity.sgdbGameId ? String(installation.identity.sgdbGameId) : "",
   );
-  const [sgdbName, setSgdbName] = useState(
-    installation.identity.sgdbName ?? "",
-  );
+  const [sgdbName, setSgdbName] = useState(installation.identity.sgdbName ?? "");
   const [confirmed, setConfirmed] = useState(!installation.provisional);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const preferredCandidate = targets.find(
-    (candidate) => candidate.id === preferredId,
-  );
+  const preferredCandidate = targets.find((candidate) => candidate.id === preferredId);
 
   async function save() {
     const parsedAppId = parseOptionalId(appId, "local App ID");
@@ -262,9 +218,7 @@ export function InstallationDecision({
       });
       setMessage("Saved.");
     } catch (caught) {
-      setError(
-        errorMessage(caught, "Could not save installation decisions."),
-      );
+      setError(errorMessage(caught, "Could not save installation decisions."));
     } finally {
       setBusy(false);
     }
@@ -312,37 +266,21 @@ export function InstallationDecision({
     <section className="min-w-0 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-fg">
-            {installation.title}
-          </h3>
-          <p className="truncate font-mono text-[11px] text-fg-faint">
-            {installation.root}
-          </p>
+          <h3 className="truncate text-sm font-semibold text-fg">{installation.title}</h3>
+          <p className="truncate font-mono text-[11px] text-fg-faint">{installation.root}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-[11px] text-fg-muted">
-            {engineLabel[installation.engine]}
-          </span>
+          <span className="text-[11px] text-fg-muted">{engineLabel[installation.engine]}</span>
           <ConfidenceLabel label="Root" value={installation.rootConfidence} />
-          <ConfidenceLabel
-            label="Identity"
-            value={installation.identityConfidence}
-          />
-          <ConfidenceLabel
-            label="Launch"
-            value={installation.launchConfidence}
-          />
+          <ConfidenceLabel label="Identity" value={installation.identityConfidence} />
+          <ConfidenceLabel label="Launch" value={installation.launchConfidence} />
           {!installation.provisional ? (
             <span className="text-[11px] text-success">Confirmed</span>
           ) : null}
           {duplicateCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-fg-muted">
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-success"
-              />
-              {duplicateCount} existing{" "}
-              {duplicateCount === 1 ? "shortcut" : "shortcuts"}
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+              {duplicateCount} existing {duplicateCount === 1 ? "shortcut" : "shortcuts"}
             </span>
           ) : null}
         </div>
@@ -464,11 +402,7 @@ export function InstallationDecision({
             Confirmed installation
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="primary"
-              onClick={() => void save()}
-              disabled={busy}
-            >
+            <Button variant="primary" onClick={() => void save()} disabled={busy}>
               <Icon name="check" className="size-[18px]" />
               Save decisions
             </Button>
@@ -496,10 +430,7 @@ export function InstallationDecision({
               Identity: {installation.identity.appIdSource ?? "unknown source"}
               {installation.identity.picsValidated ? " · PICS validated" : ""}
             </p>
-            <p>
-              PICS launch options:{" "}
-              {installation.identity.picsLaunchOptions.length}
-            </p>
+            <p>PICS launch options: {installation.identity.picsLaunchOptions.length}</p>
             {installation.identity.picsLaunchOptions.length > 0 ? (
               <ul className="mt-1 space-y-1">
                 {installation.identity.picsLaunchOptions.map((option) => (
@@ -519,4 +450,3 @@ export function InstallationDecision({
     </section>
   );
 }
-

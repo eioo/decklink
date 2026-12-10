@@ -1,11 +1,6 @@
 import type { SteamCandidate } from "./steam";
 
-export type ArtworkCategory =
-  | "portrait"
-  | "landscape"
-  | "hero"
-  | "logo"
-  | "icon";
+export type ArtworkCategory = "portrait" | "landscape" | "hero" | "logo" | "icon";
 
 export const artworkCategories: readonly ArtworkCategory[] = [
   "portrait",

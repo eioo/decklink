@@ -21,9 +21,7 @@ describe("useArtworkSearch", () => {
     vi.useFakeTimers();
     const searchArtworkGames = vi.fn(async () => [game]);
     const api = createTestApi({ searchArtworkGames });
-    const { result } = renderHook(() =>
-      useArtworkSearch(api, true, "aster", false),
-    );
+    const { result } = renderHook(() => useArtworkSearch(api, true, "aster", false));
 
     act(() => {
       result.current.updateQuery("ha");
@@ -45,9 +43,7 @@ describe("useArtworkSearch", () => {
 
   it("clears results and marks the search dirty when the match is cleared", () => {
     const api = createTestApi({ searchArtworkGames: async () => [game] });
-    const { result } = renderHook(() =>
-      useArtworkSearch(api, true, "aster", false),
-    );
+    const { result } = renderHook(() => useArtworkSearch(api, true, "aster", false));
 
     act(() => result.current.selectMatch());
     expect(result.current.searchDirty).toBe(false);

@@ -10,12 +10,7 @@ const sizes = {
   md: "h-10 text-[13px]",
 };
 
-export function Select({
-  className = "",
-  controlSize = "md",
-  children,
-  ...props
-}: SelectProps) {
+export function Select({ className = "", controlSize = "md", children, ...props }: SelectProps) {
   return (
     <div className="relative min-w-0">
       <select

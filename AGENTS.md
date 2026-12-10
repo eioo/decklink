@@ -62,5 +62,6 @@ before changing a subsystem. [`DESIGN.md`](DESIGN.md) is the frontend contract.
   uppercase labels, nested cards, fake window controls, fake scan percentages,
   or new font and icon dependencies.
 - Frontend work is not complete without the relevant checks from `package.json`
-  (`bun run typecheck`, `bun run lint`, `bun run test`, `bun run build`) and a
+  (`bun run typecheck`, `bun run lint`, `bun run format:check`, `bun run test`,
+  `bun run build`) and a
   visual check at the two target sizes.

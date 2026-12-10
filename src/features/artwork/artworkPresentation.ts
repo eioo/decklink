@@ -28,8 +28,7 @@ export function releaseYear(releaseDate: number | null): number | null {
   if (!releaseDate) {
     return null;
   }
-  const milliseconds =
-    releaseDate > 10_000_000_000 ? releaseDate : releaseDate * 1000;
+  const milliseconds = releaseDate > 10_000_000_000 ? releaseDate : releaseDate * 1000;
   const date = new Date(milliseconds);
   const year = date.getUTCFullYear();
   return year >= 1900 && year <= 2200 ? year : null;

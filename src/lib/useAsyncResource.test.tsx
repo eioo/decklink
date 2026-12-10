@@ -34,8 +34,6 @@ describe("useAsyncResource", () => {
       useAsyncResource(load, { fallback: "Could not load the resource." }),
     );
 
-    await waitFor(() =>
-      expect(result.current.error).toBe("Could not load the resource."),
-    );
+    await waitFor(() => expect(result.current.error).toBe("Could not load the resource."));
   });
 });

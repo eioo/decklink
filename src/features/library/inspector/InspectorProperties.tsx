@@ -25,10 +25,7 @@ export function InspectorProperties({
   return (
     <div className="space-y-2.5">
       <div>
-        <label
-          htmlFor={executableId}
-          className="text-[11px] font-medium text-fg-muted"
-        >
+        <label htmlFor={executableId} className="text-[11px] font-medium text-fg-muted">
           Executable
         </label>
         <input
@@ -41,10 +38,7 @@ export function InspectorProperties({
       </div>
 
       <div>
-        <label
-          htmlFor={workingDirectoryId}
-          className="text-[11px] font-medium text-fg-muted"
-        >
+        <label htmlFor={workingDirectoryId} className="text-[11px] font-medium text-fg-muted">
           Working directory
         </label>
         <input
@@ -57,12 +51,8 @@ export function InspectorProperties({
       </div>
 
       <div>
-        <label
-          htmlFor={launchOptionsId}
-          className="text-[11px] font-medium text-fg-muted"
-        >
-          Launch arguments{" "}
-          <span className="font-normal text-fg-faint">(optional)</span>
+        <label htmlFor={launchOptionsId} className="text-[11px] font-medium text-fg-muted">
+          Launch arguments <span className="font-normal text-fg-faint">(optional)</span>
         </label>
         <input
           id={launchOptionsId}

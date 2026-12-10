@@ -14,9 +14,7 @@ type RunOfflineImportArgs = {
   targetIds: string[];
   setOfflinePlan: (plan: OfflineImportPlan) => void;
   setOutcomes: Dispatch<SetStateAction<Record<string, ImportOutcome>>>;
-  setProgress: Dispatch<
-    SetStateAction<{ completed: number; total: number } | null>
-  >;
+  setProgress: Dispatch<SetStateAction<{ completed: number; total: number } | null>>;
   setImporting: Dispatch<SetStateAction<boolean>>;
   setSummary: Dispatch<SetStateAction<string | null>>;
   onImported: (ids: ReadonlySet<string>) => void;
@@ -46,10 +44,7 @@ export async function executeOfflineImport({
   try {
     const plan = await api.planOfflineImport(
       itemsToImport.map((item) =>
-        importDraft(
-          item.candidate,
-          (item.artwork?.choices.length ?? 0) > 0,
-        ),
+        importDraft(item.candidate, (item.artwork?.choices.length ?? 0) > 0),
       ),
     );
     setOfflinePlan(plan);
@@ -60,32 +55,18 @@ export async function executeOfflineImport({
 
     const outcome = await api.applyOfflineImport(plan, true);
     const addedByPath = new Map(
-      outcome.added.map((shortcut) => [
-        executableKey(shortcut.executable),
-        shortcut,
-      ]),
+      outcome.added.map((shortcut) => [executableKey(shortcut.executable), shortcut]),
     );
     const updatedByCandidateId = new Map(
-      outcome.updated.map((shortcut) => [
-        shortcut.candidateId,
-        shortcut,
-      ]),
+      outcome.updated.map((shortcut) => [shortcut.candidateId, shortcut]),
     );
     const updatedByPath = new Map(
-      outcome.updated.map((shortcut) => [
-        executableKey(shortcut.executable),
-        shortcut,
-      ]),
+      outcome.updated.map((shortcut) => [executableKey(shortcut.executable), shortcut]),
     );
     const skippedByPath = new Map(
-      outcome.skipped.map((shortcut) => [
-        executableKey(shortcut.executable),
-        shortcut,
-      ]),
+      outcome.skipped.map((shortcut) => [executableKey(shortcut.executable), shortcut]),
     );
-    const artworkByAppId = new Map(
-      outcome.artwork.map((artwork) => [artwork.appId, artwork]),
-    );
+    const artworkByAppId = new Map(outcome.artwork.map((artwork) => [artwork.appId, artwork]));
     const imported = new Set<string>();
     const updated = new Set<string>();
     let artworkGames = 0;
@@ -122,8 +103,7 @@ export async function executeOfflineImport({
       }
 
       const updatedShortcut =
-        updatedByCandidateId.get(item.candidate.id) ??
-        updatedByPath.get(executable);
+        updatedByCandidateId.get(item.candidate.id) ?? updatedByPath.get(executable);
       if (updatedShortcut) {
         updated.add(item.candidate.id);
         const itemWarnings = [...outcome.warnings];

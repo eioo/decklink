@@ -18,9 +18,7 @@ export function InspectorHero({
   const tone = fallbackTones[fallbackToneIndex(candidate.title)];
 
   return (
-    <div
-      className={`relative h-28 overflow-hidden rounded-lg border border-line ${tone}`}
-    >
+    <div className={`relative h-28 overflow-hidden rounded-lg border border-line ${tone}`}>
       {asset ? (
         <img
           src={asset.url}
@@ -48,11 +46,7 @@ export function InspectorHero({
               opacity=".7"
             />
           </svg>
-          <Icon
-            name="controller"
-            className="relative size-10 text-fg/30"
-            strokeWidth={1.4}
-          />
+          <Icon name="controller" className="relative size-10 text-fg/30" strokeWidth={1.4} />
         </div>
       )}
     </div>

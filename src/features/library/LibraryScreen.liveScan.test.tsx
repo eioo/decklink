@@ -7,11 +7,7 @@ import { createTestApi } from "../../test/api";
 import type { ScanRoot } from "../../types/discovery";
 import type { Candidate, LibrarySnapshot } from "../../types/library";
 import type { LiveShortcutList } from "../../types/steam";
-import {
-  apiWith,
-  liveShortcut,
-  liveShortcutList,
-} from "./libraryScreenFixtures";
+import { apiWith, liveShortcut, liveShortcutList } from "./libraryScreenFixtures";
 import { LibraryScreen } from "./libraryScreenTestSupport";
 
 describe("LibraryScreen live status and scanning", () => {
@@ -21,11 +17,15 @@ describe("LibraryScreen live status and scanning", () => {
     const running = { ...completed, state: "running" as const, snapshot: null };
     let cancelled = false;
     const cancelScan = vi.fn(async () => {});
-    render(<LibraryScreen api={createTestApi({
-      startScan: async () => running,
-      cancelScan,
-      getScanStatus: async () => cancelled ? { ...completed, state: "cancelled" } : running,
-    })} />);
+    render(
+      <LibraryScreen
+        api={createTestApi({
+          startScan: async () => running,
+          cancelScan,
+          getScanStatus: async () => (cancelled ? { ...completed, state: "cancelled" } : running),
+        })}
+      />,
+    );
 
     await screen.findByRole("article", { name: "Aster" });
     const button = screen.getByRole("button", { name: "Rescan games" });
@@ -48,22 +48,16 @@ describe("LibraryScreen live status and scanning", () => {
     const user = userEvent.setup();
     const live = liveShortcutList();
 
-    render(
-      <LibraryScreen
-        api={createTestApi({ listLiveShortcuts: async () => live })}
-      />,
-    );
+    render(<LibraryScreen api={createTestApi({ listLiveShortcuts: async () => live })} />);
 
     const aster = await screen.findByRole("article", { name: "Aster" });
-    await waitFor(() =>
-      expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(within(aster).getByText("In Steam")).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Select games" }));
     expect(
-      within(
-        screen.getByRole("article", { name: "Aster" }),
-      ).getByRole("checkbox", { name: "Select Aster" }),
+      within(screen.getByRole("article", { name: "Aster" })).getByRole("checkbox", {
+        name: "Select Aster",
+      }),
     ).toBeDisabled();
   });
 
@@ -85,9 +79,7 @@ describe("LibraryScreen live status and scanning", () => {
     render(<LibraryScreen api={createTestApi({ listLiveShortcuts })} />);
 
     const aster = await screen.findByRole("article", { name: "Aster" });
-    await waitFor(() =>
-      expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(within(aster).getByText("In Steam")).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Rescan games" }));
     await waitFor(() => expect(listLiveShortcuts).toHaveBeenCalledTimes(2));
@@ -118,17 +110,13 @@ describe("LibraryScreen live status and scanning", () => {
     render(<LibraryScreen api={createTestApi({ listLiveShortcuts })} />);
 
     const aster = await screen.findByRole("article", { name: "Aster" });
-    await waitFor(() =>
-      expect(within(aster).getByText("In Steam")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(within(aster).getByText("In Steam")).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Rescan games" }));
     await waitFor(() => expect(listLiveShortcuts).toHaveBeenCalledTimes(2));
 
     const refreshed = await screen.findByRole("article", { name: "Aster" });
-    await waitFor(() =>
-      expect(within(refreshed).getByText("Not imported")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(within(refreshed).getByText("Not imported")).toBeInTheDocument());
   });
 
   it("shows existing shortcut matches in the discovery report", async () => {
@@ -136,9 +124,7 @@ describe("LibraryScreen live status and scanning", () => {
     const library: LibrarySnapshot = {
       ...mockLibrary,
       candidates: mockLibrary.candidates.map((candidate) =>
-        candidate.id === "candidate-aster"
-          ? { ...candidate, status: "in-steam" }
-          : candidate,
+        candidate.id === "candidate-aster" ? { ...candidate, status: "in-steam" } : candidate,
       ),
       shortcutMatches: [
         {
@@ -155,12 +141,8 @@ describe("LibraryScreen live status and scanning", () => {
     render(<LibraryScreen api={apiWith(async () => library)} />);
 
     await screen.findByRole("article", { name: "Aster" });
-    await user.click(
-      screen.getByRole("button", { name: "More library actions" }),
-    );
-    await user.click(
-      screen.getByRole("menuitem", { name: "Discovery report" }),
-    );
+    await user.click(screen.getByRole("button", { name: "More library actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Discovery report" }));
 
     expect(screen.getByText(/1 shortcut match/)).toBeInTheDocument();
     expect(screen.getByText(/1 existing shortcut/)).toBeInTheDocument();
@@ -189,17 +171,13 @@ describe("LibraryScreen live status and scanning", () => {
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
     await user.click(nav.getByRole("button", { name: "Settings" }));
     await user.click(screen.getByRole("button", { name: "Add folder" }));
-    await waitFor(() =>
-      expect(addScanRoot).toHaveBeenCalledWith("/home/deck/More Games"),
-    );
+    await waitFor(() => expect(addScanRoot).toHaveBeenCalledWith("/home/deck/More Games"));
     expect(await screen.findByText("/home/deck/More Games")).toBeInTheDocument();
     await user.click(nav.getByRole("button", { name: "Library" }));
     expect(await screen.findByText(/1 scan folder/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Rescan games" }));
-    expect(
-      await screen.findByText("Scan finished: 10 candidates."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Scan finished: 10 candidates.")).toBeInTheDocument();
   });
 
   it("starts one background scan on startup when requested", async () => {
@@ -207,17 +185,11 @@ describe("LibraryScreen live status and scanning", () => {
     const startScan = vi.fn(base.startScan);
 
     render(
-      <LibraryScreen
-        api={createTestApi({ startScan })}
-        autoScan
-        onAutoScanStarted={() => {}}
-      />,
+      <LibraryScreen api={createTestApi({ startScan })} autoScan onAutoScanStarted={() => {}} />,
     );
 
     await screen.findByRole("article", { name: "Aster" });
-    await waitFor(() =>
-      expect(startScan).toHaveBeenCalledWith(["/home/deck/Games"]),
-    );
+    await waitFor(() => expect(startScan).toHaveBeenCalledWith(["/home/deck/Games"]));
     expect(startScan).toHaveBeenCalledTimes(1);
   });
 
@@ -238,7 +210,10 @@ describe("LibraryScreen live status and scanning", () => {
     };
     let snapshot = mockLibrary;
     const addManualExecutable = vi.fn(async () => {
-      snapshot = { ...mockLibrary, candidates: [...mockLibrary.candidates, manual] };
+      snapshot = {
+        ...mockLibrary,
+        candidates: [...mockLibrary.candidates, manual],
+      };
       return snapshot;
     });
 
@@ -257,12 +232,8 @@ describe("LibraryScreen live status and scanning", () => {
     await user.click(nav.getByRole("button", { name: "Settings" }));
     await user.click(screen.getByRole("button", { name: "Add executable" }));
 
-    await waitFor(() =>
-      expect(addManualExecutable).toHaveBeenCalledWith(manual.executable),
-    );
-    expect(
-      await screen.findByText("Executable added to the library."),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(addManualExecutable).toHaveBeenCalledWith(manual.executable));
+    expect(await screen.findByText("Executable added to the library.")).toBeInTheDocument();
     await user.click(nav.getByRole("button", { name: "Library" }));
     expect(await screen.findByRole("heading", { name: "Manual" })).toBeVisible();
   });
@@ -272,31 +243,21 @@ describe("LibraryScreen live status and scanning", () => {
     const listScanRoots = vi
       .fn<() => Promise<ScanRoot[]>>()
       .mockRejectedValueOnce(new Error("Roots unreadable"))
-      .mockResolvedValue([
-        { id: "/home/deck/Games", path: "/home/deck/Games" },
-      ]);
+      .mockResolvedValue([{ id: "/home/deck/Games", path: "/home/deck/Games" }]);
     const chooseScanFolder = vi.fn(async () => "/home/deck/Games");
 
-    render(
-      <LibraryScreen
-        api={createTestApi({ listScanRoots, chooseScanFolder })}
-      />,
-    );
+    render(<LibraryScreen api={createTestApi({ listScanRoots, chooseScanFolder })} />);
 
     expect(await screen.findByText("Roots unreadable")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
 
-    await waitFor(() =>
-      expect(screen.queryByText("Roots unreadable")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByText("Roots unreadable")).not.toBeInTheDocument());
     expect(chooseScanFolder).not.toHaveBeenCalled();
   });
 
   it("shows a loading state while the library is pending", () => {
-    render(
-      <LibraryScreen api={apiWith(() => new Promise<LibrarySnapshot>(() => {}))} />,
-    );
+    render(<LibraryScreen api={apiWith(() => new Promise<LibrarySnapshot>(() => {}))} />);
 
     expect(screen.getByText("Loading library")).toBeInTheDocument();
   });
@@ -310,9 +271,7 @@ describe("LibraryScreen live status and scanning", () => {
 
     render(<LibraryScreen api={apiWith(listLibrary)} />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Preview unavailable",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Preview unavailable");
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();

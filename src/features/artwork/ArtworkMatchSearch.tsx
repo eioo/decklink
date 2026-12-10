@@ -3,10 +3,7 @@ import { Button } from "../../components/Button";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import { SearchField } from "../../components/SearchField";
-import type {
-  ArtworkGame,
-  ArtworkKeyStatus,
-} from "../../types/artwork";
+import type { ArtworkGame, ArtworkKeyStatus } from "../../types/artwork";
 import { releaseYear } from "./artworkPresentation";
 
 type ArtworkMatchSearchProps = {
@@ -49,9 +46,7 @@ export function ArtworkMatchSearch({
         SteamGridDB match
       </h3>
 
-      {keyError ? (
-        <ErrorBanner variant="inline" className="mt-2" message={keyError} />
-      ) : null}
+      {keyError ? <ErrorBanner variant="inline" className="mt-2" message={keyError} /> : null}
 
       {keyStatus === null && !keyError ? (
         <p role="status" className="mt-2 text-xs text-fg-faint">
@@ -61,12 +56,10 @@ export function ArtworkMatchSearch({
 
       {keyStatus?.configured === false && !keyError ? (
         <div className="mt-2 rounded-md border border-line bg-surface px-3.5 py-3">
-          <p className="text-[13px] font-medium text-fg">
-            SteamGridDB key required
-          </p>
+          <p className="text-[13px] font-medium text-fg">SteamGridDB key required</p>
           <p className="mt-1 text-xs leading-relaxed text-fg-muted">
-            Add your own SteamGridDB API key in Settings. Artwork is optional and
-            shortcut import will remain available without it.
+            Add your own SteamGridDB API key in Settings. Artwork is optional and shortcut import
+            will remain available without it.
           </p>
         </div>
       ) : null}
@@ -90,9 +83,7 @@ export function ArtworkMatchSearch({
                 <p className="truncate text-[13px] font-medium text-fg">
                   {game.name}
                   {currentYear ? (
-                    <span className="ml-1.5 font-normal text-fg-muted">
-                      {currentYear}
-                    </span>
+                    <span className="ml-1.5 font-normal text-fg-muted">{currentYear}</span>
                   ) : null}
                 </p>
                 <p className="mt-0.5 text-[11px] text-fg-faint">
@@ -149,10 +140,7 @@ export function ArtworkMatchSearch({
                           </span>
                         </span>
                         {active ? (
-                          <Icon
-                            name="check"
-                            className="size-4 shrink-0 text-accent"
-                          />
+                          <Icon name="check" className="size-4 shrink-0 text-accent" />
                         ) : null}
                       </button>
                     </li>

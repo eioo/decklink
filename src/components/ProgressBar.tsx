@@ -15,10 +15,7 @@ export function ProgressBar({
   indeterminate = false,
   className = "",
 }: ProgressBarProps) {
-  const percent =
-    !indeterminate && max > 0
-      ? Math.min(100, Math.round((value / max) * 100))
-      : 0;
+  const percent = !indeterminate && max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
 
   return (
     <div

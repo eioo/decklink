@@ -57,8 +57,7 @@ export function LibraryHeader({
             <span aria-hidden="true" className="mx-1.5 text-fg-faint">
               ·
             </span>
-            {scanFolderCount} scan{" "}
-            {scanFolderCount === 1 ? "folder" : "folders"}
+            {scanFolderCount} scan {scanFolderCount === 1 ? "folder" : "folders"}
           </p>
         </div>
 
@@ -84,28 +83,30 @@ export function LibraryHeader({
               scanning
                 ? scanLabel
                 : scanFolderCount === 0
-                ? "Add and approve a games folder first"
-                : "Rescan approved folders"
+                  ? "Add and approve a games folder first"
+                  : "Rescan approved folders"
             }
           >
-            <Icon
-              name={scanning ? "close" : "refresh"}
-              className="size-[18px]"
-            />
+            <Icon name={scanning ? "close" : "refresh"} className="size-[18px]" />
           </Button>
-          <Button ref={artworkButtonRef} onClick={onApplyArtwork} disabled={artworkDisabled} aria-haspopup="dialog">
+          <Button
+            ref={artworkButtonRef}
+            onClick={onApplyArtwork}
+            disabled={artworkDisabled}
+            aria-haspopup="dialog"
+          >
             Apply official artwork
           </Button>
-            <Button
-              variant="primary"
-              onClick={onReviewImport}
-              disabled={reviewCount === 0 || artworkLoading}
-              aria-haspopup="dialog"
-              title={artworkLoading ? "Waiting for saved artwork" : reviewHint}
-            >
-              Review import
-              <Icon name="chevron-right" className="size-[18px]" />
-            </Button>
+          <Button
+            variant="primary"
+            onClick={onReviewImport}
+            disabled={reviewCount === 0 || artworkLoading}
+            aria-haspopup="dialog"
+            title={artworkLoading ? "Waiting for saved artwork" : reviewHint}
+          >
+            Review import
+            <Icon name="chevron-right" className="size-[18px]" />
+          </Button>
         </div>
       </div>
       {status}

@@ -45,13 +45,8 @@ function parse(value: string | null): LibraryViewPreferences {
     return {
       view: parsed.view === "list" ? "list" : "grid",
       density:
-        parsed.density === "compact" || parsed.density === "large"
-          ? parsed.density
-          : "normal",
-      sort:
-        parsed.sort === "title-desc" || parsed.sort === "status"
-          ? parsed.sort
-          : "title-asc",
+        parsed.density === "compact" || parsed.density === "large" ? parsed.density : "normal",
+      sort: parsed.sort === "title-desc" || parsed.sort === "status" ? parsed.sort : "title-asc",
     };
   } catch {
     return defaultLibraryViewPreferences;
@@ -77,11 +72,9 @@ export function useLibraryViewPreferences() {
 
   return {
     preferences,
-    setView: (view: LibraryView) =>
-      setPreferences((previous) => ({ ...previous, view })),
+    setView: (view: LibraryView) => setPreferences((previous) => ({ ...previous, view })),
     setDensity: (density: LibraryDensity) =>
       setPreferences((previous) => ({ ...previous, density })),
-    setSort: (sort: LibrarySort) =>
-      setPreferences((previous) => ({ ...previous, sort })),
+    setSort: (sort: LibrarySort) => setPreferences((previous) => ({ ...previous, sort })),
   };
 }

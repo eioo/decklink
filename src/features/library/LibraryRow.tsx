@@ -32,19 +32,11 @@ export function LibraryRow({
   return (
     <li
       className={`flex min-h-[64px] items-center gap-2 border-b border-line-subtle px-2 py-1.5 last:border-b-0 ${
-        active
-          ? "bg-accent/10"
-          : selected
-            ? "bg-accent/10"
-            : "hover:bg-raised/40"
+        active ? "bg-accent/10" : selected ? "bg-accent/10" : "hover:bg-raised/40"
       }`}
     >
       {selectionMode ? (
-        <CandidateSelect
-          candidate={candidate}
-          selected={selected}
-          onToggle={onToggle}
-        />
+        <CandidateSelect candidate={candidate} selected={selected} onToggle={onToggle} />
       ) : null}
 
       <button
@@ -57,17 +49,10 @@ export function LibraryRow({
         }`}
       >
         <div className="w-9 shrink-0 overflow-hidden rounded border border-line bg-sunken">
-          <GameCover
-            candidate={candidate}
-            artwork={artwork}
-            compact
-            loading={artworkLoading}
-          />
+          <GameCover candidate={candidate} artwork={artwork} compact loading={artworkLoading} />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[13px] font-semibold text-fg">
-            {candidate.title}
-          </h2>
+          <h2 className="truncate text-[13px] font-semibold text-fg">{candidate.title}</h2>
           <div className="mt-0.5">
             <LibraryStatusLine candidate={candidate} variant="row" />
           </div>

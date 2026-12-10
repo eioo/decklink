@@ -20,7 +20,9 @@ export function useBulkOfficialArtwork(
   const running = results.some(({ status }) => status === "queued" || status === "fetching");
 
   function updateResult(result: ArtworkResult) {
-    setResults((current) => current.map((row) => row.candidate.id === result.candidate.id ? result : row));
+    setResults((current) =>
+      current.map((row) => (row.candidate.id === result.candidate.id ? result : row)),
+    );
   }
 
   async function apply(targets: readonly Candidate[]) {
@@ -34,10 +36,19 @@ export function useBulkOfficialArtwork(
           onArtworkSaved(outcome.artworks);
           updateResult({ candidate, status: "saved" });
         } else {
-          updateResult({ candidate, status: "needsMatch", matches: outcome.candidates, detail: outcome.error });
+          updateResult({
+            candidate,
+            status: "needsMatch",
+            matches: outcome.candidates,
+            detail: outcome.error,
+          });
         }
       } catch (caught) {
-        updateResult({ candidate, status: "failed", detail: errorMessage(caught, "Could not load official artwork.") });
+        updateResult({
+          candidate,
+          status: "failed",
+          detail: errorMessage(caught, "Could not load official artwork."),
+        });
       }
     }
   }

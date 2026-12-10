@@ -3,9 +3,7 @@ import { createMockApi } from "../lib/ipc/mock";
 import { mockLibrary } from "../lib/ipc/mockLibrary";
 import type { ScanJob, ScanRoot } from "../types/discovery";
 
-const testRoots: ScanRoot[] = [
-  { id: "/home/deck/Games", path: "/home/deck/Games" },
-];
+const testRoots: ScanRoot[] = [{ id: "/home/deck/Games", path: "/home/deck/Games" }];
 
 const completedScan: ScanJob = {
   jobId: "test-scan",
@@ -40,9 +38,7 @@ const completedScan: ScanJob = {
  * needs. Tests exercise one behaviour at a time instead of maintaining a second
  * copy of the whole IPC surface.
  */
-export function createTestApi(
-  overrides: Partial<DeckLinkApi> = {},
-): DeckLinkApi {
+export function createTestApi(overrides: Partial<DeckLinkApi> = {}): DeckLinkApi {
   return {
     ...createMockApi({ latencyMs: 0 }),
     // The preview scan advances over real time; tests need a finished job so

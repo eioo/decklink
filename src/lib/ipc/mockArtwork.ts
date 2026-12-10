@@ -50,10 +50,7 @@ export const mockArtworkGames: ArtworkGame[] = [
   },
 ];
 
-const categoryShape: Record<
-  ArtworkCategory,
-  { width: number; height: number; label: string }
-> = {
+const categoryShape: Record<ArtworkCategory, { width: number; height: number; label: string }> = {
   portrait: { width: 600, height: 900, label: "Portrait" },
   landscape: { width: 920, height: 430, label: "Wide" },
   hero: { width: 1920, height: 620, label: "Hero" },
@@ -71,11 +68,7 @@ function escapeXml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function mockImageUrl(
-  game: ArtworkGame,
-  category: ArtworkCategory,
-  index: number,
-): string {
+function mockImageUrl(game: ArtworkGame, category: ArtworkCategory, index: number): string {
   const shape = categoryShape[category];
   const title = escapeXml(game.name);
   const label = escapeXml(`${shape.label} preview ${index + 1}`);
@@ -85,13 +78,8 @@ function mockImageUrl(
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-export function mockArtworkAssets(
-  gameId: number,
-  category: ArtworkCategory,
-): ArtworkAsset[] {
-  const game =
-    mockArtworkGames.find((value) => value.id === gameId) ??
-    mockArtworkGames[0];
+export function mockArtworkAssets(gameId: number, category: ArtworkCategory): ArtworkAsset[] {
+  const game = mockArtworkGames.find((value) => value.id === gameId) ?? mockArtworkGames[0];
   const shape = categoryShape[category];
 
   return Array.from({ length: 3 }, (_, index) => {
@@ -130,13 +118,7 @@ export function mockOfficialArtwork(
     types: ["steam-store"],
     verified: true,
   };
-  const categories: ArtworkCategory[] = [
-    "portrait",
-    "landscape",
-    "hero",
-    "logo",
-    "icon",
-  ];
+  const categories: ArtworkCategory[] = ["portrait", "landscape", "hero", "logo", "icon"];
 
   return {
     candidateId,

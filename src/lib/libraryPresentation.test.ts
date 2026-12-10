@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  engineLabel,
-  kindLabel,
-  roleLabel,
-  statusMeta,
-} from "./libraryPresentation";
+import { engineLabel, kindLabel, roleLabel, statusMeta } from "./libraryPresentation";
 
 describe("library presentation labels", () => {
   it("uses one engine label for the discovery report and library cards", () => {

@@ -79,10 +79,7 @@ export function useCatalogBootstrap(api: DeckLinkApi) {
             phase: "error",
             downloadedBytes: 0,
             totalBytes: null,
-            lastError: errorMessage(
-              caught,
-              "Could not read the Steam catalog status.",
-            ),
+            lastError: errorMessage(caught, "Could not read the Steam catalog status."),
           });
         }
       });
@@ -93,8 +90,7 @@ export function useCatalogBootstrap(api: DeckLinkApi) {
   }, [api, attempt]);
 
   const polling =
-    status?.refreshing === true ||
-    (status?.ready === false && status?.phase !== "error");
+    status?.refreshing === true || (status?.ready === false && status?.phase !== "error");
 
   useEffect(() => {
     if (!polling) {

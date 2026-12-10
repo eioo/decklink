@@ -14,9 +14,10 @@ export function InspectorCompatibility({
   onChange: (value: string) => void;
 }) {
   const id = useId();
-  const options = value && !tools.some((tool) => tool.id === value)
-    ? [{ id: value, label: `Saved (${value})` }, ...tools]
-    : tools;
+  const options =
+    value && !tools.some((tool) => tool.id === value)
+      ? [{ id: value, label: `Saved (${value})` }, ...tools]
+      : tools;
 
   return (
     <div>
@@ -25,7 +26,11 @@ export function InspectorCompatibility({
       </label>
       <Select id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
         <option value="">Steam default</option>
-        {options.map((tool) => <option key={tool.id} value={tool.id}>{tool.label}</option>)}
+        {options.map((tool) => (
+          <option key={tool.id} value={tool.id}>
+            {tool.label}
+          </option>
+        ))}
       </Select>
       {error ? (
         <p className="mt-1 text-[11px] leading-relaxed text-danger">{error}</p>

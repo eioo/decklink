@@ -5,11 +5,7 @@ import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
 import type { LibrarySnapshot } from "../../types/library";
-import {
-  apiWith,
-  candidateWith,
-  libraryWithCandidate,
-} from "./libraryScreenFixtures";
+import { apiWith, candidateWith, libraryWithCandidate } from "./libraryScreenFixtures";
 import { LibraryScreen } from "./libraryScreenTestSupport";
 
 describe("LibraryScreen browsing and selection", () => {
@@ -19,9 +15,7 @@ describe("LibraryScreen browsing and selection", () => {
 
     expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(screen.getByText(/9 games/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("checkbox", { name: "Select Aster" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Select Aster" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Select games" }));
 
@@ -84,14 +78,9 @@ describe("LibraryScreen browsing and selection", () => {
     await screen.findByRole("article", { name: "Aster" });
     await user.click(screen.getByRole("button", { name: "Select games" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
-    await user.type(
-      screen.getByRole("searchbox", { name: "Search library" }),
-      "lanternfall",
-    );
+    await user.type(screen.getByRole("searchbox", { name: "Search library" }), "lanternfall");
 
-    expect(
-      screen.getByText("1 selected game is hidden by filters"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("1 selected game is hidden by filters")).toBeInTheDocument();
     expect(screen.getByText("1 game selected")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Select all shown" }));
@@ -113,18 +102,12 @@ describe("LibraryScreen browsing and selection", () => {
 
     await screen.findByRole("article", { name: "Aster" });
     await user.click(screen.getByRole("button", { name: "Select games" }));
-    expect(
-      screen.getByRole("checkbox", { name: "Select Aster" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select Aster" })).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
 
-    expect(
-      screen.queryByRole("checkbox", { name: "Select Aster" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Select games" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Select Aster" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Select games" })).toBeInTheDocument();
   });
 
   it("switches between the cover grid and compact list", async () => {
@@ -132,23 +115,17 @@ describe("LibraryScreen browsing and selection", () => {
     render(<LibraryScreen api={apiWith()} />);
 
     await screen.findByRole("article", { name: "Aster" });
-    expect(
-      screen.queryByRole("list", { name: "Game list" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Game list" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "List view" }));
-    expect(
-      screen.getByRole("list", { name: "Game list" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Game list" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
     await user.click(screen.getByRole("button", { name: "Grid view" }));
-    expect(
-      screen.queryByRole("list", { name: "Game list" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Game list" })).not.toBeInTheDocument();
   });
 
   it("opens the inspector and changes the launch target", async () => {
@@ -172,16 +149,12 @@ describe("LibraryScreen browsing and selection", () => {
     );
 
     const card = await screen.findByRole("article", { name: "Aster" });
-    await user.click(
-      within(card).getByRole("button", { name: "Open details for Aster" }),
-    );
+    await user.click(within(card).getByRole("button", { name: "Open details for Aster" }));
 
     const inspector = screen.getByRole("dialog", {
       name: "Game details",
     });
-    const target = within(inspector).getByLabelText(
-      "Launch target",
-    ) as HTMLSelectElement;
+    const target = within(inspector).getByLabelText("Launch target") as HTMLSelectElement;
     expect(target.value).toBe("candidate-aster");
 
     await user.selectOptions(target, alternate.id);
@@ -197,9 +170,9 @@ describe("LibraryScreen browsing and selection", () => {
       ),
     );
     expect(
-      await within(
-        screen.getByRole("dialog", { name: "Game details" }),
-      ).findByDisplayValue("Aster Alt Test"),
+      await within(screen.getByRole("dialog", { name: "Game details" })).findByDisplayValue(
+        "Aster Alt Test",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -225,22 +198,14 @@ describe("LibraryScreen browsing and selection", () => {
       />,
     );
 
-    expect(
-      await screen.findByRole("article", { name: "Aster" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("article", { name: "Aster Helper" }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Aster Helper" })).not.toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("button", { name: "More library actions" }),
-    );
+    await user.click(screen.getByRole("button", { name: "More library actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Show helpers" }));
 
     const card = screen.getByRole("article", { name: "Aster" });
-    await user.click(
-      within(card).getByRole("button", { name: "Open details for Aster" }),
-    );
+    await user.click(within(card).getByRole("button", { name: "Open details for Aster" }));
     const inspector = screen.getByRole("dialog", {
       name: "Game details",
     });
@@ -267,9 +232,7 @@ describe("LibraryScreen browsing and selection", () => {
     const rescan: LibrarySnapshot = {
       ...mockLibrary,
       candidates: mockLibrary.candidates.filter(
-        (candidate) =>
-          candidate.id !== "candidate-aster" &&
-          candidate.id !== "candidate-aster-alt",
+        (candidate) => candidate.id !== "candidate-aster" && candidate.id !== "candidate-aster-alt",
       ),
     };
     const listLibrary = vi
@@ -283,19 +246,13 @@ describe("LibraryScreen browsing and selection", () => {
     await user.click(screen.getByRole("button", { name: "Select games" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
     expect(screen.getByText("1 game selected")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Review import" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Review import" })).toBeEnabled();
 
     await user.click(screen.getByRole("button", { name: "Rescan games" }));
 
     expect(await screen.findByText("0 games selected")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Review import" }),
-    ).toBeDisabled();
-    expect(
-      screen.queryByRole("article", { name: "Aster" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review import" })).toBeDisabled();
+    expect(screen.queryByRole("article", { name: "Aster" })).not.toBeInTheDocument();
   });
 
   it("restores the previous target when saving fails", async () => {
@@ -321,22 +278,16 @@ describe("LibraryScreen browsing and selection", () => {
     );
 
     const card = await screen.findByRole("article", { name: "Aster" });
-    await user.click(
-      within(card).getByRole("button", { name: "Open details for Aster" }),
-    );
+    await user.click(within(card).getByRole("button", { name: "Open details for Aster" }));
     const inspector = screen.getByRole("dialog", {
       name: "Game details",
     });
-    const target = within(inspector).getByLabelText(
-      "Launch target",
-    ) as HTMLSelectElement;
+    const target = within(inspector).getByLabelText("Launch target") as HTMLSelectElement;
     await user.selectOptions(target, alternate.id);
 
     expect(await screen.findByText("Steam is read-only")).toBeInTheDocument();
     expect(
-      within(
-        screen.getByRole("dialog", { name: "Game details" }),
-      ).getByLabelText("Launch target"),
+      within(screen.getByRole("dialog", { name: "Game details" })).getByLabelText("Launch target"),
     ).toHaveValue("candidate-aster");
   });
 
@@ -364,13 +315,8 @@ describe("LibraryScreen browsing and selection", () => {
     );
 
     const card = await screen.findByRole("article", { name: "Aster" });
-    await user.click(
-      within(card).getByRole("button", { name: "Open details for Aster" }),
-    );
-    await user.selectOptions(
-      screen.getByLabelText("Launch target"),
-      alternate.id,
-    );
+    await user.click(within(card).getByRole("button", { name: "Open details for Aster" }));
+    await user.selectOptions(screen.getByLabelText("Launch target"), alternate.id);
 
     expect(await screen.findByText("Steam is read-only")).toBeInTheDocument();
     expect(updateInstallation).toHaveBeenCalledTimes(1);
@@ -378,13 +324,11 @@ describe("LibraryScreen browsing and selection", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     await waitFor(() => expect(updateInstallation).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(screen.queryByText("Steam is read-only")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByText("Steam is read-only")).not.toBeInTheDocument());
     expect(
-      await within(
-        screen.getByRole("dialog", { name: "Game details" }),
-      ).findByDisplayValue("Aster Alt Retry"),
+      await within(screen.getByRole("dialog", { name: "Game details" })).findByDisplayValue(
+        "Aster Alt Retry",
+      ),
     ).toBeInTheDocument();
   });
 });

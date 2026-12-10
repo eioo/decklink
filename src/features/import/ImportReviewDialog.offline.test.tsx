@@ -4,12 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestApi } from "../../test/api";
 import type { OfflineImportPlan, ShortcutDraft } from "../../types/steam";
 import { ImportReviewDialog } from "./ImportReviewDialog";
-import {
-  lanternfall,
-  aster,
-  offlinePlan,
-  offlineStatus,
-} from "./importReviewTestSupport";
+import { lanternfall, aster, offlinePlan, offlineStatus } from "./importReviewTestSupport";
 
 describe("ImportReviewDialog offline import", () => {
   it("updates an existing shortcut while Steam is closed", async () => {
@@ -46,9 +41,7 @@ describe("ImportReviewDialog offline import", () => {
       />,
     );
 
-    expect(
-      await screen.findByRole("dialog", { name: "Review update" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Review update" })).toBeInTheDocument();
     expect(await screen.findByText("Offline update")).toBeInTheDocument();
     expect(await screen.findByText("Ready to update")).toBeVisible();
     const update = screen.getByRole("button", {
@@ -57,9 +50,7 @@ describe("ImportReviewDialog offline import", () => {
     await waitFor(() => expect(update).toBeEnabled());
     await user.click(update);
 
-    expect(
-      await screen.findByText("Updated 1 of 1 game."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Updated 1 of 1 game.")).toBeInTheDocument();
     expect(screen.getByText("Updated")).toBeInTheDocument();
     const live = await base.listLiveShortcuts();
     expect(live.shortcuts[0]?.appName).toBe("Aster Renamed");
@@ -119,13 +110,9 @@ describe("ImportReviewDialog offline import", () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole("button", { name: "Close Steam and update" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Close Steam and update" }));
 
-    expect(
-      await screen.findByText("Updated 1 of 1 game."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Updated 1 of 1 game.")).toBeInTheDocument();
     expect(closeSteam).toHaveBeenCalledWith(true);
     await waitFor(() => expect(launchSteam).toHaveBeenCalledWith(true));
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
@@ -171,9 +158,7 @@ describe("ImportReviewDialog offline import", () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole("button", { name: "Close Steam and import" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Close Steam and import" }));
 
     expect(await screen.findByText("Nothing new to add.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
@@ -184,9 +169,7 @@ describe("ImportReviewDialog offline import", () => {
   it("plans and applies an offline import while Steam is closed", async () => {
     const user = userEvent.setup();
     const onImported = vi.fn();
-    const planOfflineImport = vi.fn(
-      async (drafts: ShortcutDraft[]) => offlinePlan(drafts),
-    );
+    const planOfflineImport = vi.fn(async (drafts: ShortcutDraft[]) => offlinePlan(drafts));
     const applyOfflineImport = vi.fn(async (plan: OfflineImportPlan) => ({
       backupId: "backup-1",
       targetPath: plan.targetPath,
@@ -221,30 +204,29 @@ describe("ImportReviewDialog offline import", () => {
     await waitFor(() =>
       expect(applyOfflineImport).toHaveBeenCalledWith(
         expect.objectContaining({
-          targetPath:
-            "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+          targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
         }),
         true,
       ),
     );
-    expect(onImported).toHaveBeenCalledWith(
-      new Set(["candidate-aster", "candidate-lanternfall"]),
-    );
+    expect(onImported).toHaveBeenCalledWith(new Set(["candidate-aster", "candidate-lanternfall"]));
     expect(await screen.findByText("Added 2 of 2 games.")).toBeInTheDocument();
     expect(screen.getAllByText("Added")).toHaveLength(2);
   });
 
   it("shows offline duplicate status and only plans new games", async () => {
     const user = userEvent.setup();
-    const planOfflineImport = vi.fn(
-      async (drafts: ShortcutDraft[]) =>
-        offlinePlan(drafts.filter((draft) => draft.name !== "Aster"), [
+    const planOfflineImport = vi.fn(async (drafts: ShortcutDraft[]) =>
+      offlinePlan(
+        drafts.filter((draft) => draft.name !== "Aster"),
+        [
           {
             name: "Aster",
             executable: aster.executable,
             reason: "already_in_steam",
           },
-        ]),
+        ],
+      ),
     );
 
     render(

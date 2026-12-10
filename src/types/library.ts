@@ -84,11 +84,7 @@ export type Installation = {
   provisional: boolean;
 };
 
-export type CandidateStatus =
-  | "discovered"
-  | "in-steam"
-  | "conflict"
-  | "unavailable";
+export type CandidateStatus = "discovered" | "in-steam" | "conflict" | "unavailable";
 
 export type Candidate = {
   id: string;

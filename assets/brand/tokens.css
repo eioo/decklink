@@ -1,9 +1,9 @@
 :root {
-  --decklink-violet: #A46DF0;
-  --decklink-blue: #0BA5F5;
+  --decklink-violet: #a46df0;
+  --decklink-blue: #0ba5f5;
   --decklink-ink: #101722;
-  --decklink-dark: #0D1117;
-  --decklink-light: #F3F6FC;
-  --decklink-muted: #A6B1C2;
-  --decklink-gradient: linear-gradient(125deg, #A46DF0, #0BA5F5);
+  --decklink-dark: #0d1117;
+  --decklink-light: #f3f6fc;
+  --decklink-muted: #a6b1c2;
+  --decklink-gradient: linear-gradient(125deg, #a46df0, #0ba5f5);
 }

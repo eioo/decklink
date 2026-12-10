@@ -55,9 +55,7 @@ describe("Dialog", () => {
     const trigger = screen.getByRole("button", { name: "Open dialog" });
     await user.click(trigger);
 
-    expect(
-      screen.getByRole("button", { name: "First action" }),
-    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "First action" })).toHaveFocus();
 
     await user.keyboard("{Escape}");
 
@@ -73,9 +71,7 @@ describe("Dialog", () => {
     screen.getByRole("button", { name: "Cancel" }).focus();
     await user.tab();
 
-    expect(
-      screen.getByRole("button", { name: "First action" }),
-    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "First action" })).toHaveFocus();
   });
 
   it("cycles Shift+Tab backward from the first control to the last", async () => {
@@ -106,9 +102,7 @@ describe("Dialog", () => {
     const { container } = render(<Harness onClose={onClose} />);
     await user.click(screen.getByRole("button", { name: "Open dialog" }));
 
-    fireEvent.mouseDown(
-      container.querySelector('[role="presentation"]') as HTMLElement,
-    );
+    fireEvent.mouseDown(container.querySelector('[role="presentation"]') as HTMLElement);
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

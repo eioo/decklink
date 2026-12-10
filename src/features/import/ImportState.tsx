@@ -66,9 +66,7 @@ export function ImportState({
         }`}
       >
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-        {outcome.warnings.length > 0
-          ? "Artwork updated with warnings"
-          : "Artwork updated"}
+        {outcome.warnings.length > 0 ? "Artwork updated with warnings" : "Artwork updated"}
       </span>
     );
   }
@@ -80,11 +78,7 @@ export function ImportState({
       </span>
     );
   }
-  if (
-    state === "failed" ||
-    state === "updateFailed" ||
-    state === "artworkFailed"
-  ) {
+  if (state === "failed" || state === "updateFailed" || state === "artworkFailed") {
     return (
       <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-danger">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
@@ -101,11 +95,7 @@ export function ImportState({
     return (
       <span
         className={`flex shrink-0 items-center gap-1.5 text-[11px] font-medium ${
-          update
-            ? "text-accent"
-            : duplicate.kind === "executable"
-              ? "text-success"
-              : "text-warning"
+          update ? "text-accent" : duplicate.kind === "executable" ? "text-success" : "text-warning"
         }`}
         title={
           update

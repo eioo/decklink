@@ -5,13 +5,7 @@ import { ImportState } from "./ImportState";
 import type { ImportOutcome } from "./outcomes";
 import type { ReviewItem } from "./useImportReview";
 
-export function ImportReviewRow({
-  item,
-  outcome,
-}: {
-  item: ReviewItem;
-  outcome?: ImportOutcome;
-}) {
+export function ImportReviewRow({ item, outcome }: { item: ReviewItem; outcome?: ImportOutcome }) {
   const { candidate, duplicate, artwork } = item;
   const updateReady =
     duplicate?.kind === "executable" &&
@@ -26,13 +20,10 @@ export function ImportReviewRow({
           <GameCover candidate={candidate} artwork={artwork} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-fg">
-            {candidate.title}
-          </p>
+          <p className="truncate text-[13px] font-medium text-fg">{candidate.title}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-faint">
             <span>{kindLabel[candidate.kind]}</span>
-            {candidate.kind === "windows-pe" &&
-            candidate.compatibilityTool ? (
+            {candidate.kind === "windows-pe" && candidate.compatibilityTool ? (
               <>
                 <span aria-hidden="true">·</span>
                 <span>Compatibility selected</span>
@@ -40,18 +31,12 @@ export function ImportReviewRow({
             ) : null}
           </p>
         </div>
-        <ImportState
-          duplicate={duplicate}
-          outcome={outcome}
-          updateReady={updateReady}
-        />
+        <ImportState duplicate={duplicate} outcome={outcome} updateReady={updateReady} />
       </div>
       {outcome?.state === "failed" ||
       outcome?.state === "updateFailed" ||
       outcome?.state === "artworkFailed" ? (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-danger">
-          {outcome.message}
-        </p>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-danger">{outcome.message}</p>
       ) : null}
     </li>
   );

@@ -66,18 +66,14 @@ async function withLiveSteamStatus(
     const executables = new Set(
       live.shortcuts.map((shortcut) => executableKey(shortcut.executable)),
     );
-    const hasInSteam = library.candidates.some(
-      (candidate) => candidate.status === "in-steam",
-    );
+    const hasInSteam = library.candidates.some((candidate) => candidate.status === "in-steam");
     // A successful live list is authoritative, but only reconcile removals
     // when the list is non-empty and every entry has a readable executable.
     // That avoids clearing statuses while Steam is still populating details.
     const canReconcile =
       !library.target.confirmed &&
       live.warnings.length === 0 &&
-      live.shortcuts.every(
-        (shortcut) => executableKey(shortcut.executable).length > 0,
-      ) &&
+      live.shortcuts.every((shortcut) => executableKey(shortcut.executable).length > 0) &&
       (live.shortcuts.length > 0 || !hasInSteam);
 
     let changed = false;
@@ -134,10 +130,7 @@ function mergeKnownInSteam(
 
   let changed = false;
   const candidates = next.candidates.map((candidate) => {
-    if (
-      candidate.status !== "discovered" ||
-      !inSteam.has(executableKey(candidate.executable))
-    ) {
+    if (candidate.status !== "discovered" || !inSteam.has(executableKey(candidate.executable))) {
       return candidate;
     }
     changed = true;
@@ -156,12 +149,8 @@ function mergeLiveStatus(
     return previous;
   }
 
-  const before = new Map(
-    base.candidates.map((candidate) => [candidate.id, candidate.status]),
-  );
-  const after = new Map(
-    enriched.candidates.map((candidate) => [candidate.id, candidate.status]),
-  );
+  const before = new Map(base.candidates.map((candidate) => [candidate.id, candidate.status]));
+  const after = new Map(enriched.candidates.map((candidate) => [candidate.id, candidate.status]));
 
   let changed = false;
   const candidates = previous.candidates.map((candidate) => {
@@ -204,9 +193,7 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
   );
 
   const validateInstallations = useCallback(
-    async (
-      requests: SteamIdentityRequest[],
-    ): Promise<SteamIdentityValidation[]> => {
+    async (requests: SteamIdentityRequest[]): Promise<SteamIdentityValidation[]> => {
       const validations = await api.validateSteamIdentities(requests);
       const library = await api.listLibrary();
       setState((previous) => ({
@@ -296,9 +283,7 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
             : snapshot.truncated
               ? "Scan finished after reaching a safety limit. Narrow the folders and scan again if games are missing."
               : `Scan finished: ${snapshot.candidates.length} ${
-                  snapshot.candidates.length === 1
-                    ? "candidate"
-                    : "candidates"
+                  snapshot.candidates.length === 1 ? "candidate" : "candidates"
                 }.`,
         );
         if (library) {
@@ -409,16 +394,12 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
         library: {
           ...previous.library,
           candidates: previous.library.candidates.map((candidate) =>
-            ids.has(candidate.id)
-              ? { ...candidate, status: "in-steam" as const }
-              : candidate,
+            ids.has(candidate.id) ? { ...candidate, status: "in-steam" as const } : candidate,
           ),
         },
       };
     });
-    setNotice(
-      `Added ${ids.size} ${ids.size === 1 ? "game" : "games"} to Steam.`,
-    );
+    setNotice(`Added ${ids.size} ${ids.size === 1 ? "game" : "games"} to Steam.`);
   }, []);
 
   const startScan = useCallback(async () => {
@@ -448,7 +429,7 @@ export function useLibrary(api: DeckLinkApi, roots: ScanRootsController) {
     try {
       await api.cancelScan(job.jobId);
     } catch (error) {
-      setCancellingJobId((current) => current === job.jobId ? null : current);
+      setCancellingJobId((current) => (current === job.jobId ? null : current));
       setScanError(errorMessage(error, "Could not cancel the scan."));
     }
   }, [api, cancellingJobId, job]);

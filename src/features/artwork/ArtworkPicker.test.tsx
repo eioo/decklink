@@ -47,9 +47,7 @@ describe("ArtworkPicker", () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
     const onClose = vi.fn();
-    const saveCandidateArtwork = vi.fn(async (value: CandidateArtwork) => [
-      value,
-    ]);
+    const saveCandidateArtwork = vi.fn(async (value: CandidateArtwork) => [value]);
 
     render(
       <ArtworkPicker
@@ -61,9 +59,7 @@ describe("ArtworkPicker", () => {
       />,
     );
 
-    expect(
-      await screen.findByRole("button", { name: /Aster/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Aster/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Aster/ }));
 
@@ -72,9 +68,7 @@ describe("ArtworkPicker", () => {
     });
     await user.click(artworkButton);
 
-    expect(
-      screen.getByRole("button", { name: "Save artwork" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save artwork" })).toBeEnabled();
 
     await user.click(screen.getByRole("button", { name: "Save artwork" }));
 
@@ -109,9 +103,7 @@ describe("ArtworkPicker", () => {
 
     await user.click(await screen.findByRole("button", { name: /Aster/ }));
 
-    expect(
-      await screen.findByText("Artwork service unavailable"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Artwork service unavailable")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
@@ -137,12 +129,8 @@ describe("ArtworkPicker", () => {
       />,
     );
 
-    expect(
-      await screen.findByText("SteamGridDB key required"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByLabelText("Search SteamGridDB games"),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText("SteamGridDB key required")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Search SteamGridDB games")).not.toBeInTheDocument();
   });
 
   it("does not load categories without a key but keeps the saved selection", async () => {
@@ -169,12 +157,8 @@ describe("ArtworkPicker", () => {
       />,
     );
 
-    expect(
-      await screen.findByText("SteamGridDB key required"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Clear artwork" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("SteamGridDB key required")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear artwork" })).toBeInTheDocument();
     expect(listArtwork).not.toHaveBeenCalled();
   });
 
@@ -198,9 +182,7 @@ describe("ArtworkPicker", () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole("button", { name: "Clear artwork" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Clear artwork" }));
 
     await waitFor(() => {
       expect(clearCandidateArtwork).toHaveBeenCalledWith(candidate.id);

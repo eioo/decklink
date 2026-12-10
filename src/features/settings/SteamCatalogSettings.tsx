@@ -21,15 +21,10 @@ function checkedLabel(value: string | null): string {
     return "Not checked yet";
   }
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Not checked yet"
-    : `Checked ${dateFormatter.format(date)}`;
+  return Number.isNaN(date.getTime()) ? "Not checked yet" : `Checked ${dateFormatter.format(date)}`;
 }
 
-export function SteamCatalogSettings({
-  status,
-  onRefresh,
-}: SteamCatalogSettingsProps) {
+export function SteamCatalogSettings({ status, onRefresh }: SteamCatalogSettingsProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,15 +52,9 @@ export function SteamCatalogSettings({
                 ? `${countFormatter.format(status.count)} Steam games`
                 : "Catalog not downloaded"}
             </p>
-            <p className="mt-0.5 text-[11px] text-fg-faint">
-              {checkedLabel(status.checkedAt)}
-            </p>
+            <p className="mt-0.5 text-[11px] text-fg-faint">{checkedLabel(status.checkedAt)}</p>
           </div>
-          <Button
-            variant="secondary"
-            onClick={() => void refresh()}
-            disabled={refreshing}
-          >
+          <Button variant="secondary" onClick={() => void refresh()} disabled={refreshing}>
             {refreshing ? "Refreshing…" : "Refresh now"}
           </Button>
         </div>
@@ -77,22 +66,15 @@ export function SteamCatalogSettings({
         ) : null}
 
         {status.lastError ? (
-          <ErrorBanner
-            variant="inline"
-            className="mt-2"
-            message={status.lastError}
-          />
+          <ErrorBanner variant="inline" className="mt-2" message={status.lastError} />
         ) : null}
 
-        {error ? (
-          <ErrorBanner variant="inline" className="mt-2" message={error} />
-        ) : null}
+        {error ? <ErrorBanner variant="inline" className="mt-2" message={error} /> : null}
       </div>
 
       <p className="text-[11px] leading-relaxed text-fg-faint">
-        The catalog is a verified daily snapshot of Steam game names and App
-        IDs. It is cached locally and used only for title resolution. The
-        webview never receives the full catalog.
+        The catalog is a verified daily snapshot of Steam game names and App IDs. It is cached
+        locally and used only for title resolution. The webview never receives the full catalog.
       </p>
     </div>
   );

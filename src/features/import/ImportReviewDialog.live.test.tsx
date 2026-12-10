@@ -26,15 +26,13 @@ describe("ImportReviewDialog live import and artwork", () => {
       shortcut: null,
       warnings: [],
     }));
-    const applyLiveArtwork = vi.fn(
-      async (_candidateId: string, appId: number) => ({
-        appId,
-        applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
-        failed: [],
-        verified: true,
-        warnings: [],
-      }),
-    );
+    const applyLiveArtwork = vi.fn(async (_candidateId: string, appId: number) => ({
+      appId,
+      applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
+      failed: [],
+      verified: true,
+      warnings: [],
+    }));
 
     render(
       <ImportReviewDialog
@@ -78,16 +76,10 @@ describe("ImportReviewDialog live import and artwork", () => {
         true,
       ),
     );
-    expect(applyLiveArtwork).toHaveBeenCalledWith(
-      "candidate-lanternfall",
-      42,
-      true,
-    );
+    expect(applyLiveArtwork).toHaveBeenCalledWith("candidate-lanternfall", 42, true);
     expect(onImported).toHaveBeenCalledWith(new Set(["candidate-lanternfall"]));
     expect(
-      await screen.findAllByText(
-        "Added 1 of 1 game. Artwork applied to 1 of 1 game.",
-      ),
+      await screen.findAllByText("Added 1 of 1 game. Artwork applied to 1 of 1 game."),
     ).not.toHaveLength(0);
     expect(screen.getByText("Added")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
@@ -104,21 +96,19 @@ describe("ImportReviewDialog live import and artwork", () => {
       shortcut: null,
       warnings: [],
     }));
-    const applyLiveArtwork = vi.fn(
-      async (_candidateId: string, appId: number) => {
-        active += 1;
-        maxActive = Math.max(maxActive, active);
-        await new Promise<void>((resolve) => releases.push(resolve));
-        active -= 1;
-        return {
-          appId,
-          applied: ["Portrait"],
-          failed: [],
-          verified: true,
-          warnings: [],
-        };
-      },
-    );
+    const applyLiveArtwork = vi.fn(async (_candidateId: string, appId: number) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise<void>((resolve) => releases.push(resolve));
+      active -= 1;
+      return {
+        appId,
+        applied: ["Portrait"],
+        failed: [],
+        verified: true,
+        warnings: [],
+      };
+    });
 
     render(
       <ImportReviewDialog
@@ -151,16 +141,13 @@ describe("ImportReviewDialog live import and artwork", () => {
     }
 
     expect(
-      await screen.findAllByText(
-        "Added 2 of 2 games. Artwork applied to 2 of 2 games.",
-      ),
+      await screen.findAllByText("Added 2 of 2 games. Artwork applied to 2 of 2 games."),
     ).not.toHaveLength(0);
   });
 
   it("shows repeated artwork warnings once", async () => {
     const user = userEvent.setup();
-    const warning =
-      "Steam may need a library refresh or restart to show the new icon.";
+    const warning = "Steam may need a library refresh or restart to show the new icon.";
     let nextAppId = 40;
     const createLiveShortcut = vi.fn(async () => ({
       appId: nextAppId++,
@@ -168,15 +155,13 @@ describe("ImportReviewDialog live import and artwork", () => {
       shortcut: null,
       warnings: [],
     }));
-    const applyLiveArtwork = vi.fn(
-      async (_candidateId: string, appId: number) => ({
-        appId,
-        applied: ["Portrait"],
-        failed: [],
-        verified: true,
-        warnings: [warning],
-      }),
-    );
+    const applyLiveArtwork = vi.fn(async (_candidateId: string, appId: number) => ({
+      appId,
+      applied: ["Portrait"],
+      failed: [],
+      verified: true,
+      warnings: [warning],
+    }));
 
     render(
       <ImportReviewDialog
@@ -211,15 +196,13 @@ describe("ImportReviewDialog live import and artwork", () => {
     const onImported = vi.fn();
     const duplicate = liveShortcutFor(aster);
     const createLiveShortcut = vi.fn();
-    const applyLiveArtwork = vi.fn(
-      async (_candidateId: string, appId: number) => ({
-        appId,
-        applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
-        failed: [],
-        verified: true,
-        warnings: [],
-      }),
-    );
+    const applyLiveArtwork = vi.fn(async (_candidateId: string, appId: number) => ({
+      appId,
+      applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
+      failed: [],
+      verified: true,
+      warnings: [],
+    }));
 
     render(
       <ImportReviewDialog
@@ -234,9 +217,7 @@ describe("ImportReviewDialog live import and artwork", () => {
           applyLiveArtwork,
         })}
         candidates={[aster]}
-        artworkByCandidateId={artworkMap([
-          [aster.id, mockOfficialArtwork(aster.id, aster.title)],
-        ])}
+        artworkByCandidateId={artworkMap([[aster.id, mockOfficialArtwork(aster.id, aster.title)]])}
         onImported={onImported}
         onClose={() => {}}
       />,
@@ -248,14 +229,10 @@ describe("ImportReviewDialog live import and artwork", () => {
     await waitFor(() => expect(update).toBeEnabled());
     await user.click(update);
 
-    await waitFor(() =>
-      expect(applyLiveArtwork).toHaveBeenCalledWith("candidate-aster", 7, true),
-    );
+    await waitFor(() => expect(applyLiveArtwork).toHaveBeenCalledWith("candidate-aster", 7, true));
     expect(createLiveShortcut).not.toHaveBeenCalled();
     expect(onImported).not.toHaveBeenCalled();
-    expect(
-      await screen.findAllByText("Updated artwork for 1 of 1 game."),
-    ).not.toHaveLength(0);
+    expect(await screen.findAllByText("Updated artwork for 1 of 1 game.")).not.toHaveLength(0);
     expect(screen.getByText("Artwork updated")).toBeInTheDocument();
   });
 
@@ -271,15 +248,13 @@ describe("ImportReviewDialog live import and artwork", () => {
       shortcut: liveShortcutFor(renamed),
       warnings: [],
     }));
-    const applyLiveArtwork = vi.fn(
-      async (_candidateId: string, appId: number) => ({
-        appId,
-        applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
-        failed: [],
-        verified: true,
-        warnings: [],
-      }),
-    );
+    const applyLiveArtwork = vi.fn(async (_candidateId: string, appId: number) => ({
+      appId,
+      applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
+      failed: [],
+      verified: true,
+      warnings: [],
+    }));
     const onImported = vi.fn();
 
     render(
@@ -331,9 +306,7 @@ describe("ImportReviewDialog live import and artwork", () => {
     expect(closeSteam).not.toHaveBeenCalled();
     expect(onImported).not.toHaveBeenCalled();
     expect(
-      await screen.findAllByText(
-        "Updated 1 of 1 game. Artwork applied to 1 of 1 game.",
-      ),
+      await screen.findAllByText("Updated 1 of 1 game. Artwork applied to 1 of 1 game."),
     ).not.toHaveLength(0);
     expect(screen.getByText("Updated")).toBeInTheDocument();
   });
@@ -368,13 +341,9 @@ describe("ImportReviewDialog live import and artwork", () => {
     await waitFor(() => expect(add).toBeEnabled());
     await user.click(add);
 
-    expect(
-      await screen.findByText("Artwork service unavailable."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Artwork service unavailable.")).toBeInTheDocument();
     expect(screen.getByText("Added with warnings")).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/Artwork applied to 0 of 1 game/),
-    ).not.toHaveLength(0);
+    expect(screen.getAllByText(/Artwork applied to 0 of 1 game/)).not.toHaveLength(0);
   });
 
   it("retries a failed shortcut without duplicating successful reads", async () => {
@@ -412,12 +381,8 @@ describe("ImportReviewDialog live import and artwork", () => {
     await user.click(screen.getByRole("button", { name: "Retry failed" }));
 
     await waitFor(() => expect(createLiveShortcut).toHaveBeenCalledTimes(2));
-    expect(onImported).toHaveBeenLastCalledWith(
-      new Set(["candidate-lanternfall"]),
-    );
-    expect(
-      await screen.findAllByText("Added 1 of 1 game."),
-    ).not.toHaveLength(0);
+    expect(onImported).toHaveBeenLastCalledWith(new Set(["candidate-lanternfall"]));
+    expect(await screen.findAllByText("Added 1 of 1 game.")).not.toHaveLength(0);
   });
 
   it("closes Steam for offline import and reopens it afterwards", async () => {
@@ -430,20 +395,16 @@ describe("ImportReviewDialog live import and artwork", () => {
       return { wasRunning: true };
     });
     const launchSteam = vi.fn(async () => {});
-    const planOfflineImport = vi.fn(async (drafts: ShortcutDraft[]) =>
-      offlinePlan(drafts),
-    );
-    const applyOfflineImport = vi.fn(
-      async (plan: OfflineImportPlan) => ({
-        backupId: "backup-1",
-        targetPath: plan.targetPath,
-        added: plan.shortcuts,
-        updated: plan.updates,
-        skipped: plan.skipped,
-        warnings: [],
-        artwork: [],
-      }),
-    );
+    const planOfflineImport = vi.fn(async (drafts: ShortcutDraft[]) => offlinePlan(drafts));
+    const applyOfflineImport = vi.fn(async (plan: OfflineImportPlan) => ({
+      backupId: "backup-1",
+      targetPath: plan.targetPath,
+      added: plan.shortcuts,
+      updated: plan.updates,
+      skipped: plan.skipped,
+      warnings: [],
+      artwork: [],
+    }));
 
     render(
       <ImportReviewDialog
@@ -472,9 +433,7 @@ describe("ImportReviewDialog live import and artwork", () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole("button", { name: "Close Steam and import" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Close Steam and import" }));
 
     await waitFor(() => expect(closeSteam).toHaveBeenCalledWith(true));
     await waitFor(() => expect(applyOfflineImport).toHaveBeenCalled());
@@ -509,9 +468,7 @@ describe("ImportReviewDialog live import and artwork", () => {
     );
 
     expect(await screen.findByText("Steam is running")).toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", { name: "Close Steam and import" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Close Steam and import" }));
 
     await waitFor(() => expect(closeSteam).toHaveBeenCalledWith(true));
   });

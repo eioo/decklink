@@ -52,11 +52,7 @@ export function LibraryCard({
                   : "border-line group-hover:border-line-hover"
             }`}
           >
-            <GameCover
-              candidate={candidate}
-              artwork={artwork}
-              loading={artworkLoading}
-            />
+            <GameCover candidate={candidate} artwork={artwork} loading={artworkLoading} />
           </div>
 
           <div className="min-h-[64px] pt-2.5">
@@ -71,11 +67,7 @@ export function LibraryCard({
 
         {selectionMode ? (
           <div className="absolute top-2 left-2 z-10">
-            <CandidateSelect
-              candidate={candidate}
-              selected={selected}
-              onToggle={onToggle}
-            />
+            <CandidateSelect candidate={candidate} selected={selected} onToggle={onToggle} />
           </div>
         ) : null}
       </div>

@@ -3,17 +3,13 @@ import type { Candidate } from "../../types/library";
 import type { LiveShortcut, LiveShortcutUpdate, ShortcutDraft } from "../../types/steam";
 
 /** Build the Steam shortcut draft for a candidate. */
-export function importDraft(
-  candidate: Candidate,
-  updateExisting = false,
-): ShortcutDraft {
+export function importDraft(candidate: Candidate, updateExisting = false): ShortcutDraft {
   return {
     name: candidate.title,
     executable: candidate.executable,
     startDir: candidate.workingDirectory,
     launchOptions: candidate.launchOptions,
-    compatibilityTool:
-      candidate.kind === "windows-pe" ? (candidate.compatibilityTool ?? "") : "",
+    compatibilityTool: candidate.kind === "windows-pe" ? (candidate.compatibilityTool ?? "") : "",
     candidateId: candidate.id,
     ...(updateExisting ? { updateExisting: true } : {}),
   };
@@ -41,16 +37,11 @@ function normalizedDirectory(value: string): string {
 }
 
 /** True when the saved DeckLink details differ from the existing Steam entry. */
-export function shortcutNeedsUpdate(
-  candidate: Candidate,
-  shortcut: LiveShortcut,
-): boolean {
+export function shortcutNeedsUpdate(candidate: Candidate, shortcut: LiveShortcut): boolean {
   return (
     candidate.title.trim() !== shortcut.appName.trim() ||
-    executableKey(candidate.executable) !==
-      executableKey(shortcut.executable) ||
-    normalizedDirectory(candidate.workingDirectory) !==
-      normalizedDirectory(shortcut.startDir) ||
+    executableKey(candidate.executable) !== executableKey(shortcut.executable) ||
+    normalizedDirectory(candidate.workingDirectory) !== normalizedDirectory(shortcut.startDir) ||
     candidate.launchOptions.trim() !== shortcut.launchOptions.trim()
   );
 }

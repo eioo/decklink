@@ -44,21 +44,15 @@ describe("LibraryScreen import review", () => {
     render(<LibraryScreen api={createTestApi()} />);
 
     const card = await screen.findByRole("article", { name: "Aster" });
+    await user.click(within(card).getByRole("button", { name: "Open details for Aster" }));
     await user.click(
-      within(card).getByRole("button", { name: "Open details for Aster" }),
-    );
-    await user.click(
-      within(
-        screen.getByRole("dialog", { name: "Game details" }),
-      ).getByRole("button", { name: "Import to Steam" }),
+      within(screen.getByRole("dialog", { name: "Game details" })).getByRole("button", {
+        name: "Import to Steam",
+      }),
     );
 
-    expect(
-      await screen.findByRole("dialog", { name: "Review import" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Add 1 game to Steam" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Review import" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 1 game to Steam" })).toBeInTheDocument();
   });
 
   it("saves an existing game rename before opening review for update", async () => {
@@ -66,9 +60,7 @@ describe("LibraryScreen import review", () => {
     const updateCandidate = vi.fn(async (edit: CandidateEdit) => ({
       ...mockLibrary,
       candidates: mockLibrary.candidates.map((candidate) =>
-        candidate.id === edit.id
-          ? { ...candidate, title: edit.title }
-          : candidate,
+        candidate.id === edit.id ? { ...candidate, title: edit.title } : candidate,
       ),
     }));
     const VelvetComet = mockLibrary.candidates.find(
@@ -122,13 +114,9 @@ describe("LibraryScreen import review", () => {
         }),
       ),
     );
-    expect(
-      await screen.findByRole("dialog", { name: "Review update" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Review update" })).toBeInTheDocument();
     expect(await screen.findByText("Ready to update")).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Update 1 game in Steam" }),
-    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Update 1 game in Steam" })).toBeVisible();
   });
 
   it("opens the review with the selected games and their saved artwork", async () => {
@@ -148,12 +136,8 @@ describe("LibraryScreen import review", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
     await user.click(screen.getByRole("button", { name: "Review import" }));
 
-    expect(
-      await screen.findByRole("dialog", { name: "Review import" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Review import" })).toBeInTheDocument();
     expect(screen.queryByText(/Artwork:/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Add 1 game to Steam" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 1 game to Steam" })).toBeInTheDocument();
   });
 });

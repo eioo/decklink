@@ -63,10 +63,7 @@ export function useArtworkCategoryCache(
                   ...previous,
                   errors: {
                     ...previous.errors,
-                    [category]: errorMessage(
-                      caught,
-                      "Could not load this artwork category.",
-                    ),
+                    [category]: errorMessage(caught, "Could not load this artwork category."),
                   },
                 }
               : previous,

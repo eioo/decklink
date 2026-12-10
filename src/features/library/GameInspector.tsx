@@ -10,12 +10,7 @@ import { CandidateArtworkPanel } from "./CandidateArtworkPanel";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { CandidateArtwork } from "../../types/artwork";
-import type {
-  Candidate,
-  CandidateEdit,
-  Installation,
-  ShortcutMatch,
-} from "../../types/library";
+import type { Candidate, CandidateEdit, Installation, ShortcutMatch } from "../../types/library";
 import type { CompatibilityTool, SteamCandidate } from "../../types/steam";
 import { groupTargetLabel, type LibraryGroup } from "./libraryGroups";
 import { InspectorCompatibility } from "./inspector/InspectorCompatibility";
@@ -74,19 +69,11 @@ export function GameInspector({
   const [steamNameFeedback, setSteamNameFeedback] = useState(0);
   const [title, setTitle] = useState(candidate.title);
   const [executable, setExecutable] = useState(candidate.executable);
-  const [workingDirectory, setWorkingDirectory] = useState(
-    candidate.workingDirectory,
-  );
+  const [workingDirectory, setWorkingDirectory] = useState(candidate.workingDirectory);
   const [launchOptions, setLaunchOptions] = useState(candidate.launchOptions);
-  const [compatibilityTool, setCompatibilityTool] = useState(
-    candidate.compatibilityTool ?? "",
-  );
-  const [compatibilityTools, setCompatibilityTools] = useState<
-    CompatibilityTool[]
-  >([]);
-  const [compatibilityError, setCompatibilityError] = useState<string | null>(
-    null,
-  );
+  const [compatibilityTool, setCompatibilityTool] = useState(candidate.compatibilityTool ?? "");
+  const [compatibilityTools, setCompatibilityTools] = useState<CompatibilityTool[]>([]);
+  const [compatibilityError, setCompatibilityError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [artworkError, setArtworkError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -96,12 +83,13 @@ export function GameInspector({
   const [steamMatches, setSteamMatches] = useState<SteamCandidate[] | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const windowsExecutable = executable.trim().toLocaleLowerCase().endsWith(".exe");
-  const dirty = title !== candidate.title || executable !== candidate.executable ||
-    workingDirectory !== candidate.workingDirectory || launchOptions !== candidate.launchOptions ||
+  const dirty =
+    title !== candidate.title ||
+    executable !== candidate.executable ||
+    workingDirectory !== candidate.workingDirectory ||
+    launchOptions !== candidate.launchOptions ||
     (windowsExecutable ? compatibilityTool : "") !== (candidate.compatibilityTool ?? "");
-  const excluded = installationCandidates.filter(
-    (value) => value.auxiliary || value.ignored,
-  );
+  const excluded = installationCandidates.filter((value) => value.auxiliary || value.ignored);
 
   function finishEditing() {
     window.requestAnimationFrame(() => {
@@ -123,7 +111,8 @@ export function GameInspector({
   function requestClose() {
     if (officialBusy || steamMatches) return;
     if (dirty && !confirmDiscard) {
-      beforeDiscardRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      beforeDiscardRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setConfirmDiscard(true);
     } else if (!dirty) {
       onClose();
@@ -155,9 +144,7 @@ export function GameInspector({
       .catch((caught: unknown) => {
         if (active) {
           setCompatibilityTools([]);
-          setCompatibilityError(
-            errorMessage(caught, "Could not list installed Proton versions."),
-          );
+          setCompatibilityError(errorMessage(caught, "Could not list installed Proton versions."));
         }
       });
 
@@ -169,7 +156,7 @@ export function GameInspector({
   async function applyOfficialArtwork(query = title) {
     setArtworkError(null);
     setOfficialBusy(true);
-    setSteamMatches((current) => current === null ? null : []);
+    setSteamMatches((current) => (current === null ? null : []));
     try {
       const outcome = await api.applyOfficialArtwork(candidate.id, query, true);
       if (outcome.kind === "applied") {
@@ -180,9 +167,7 @@ export function GameInspector({
       setSteamMatches(outcome.candidates);
       setArtworkError(outcome.error ?? null);
     } catch (caught) {
-      setArtworkError(
-        errorMessage(caught, "Could not load official artwork."),
-      );
+      setArtworkError(errorMessage(caught, "Could not load official artwork."));
     } finally {
       setOfficialBusy(false);
     }
@@ -196,9 +181,7 @@ export function GameInspector({
       onArtworkSaved(artworks);
       setSteamMatches(null);
     } catch (caught) {
-      setArtworkError(
-        errorMessage(caught, "Could not delete the artwork selection."),
-      );
+      setArtworkError(errorMessage(caught, "Could not delete the artwork selection."));
     } finally {
       setDeletingArtwork(false);
     }
@@ -245,9 +228,7 @@ export function GameInspector({
         "The Steam catalog still returned multiple matches. Try a different title or use SteamGridDB.",
       );
     } catch (caught) {
-      setArtworkError(
-        errorMessage(caught, "Could not apply the selected Steam match."),
-      );
+      setArtworkError(errorMessage(caught, "Could not apply the selected Steam match."));
     } finally {
       setOfficialBusy(false);
     }
@@ -374,40 +355,47 @@ export function GameInspector({
       onClose={requestClose}
       closeDisabled={saving || officialBusy || targetBusy}
       bodyClassName="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
-      header={<div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line-subtle px-4">
-        <h2 id={headingId} className="text-xs font-semibold text-fg-muted">Game details</h2>
-        <Button
-          ref={closeRef}
-          variant="ghost"
-          size="sm"
-          iconOnly
-          onClick={requestClose}
-          disabled={saving || officialBusy || targetBusy}
-          aria-label="Close game details"
-          title="Close"
-          className="size-10"
-        >
-          <Icon name="close" className="size-[18px]" />
-        </Button>
-      </div>}
-      footer={!steamMatches && (dirty || saving || error || confirmDiscard) ? (
-        <InspectorEditFooter
-          formId={formId}
-          dirty={dirty}
-          saving={saving || officialBusy}
-          valid={Boolean(title.trim())}
-          error={error}
-          confirmDiscard={confirmDiscard}
-          onReset={resetEdits}
-          onKeepEditing={() => {
-            setConfirmDiscard(false);
-            (beforeDiscardRef.current ?? closeRef.current)?.focus({ preventScroll: true });
-          }}
-          onDiscardAndClose={onClose}
-        />
-      ) : null}
+      header={
+        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line-subtle px-4">
+          <h2 id={headingId} className="text-xs font-semibold text-fg-muted">
+            Game details
+          </h2>
+          <Button
+            ref={closeRef}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            onClick={requestClose}
+            disabled={saving || officialBusy || targetBusy}
+            aria-label="Close game details"
+            title="Close"
+            className="size-10"
+          >
+            <Icon name="close" className="size-[18px]" />
+          </Button>
+        </div>
+      }
+      footer={
+        !steamMatches && (dirty || saving || error || confirmDiscard) ? (
+          <InspectorEditFooter
+            formId={formId}
+            dirty={dirty}
+            saving={saving || officialBusy}
+            valid={Boolean(title.trim())}
+            error={error}
+            confirmDiscard={confirmDiscard}
+            onReset={resetEdits}
+            onKeepEditing={() => {
+              setConfirmDiscard(false);
+              (beforeDiscardRef.current ?? closeRef.current)?.focus({
+                preventScroll: true,
+              });
+            }}
+            onDiscardAndClose={onClose}
+          />
+        ) : null
+      }
     >
-
       <form
         id={formId}
         inert={steamMatches !== null}
@@ -428,12 +416,13 @@ export function GameInspector({
             setTitle(value);
           }}
         />
-        <p role="status" className="text-xs text-fg-muted">{savedNotice}</p>
+        <p role="status" className="text-xs text-fg-muted">
+          {savedNotice}
+        </p>
 
         {shortcutMatch ? (
           <p className="mt-2 rounded-md border border-line-subtle bg-sunken px-2.5 py-2 text-[11px] text-fg-muted">
-            Existing shortcut: {shortcutMatch.appName} · App ID{" "}
-            {shortcutMatch.appId}
+            Existing shortcut: {shortcutMatch.appName} · App ID {shortcutMatch.appId}
           </p>
         ) : null}
 
@@ -458,13 +447,8 @@ export function GameInspector({
                   : "Review the shortcut before DeckLink writes to Steam"
           }
         >
-          <Icon
-            name={candidate.status === "in-steam" ? "link" : "plus"}
-            className="size-[18px]"
-          />
-          {candidate.status === "unavailable"
-            ? "Executable unavailable"
-            : primaryLabel}
+          <Icon name={candidate.status === "in-steam" ? "link" : "plus"} className="size-[18px]" />
+          {candidate.status === "unavailable" ? "Executable unavailable" : primaryLabel}
         </Button>
 
         <InspectorDisclosure title="Artwork" icon="image" initiallyOpen>
@@ -483,25 +467,34 @@ export function GameInspector({
           />
         </InspectorDisclosure>
 
-        {group.targets.length > 1 ? <InspectorSection title="Launch target">
-          <Select
-            aria-label="Launch target"
-            value={candidate.id}
-            onChange={(event) => {
-              const id = event.currentTarget.value;
-              void saveTarget(() => onChangeTarget(id));
-            }}
-            disabled={dirty || saving || officialBusy || targetBusy}
-            title={dirty ? "Save or discard your edits first" : undefined}
-          >
-            {group.targets.map((target) => (
-              <option key={target.id} value={target.id}>
-                {groupTargetLabel(target)}
-              </option>
-            ))}
-          </Select>
-          {targetError ? <ErrorBanner className="mt-2" title="Launch target not saved" message={targetError} onRetry={dirty || targetBusy ? undefined : () => void saveTarget(onRetryTarget)} /> : null}
-        </InspectorSection> : null}
+        {group.targets.length > 1 ? (
+          <InspectorSection title="Launch target">
+            <Select
+              aria-label="Launch target"
+              value={candidate.id}
+              onChange={(event) => {
+                const id = event.currentTarget.value;
+                void saveTarget(() => onChangeTarget(id));
+              }}
+              disabled={dirty || saving || officialBusy || targetBusy}
+              title={dirty ? "Save or discard your edits first" : undefined}
+            >
+              {group.targets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {groupTargetLabel(target)}
+                </option>
+              ))}
+            </Select>
+            {targetError ? (
+              <ErrorBanner
+                className="mt-2"
+                title="Launch target not saved"
+                message={targetError}
+                onRetry={dirty || targetBusy ? undefined : () => void saveTarget(onRetryTarget)}
+              />
+            ) : null}
+          </InspectorSection>
+        ) : null}
 
         <InspectorDisclosure title="Launch settings" icon="settings">
           <fieldset disabled={saving || officialBusy || targetBusy} className="min-w-0 space-y-3">
@@ -537,8 +530,7 @@ export function GameInspector({
         {candidate.manual ? (
           <InspectorDisclosure title="Remove from DeckLink" icon="trash">
             <p className="text-[11px] leading-relaxed text-fg-muted">
-              Removes this manual selection from DeckLink. Game files are not
-              deleted.
+              Removes this manual selection from DeckLink. Game files are not deleted.
             </p>
             <Button
               variant={confirmRemove ? "danger" : "secondary"}
@@ -548,9 +540,7 @@ export function GameInspector({
               disabled={dirty || saving || officialBusy || targetBusy}
             >
               <Icon name="trash" className="size-[18px]" />
-              {confirmRemove
-                ? "Confirm removal"
-                : "Remove manual selection"}
+              {confirmRemove ? "Confirm removal" : "Remove manual selection"}
             </Button>
             {confirmRemove ? (
               <Button
@@ -565,7 +555,6 @@ export function GameInspector({
             ) : null}
           </InspectorDisclosure>
         ) : null}
-
       </form>
 
       {artworkOpen ? (

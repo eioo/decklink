@@ -16,10 +16,7 @@ import {
 } from "../../types/artwork";
 import { ArtworkGallery } from "./ArtworkGallery";
 import { ArtworkMatchSearch } from "./ArtworkMatchSearch";
-import {
-  artworkPickerReducer,
-  initialArtworkPickerState,
-} from "./artworkPickerState";
+import { artworkPickerReducer, initialArtworkPickerState } from "./artworkPickerState";
 import { useArtworkCategoryCache } from "./useArtworkCategoryCache";
 import { useArtworkSearch } from "./useArtworkSearch";
 
@@ -31,7 +28,6 @@ type ArtworkPickerProps = {
   onSaved: (artwork: CandidateArtwork[]) => void;
   onClose: () => void;
 };
-
 
 function choiceMap(
   existing: CandidateArtwork | null,
@@ -54,33 +50,18 @@ export function ArtworkPicker({
   const headingId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const gridDbExisting =
-    existing?.provider === undefined || existing.provider === "steamgriddb"
-      ? existing
-      : null;
+    existing?.provider === undefined || existing.provider === "steamgriddb" ? existing : null;
   const initialQuery = gridDbExisting?.game.name ?? candidate.title;
   const [keyStatus, setKeyStatus] = useState<ArtworkKeyStatus | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [state, dispatch] = useReducer(
     artworkPickerReducer,
-    initialArtworkPickerState(
-      gridDbExisting?.game ?? null,
-      choiceMap(gridDbExisting),
-    ),
+    initialArtworkPickerState(gridDbExisting?.game ?? null, choiceMap(gridDbExisting)),
   );
   const keyReady = keyStatus?.configured === true;
-  const search = useArtworkSearch(
-    api,
-    keyReady,
-    initialQuery,
-    gridDbExisting === null,
-  );
-  const categories = useArtworkCategoryCache(
-    api,
-    state.game?.id ?? null,
-    state.category,
-    keyReady,
-  );
+  const search = useArtworkSearch(api, keyReady, initialQuery, gridDbExisting === null);
+  const categories = useArtworkCategoryCache(api, state.game?.id ?? null, state.category, keyReady);
 
   useEffect(() => {
     if (keyStatus?.configured) {
@@ -101,9 +82,7 @@ export function ArtworkPicker({
       .catch((caught: unknown) => {
         if (active) {
           setKeyStatus({ configured: false, storage: "session" });
-          setKeyError(
-            errorMessage(caught, "Could not read the artwork key status."),
-          );
+          setKeyError(errorMessage(caught, "Could not read the artwork key status."));
         }
       });
     return () => {
@@ -203,10 +182,7 @@ export function ArtworkPicker({
       header={
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line-subtle px-5 py-4">
           <div className="min-w-0">
-            <h2
-              id={headingId}
-              className="truncate text-lg font-semibold text-fg"
-            >
+            <h2 id={headingId} className="truncate text-lg font-semibold text-fg">
               Choose artwork for {candidate.title}
             </h2>
             <p className="mt-0.5 text-xs text-fg-muted">
@@ -228,19 +204,11 @@ export function ArtworkPicker({
       footer={
         <div className="shrink-0 border-t border-line-subtle px-5 py-4">
           {state.saveError ? (
-            <ErrorBanner
-              variant="inline"
-              className="mb-3"
-              message={state.saveError}
-            />
+            <ErrorBanner variant="inline" className="mb-3" message={state.saveError} />
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {existing && allowClear ? (
-              <Button
-                variant="danger"
-                onClick={() => void clearArtwork()}
-                disabled={saving}
-              >
+              <Button variant="danger" onClick={() => void clearArtwork()} disabled={saving}>
                 Clear artwork
               </Button>
             ) : (
@@ -280,9 +248,7 @@ export function ArtworkPicker({
       {state.game && keyReady ? (
         <ArtworkGallery
           category={state.category}
-          onCategoryChange={(category) =>
-            dispatch({ type: "set-category", category })
-          }
+          onCategoryChange={(category) => dispatch({ type: "set-category", category })}
           choices={state.choices}
           assets={categories.assets}
           loading={categoryLoading}

@@ -4,11 +4,7 @@ import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
 import { mockLibrary } from "../../lib/ipc/mockLibrary";
 import { createTestApi } from "../../test/api";
 import type { Candidate } from "../../types/library";
-import type {
-  LiveArtworkResult,
-  OfflineImportPlan,
-  ShortcutDraft,
-} from "../../types/steam";
+import type { LiveArtworkResult, OfflineImportPlan, ShortcutDraft } from "../../types/steam";
 import { importDraft } from "./draft";
 import type { ReviewItem } from "./useImportReview";
 import { useImportRunner } from "./useImportRunner";
@@ -24,10 +20,7 @@ function candidate(id: string): Candidate {
 const aster = candidate("candidate-aster");
 const lanternfall = candidate("candidate-lanternfall");
 
-function reviewItem(
-  value: Candidate,
-  artwork: ReviewItem["artwork"] = undefined,
-): ReviewItem {
+function reviewItem(value: Candidate, artwork: ReviewItem["artwork"] = undefined): ReviewItem {
   return { candidate: value, duplicate: null, artwork };
 }
 
@@ -146,12 +139,7 @@ describe("useImportRunner", () => {
       useImportRunner(
         runnerArgs({
           api: createTestApi({ createLiveShortcut, applyLiveArtwork }),
-          items: [
-            reviewItem(
-              lanternfall,
-              mockOfficialArtwork(lanternfall.id, lanternfall.title),
-            ),
-          ],
+          items: [reviewItem(lanternfall, mockOfficialArtwork(lanternfall.id, lanternfall.title))],
         }),
       ),
     );
@@ -160,11 +148,7 @@ describe("useImportRunner", () => {
       void result.current.runImport([lanternfall.id]);
     });
 
-    await waitFor(() => expect(applyLiveArtwork).toHaveBeenCalledWith(
-      lanternfall.id,
-      42,
-      true,
-    ));
+    await waitFor(() => expect(applyLiveArtwork).toHaveBeenCalledWith(lanternfall.id, 42, true));
     expect(result.current.progress).toEqual({ completed: 0, total: 1 });
     expect(result.current.busy).toBe(true);
 
@@ -179,9 +163,7 @@ describe("useImportRunner", () => {
         warnings: [],
       }),
     );
-    expect(result.current.summary).toBe(
-      "Added 1 of 1 game. Artwork applied to 1 of 1 game.",
-    );
+    expect(result.current.summary).toBe("Added 1 of 1 game. Artwork applied to 1 of 1 game.");
     expect(result.current.progress).toBeNull();
     expect(result.current.busy).toBe(false);
   });

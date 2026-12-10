@@ -220,6 +220,7 @@ This document is the usage contract; it does not introduce a second palette.
   implication that DeckLink is an official Valve application.
 
 **Key Characteristics:**
+
 - Frameless desktop shell with a draggable header and a 40px close action.
 - Lucide icons: 18px in controls, 24px in the navigation rail, 1.8px stroke.
 - One Orbit blue for primary action, selection and focus; the Orbit Refined
@@ -308,17 +309,17 @@ red only describe state.
 
 ### Semantic Usage
 
-| Meaning | Token | Appearance |
-| --- | --- | --- |
-| Not imported | `fgMuted` | Neutral dot plus `Not imported` |
-| In Steam | `success` | Green check plus `In Steam` |
-| Needs review | `warning` | Amber dot plus `Needs review` |
-| Executable unavailable | `danger` | Red warning icon plus `Executable unavailable` |
-| Selected | `accent` | 2px card outline, checked box, list tint, active filter text, selected nav icon |
-| Focus | `focus` | 2px outline with 2px offset |
-| Protected writes | `fgFaint` | Shield icon plus `Protected writes` |
-| Disabled | `fgFaint` | Buttons at 60% opacity, checkboxes at 40%, `not-allowed` cursor |
-| Error | `danger` | Danger border and tint, warning icon, explicit recovery action |
+| Meaning                | Token     | Appearance                                                                      |
+| ---------------------- | --------- | ------------------------------------------------------------------------------- |
+| Not imported           | `fgMuted` | Neutral dot plus `Not imported`                                                 |
+| In Steam               | `success` | Green check plus `In Steam`                                                     |
+| Needs review           | `warning` | Amber dot plus `Needs review`                                                   |
+| Executable unavailable | `danger`  | Red warning icon plus `Executable unavailable`                                  |
+| Selected               | `accent`  | 2px card outline, checked box, list tint, active filter text, selected nav icon |
+| Focus                  | `focus`   | 2px outline with 2px offset                                                     |
+| Protected writes       | `fgFaint` | Shield icon plus `Protected writes`                                             |
+| Disabled               | `fgFaint` | Buttons at 60% opacity, checkboxes at 40%, `not-allowed` cursor                 |
+| Error                  | `danger`  | Danger border and tint, warning icon, explicit recovery action                  |
 
 ### Named Rules
 
@@ -452,13 +453,13 @@ the accent; text selection is accent at 32% with primary text.
 
 ### Responsive Behavior
 
-| Width | Behavior |
-| --- | --- |
-| 1280×800 (primary) | 56px header, 56px rail, five normal-density covers, right overlay drawer |
-| 960×600 (window minimum) | 56px rail, four covers, library header and toolbar wrap |
-| 768–1099px | rail remains; toolbar wraps before clipping |
-| below 768px | rail becomes a 48px top navigation bar with visible labels; inspector remains an overlay drawer |
-| below 640px | search becomes full width; secondary detail text and the hidden-selection warning may collapse; controls stay at 40px and wrap |
+| Width                    | Behavior                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1280×800 (primary)       | 56px header, 56px rail, five normal-density covers, right overlay drawer                                                       |
+| 960×600 (window minimum) | 56px rail, four covers, library header and toolbar wrap                                                                        |
+| 768–1099px               | rail remains; toolbar wraps before clipping                                                                                    |
+| below 768px              | rail becomes a 48px top navigation bar with visible labels; inspector remains an overlay drawer                                |
+| below 640px              | search becomes full width; secondary detail text and the hidden-selection warning may collapse; controls stay at 40px and wrap |
 
 ### Steam Deck Compatibility
 
@@ -567,7 +568,7 @@ borders, add inner frames or stack a border on a border to create emphasis.
 ### Library Header and Toolbar
 
 - **Library header:** page title at 27px, then real game count and scan-folder
-count. Actions are 40px and wrap. `Select games` enters selection mode;
+  count. Actions are 40px and wrap. `Select games` enters selection mode;
   `Exit selection` or Escape clears the selection and returns to browsing. A 40×40 icon-only `Rescan` starts a scan and is
   replaced by Cancel scan while scanning and disabled without an approved folder.
   The toolbar overflow menu

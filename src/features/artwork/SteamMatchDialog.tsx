@@ -53,7 +53,14 @@ export function SteamMatchDialog({
               Choose Steam match
             </h2>
             <p className="mt-0.5 text-[11px] leading-relaxed text-fg-faint">
-              {gameName ? <>Choose a Steam Store match for <strong className="break-words text-fg">{gameName}</strong>.</> : "Pick the exact Steam Store game. DeckLink will save the match and use its official artwork."}
+              {gameName ? (
+                <>
+                  Choose a Steam Store match for{" "}
+                  <strong className="break-words text-fg">{gameName}</strong>.
+                </>
+              ) : (
+                "Pick the exact Steam Store game. DeckLink will save the match and use its official artwork."
+              )}
             </p>
           </div>
           <Button
@@ -76,18 +83,31 @@ export function SteamMatchDialog({
         </div>
       }
     >
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        if (busy || !query.trim()) return;
-        setSearchedQuery(query.trim());
-        onSearch(query.trim());
-      }}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy || !query.trim()) return;
+          setSearchedQuery(query.trim());
+          onSearch(query.trim());
+        }}
+      >
         <div className="flex min-w-0 items-center gap-2">
-          <SearchField id={searchId} label="Search Steam by game name" inputRef={searchRef} value={query} onChange={setQuery} className="relative min-w-0 flex-1" />
-          <Button type="submit" disabled={busy || !query.trim()}>Search</Button>
+          <SearchField
+            id={searchId}
+            label="Search Steam by game name"
+            inputRef={searchRef}
+            value={query}
+            onChange={setQuery}
+            className="relative min-w-0 flex-1"
+          />
+          <Button type="submit" disabled={busy || !query.trim()}>
+            Search
+          </Button>
         </div>
       </form>
-      <label className={`flex min-h-11 items-center gap-3 rounded-md border border-line-subtle bg-surface px-3 py-2 ${busy ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-line-hover"}`}>
+      <label
+        className={`flex min-h-11 items-center gap-3 rounded-md border border-line-subtle bg-surface px-3 py-2 ${busy ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-line-hover"}`}
+      >
         <span className="relative grid size-5 shrink-0 place-items-center">
           <input
             type="checkbox"
@@ -98,11 +118,17 @@ export function SteamMatchDialog({
             aria-describedby={renameHintId}
             className="peer size-5 appearance-none rounded border border-fg/35 bg-sunken checked:border-accent checked:bg-accent forced-colors:appearance-auto"
           />
-          <Icon name="check" strokeWidth={2.8} className="pointer-events-none absolute size-3.5 text-accent-ink opacity-0 peer-checked:opacity-100 forced-colors:hidden" />
+          <Icon
+            name="check"
+            strokeWidth={2.8}
+            className="pointer-events-none absolute size-3.5 text-accent-ink opacity-0 peer-checked:opacity-100 forced-colors:hidden"
+          />
         </span>
         <span className="text-sm font-medium text-fg">
           <span id={renameLabelId}>Also update game name</span>
-          <span id={renameHintId} className="block text-xs font-normal text-fg-muted">Use the Steam title in DeckLink only.</span>
+          <span id={renameHintId} className="block text-xs font-normal text-fg-muted">
+            Use the Steam title in DeckLink only.
+          </span>
         </span>
       </label>
       {error ? <ErrorBanner variant="inline" message={error} /> : null}
@@ -130,7 +156,9 @@ export function SteamMatchDialog({
       </ul>
 
       {busy ? (
-        <p role="status" className="text-xs text-fg-muted">Working…</p>
+        <p role="status" className="text-xs text-fg-muted">
+          Working…
+        </p>
       ) : candidates.length === 0 && !error ? (
         <p className="text-xs leading-relaxed text-fg-muted">
           No plausible Steam matches were found.

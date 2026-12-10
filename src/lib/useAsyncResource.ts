@@ -68,9 +68,7 @@ export function useAsyncResource<T>(
   }, []);
 
   const clearError = useCallback(() => {
-    setState((previous) =>
-      previous.error === null ? previous : { ...previous, error: null },
-    );
+    setState((previous) => (previous.error === null ? previous : { ...previous, error: null }));
   }, []);
 
   const replace = useCallback((data: T) => {

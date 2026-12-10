@@ -41,14 +41,7 @@ export function buildLibraryGroups(
     if (!targets || targets.length === 0) {
       continue;
     }
-    groups.push(
-      makeGroup(
-        installation.id,
-        installation,
-        targets,
-        targetChoices[installation.id],
-      ),
-    );
+    groups.push(makeGroup(installation.id, installation, targets, targetChoices[installation.id]));
     targetsByGroup.delete(installation.id);
   }
 
@@ -80,10 +73,7 @@ function makeGroup(
     id,
     installation,
     title: installation?.title ?? chosen.title,
-    root:
-      installation?.root ??
-      chosen.installationRoot ??
-      chosen.workingDirectory,
+    root: installation?.root ?? chosen.installationRoot ?? chosen.workingDirectory,
     targets,
     target: chosen,
   };
@@ -119,10 +109,7 @@ const statusRank: Record<Candidate["status"], number> = {
   "in-steam": 3,
 };
 
-export function sortGroups(
-  groups: readonly LibraryGroup[],
-  sort: LibrarySort,
-): LibraryGroup[] {
+export function sortGroups(groups: readonly LibraryGroup[], sort: LibrarySort): LibraryGroup[] {
   const byTitle = (left: LibraryGroup, right: LibraryGroup) =>
     left.title.localeCompare(right.title, undefined, { sensitivity: "base" });
 
@@ -131,16 +118,15 @@ export function sortGroups(
       return byTitle(right, left);
     }
     if (sort === "status") {
-      return statusRank[left.target.status] - statusRank[right.target.status] ||
-        byTitle(left, right);
+      return (
+        statusRank[left.target.status] - statusRank[right.target.status] || byTitle(left, right)
+      );
     }
     return byTitle(left, right);
   });
 }
 
-export function selectableGroupTarget(
-  group: LibraryGroup,
-): Candidate | null {
+export function selectableGroupTarget(group: LibraryGroup): Candidate | null {
   return isSelectable(group.target) ? group.target : null;
 }
 

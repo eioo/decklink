@@ -57,11 +57,7 @@ export function NavRail({ active, onChange }: NavRailProps) {
       className="hidden w-14 shrink-0 flex-col items-center gap-2 border-r border-line bg-surface py-2 md:flex"
     >
       {library ? (
-        <RailButton
-          {...library}
-          active={active === library.id}
-          onChange={onChange}
-        />
+        <RailButton {...library} active={active === library.id} onChange={onChange} />
       ) : null}
       {settings ? (
         <RailButton
@@ -89,9 +85,7 @@ export function MobileNav({ active, onChange }: NavRailProps) {
             variant="ghost"
             aria-current={selected ? "page" : undefined}
             onClick={() => onChange(item.id)}
-            className={`min-h-10 ${
-              selected ? "bg-raised text-accent" : "text-fg-muted"
-            }`}
+            className={`min-h-10 ${selected ? "bg-raised text-accent" : "text-fg-muted"}`}
           >
             <Icon name={item.icon} className="size-5" />
             {item.label}

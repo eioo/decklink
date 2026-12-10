@@ -14,9 +14,7 @@ export type LibrarySnapshotWire = Omit<
   shortcutMatches?: LibrarySnapshot["shortcutMatches"];
 };
 
-export function normalizeLibrarySnapshot(
-  snapshot: LibrarySnapshotWire,
-): LibrarySnapshot {
+export function normalizeLibrarySnapshot(snapshot: LibrarySnapshotWire): LibrarySnapshot {
   return {
     ...snapshot,
     installations: snapshot.installations ?? [],

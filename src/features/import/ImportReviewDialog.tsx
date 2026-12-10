@@ -85,8 +85,7 @@ export function ImportReviewDialog({
     restartSteamIfNeeded,
   });
   const updateReview =
-    (candidates.length > 0 &&
-      candidates.every((candidate) => candidate.status === "in-steam")) ||
+    (candidates.length > 0 && candidates.every((candidate) => candidate.status === "in-steam")) ||
     (readyIds.length === 0 && updateDuplicateIds.length > 0);
 
   async function closeSteamAndImport() {
@@ -111,9 +110,7 @@ export function ImportReviewDialog({
     }
     autoImportAfterClose.current = false;
     if (readyIds.length === 0 && updateDuplicateIds.length === 0) {
-      finishWithoutChanges(
-        updateReview ? "Nothing new to update." : "Nothing new to add.",
-      );
+      finishWithoutChanges(updateReview ? "Nothing new to update." : "Nothing new to add.");
       void restartSteamIfNeeded();
       return;
     }
@@ -158,16 +155,9 @@ export function ImportReviewDialog({
       Checking the running Steam client…
     </p>
   ) : checkError ? (
-    <div
-      role="alert"
-      className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2.5"
-    >
-      <p className="text-[13px] font-medium text-danger">
-        Steam check failed
-      </p>
-      <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
-        {checkError}
-      </p>
+    <div role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2.5">
+      <p className="text-[13px] font-medium text-danger">Steam check failed</p>
+      <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">{checkError}</p>
     </div>
   ) : canCreate ? (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
@@ -175,9 +165,7 @@ export function ImportReviewDialog({
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
         Live Steam
       </span>
-      <span className="text-fg-faint">
-        Steam client · changes are verified by read-back
-      </span>
+      <span className="text-fg-faint">Steam client · changes are verified by read-back</span>
     </p>
   ) : canPlanOffline ? (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
@@ -212,7 +200,7 @@ export function ImportReviewDialog({
       <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
         {status?.mode === "live"
           ? "This Steam client does not expose the shortcut APIs DeckLink needs."
-          : status?.message ?? "Steam is not available for live changes."}
+          : (status?.message ?? "Steam is not available for live changes.")}
       </p>
       {status?.warnings.length ? (
         <ul className="mt-1.5 space-y-0.5 text-[11px] leading-relaxed text-fg-faint">
@@ -235,10 +223,7 @@ export function ImportReviewDialog({
           updateDuplicateIds.length === 1 ? "game" : "games"
         }`;
   const updatesOnly =
-    !finished &&
-    !canCloseSteamForImport &&
-    readyIds.length === 0 &&
-    updateDuplicateIds.length > 0;
+    !finished && !canCloseSteamForImport && readyIds.length === 0 && updateDuplicateIds.length > 0;
   const primaryLabel = updating
     ? "Updating…"
     : importing
@@ -307,18 +292,14 @@ export function ImportReviewDialog({
             <div className="mb-2.5 space-y-1.5">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-[11px] font-medium text-fg-muted">
-                  {updating
-                    ? "Updating Steam shortcuts"
-                    : "Adding games to Steam"}
+                  {updating ? "Updating Steam shortcuts" : "Adding games to Steam"}
                 </p>
                 <p className="text-[11px] tabular-nums text-fg-faint">
                   {progress.completed} of {progress.total}
                 </p>
               </div>
               <ProgressBar
-                label={
-                  updating ? "Shortcut update progress" : "Import progress"
-                }
+                label={updating ? "Shortcut update progress" : "Import progress"}
                 value={progress.completed}
                 max={progress.total}
                 valueText={`${progress.completed} of ${progress.total} ${
@@ -337,18 +318,11 @@ export function ImportReviewDialog({
                   : summary}
             </p>
             <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                onClick={close}
-                disabled={busy || stoppingSteam}
-              >
+              <Button variant="secondary" onClick={close} disabled={busy || stoppingSteam}>
                 {finished ? "Close" : "Cancel"}
               </Button>
               {hasCompleted && failedIds.length > 0 && !busy ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => void runImport(failedIds)}
-                >
+                <Button variant="secondary" onClick={() => void runImport(failedIds)}>
                   Retry failed
                 </Button>
               ) : null}
@@ -418,9 +392,7 @@ export function ImportReviewDialog({
                 {updateDuplicateIds.length} ready to update
               </p>
             ) : readyIds.length > 0 && !hasCompleted ? (
-              <p className="text-[11px] text-fg-faint">
-                {readyIds.length} ready to add
-              </p>
+              <p className="text-[11px] text-fg-faint">{readyIds.length} ready to add</p>
             ) : null}
           </div>
           <ul
@@ -440,10 +412,7 @@ export function ImportReviewDialog({
 
         {uniqueWarnings.length > 0 ? (
           <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-warning">
-            <span
-              aria-hidden="true"
-              className="mt-1 size-1.5 shrink-0 rounded-full bg-current"
-            />
+            <span aria-hidden="true" className="mt-1 size-1.5 shrink-0 rounded-full bg-current" />
             <div className="space-y-0.5">
               {uniqueWarnings.map((warning) => (
                 <p key={warning}>{warning}</p>

@@ -30,9 +30,7 @@ describe("useArtworkCategoryCache", () => {
       { initialProps: { category: "portrait" as ArtworkCategory } },
     );
 
-    await waitFor(() =>
-      expect(result.current.currentAssets?.[0]?.id).toBe(1),
-    );
+    await waitFor(() => expect(result.current.currentAssets?.[0]?.id).toBe(1));
     expect(result.current.loading).toBe(false);
 
     rerender({ category: "hero" });
@@ -47,8 +45,7 @@ describe("useArtworkCategoryCache", () => {
     const listArtwork = vi.fn(async (id: number) => [asset(id, "portrait")]);
     const api = createTestApi({ listArtwork });
     const { result, rerender } = renderHook(
-      ({ gameId }: { gameId: number }) =>
-        useArtworkCategoryCache(api, gameId, "portrait", true),
+      ({ gameId }: { gameId: number }) => useArtworkCategoryCache(api, gameId, "portrait", true),
       { initialProps: { gameId: 7 } },
     );
 
@@ -63,13 +60,9 @@ describe("useArtworkCategoryCache", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue([asset(3, "portrait")]);
     const api = createTestApi({ listArtwork });
-    const { result } = renderHook(() =>
-      useArtworkCategoryCache(api, 7, "portrait", true),
-    );
+    const { result } = renderHook(() => useArtworkCategoryCache(api, 7, "portrait", true));
 
-    await waitFor(() =>
-      expect(result.current.error).toBe("offline"),
-    );
+    await waitFor(() => expect(result.current.error).toBe("offline"));
 
     act(() => result.current.retryCategory());
     await waitFor(() => expect(result.current.currentAssets?.[0]?.id).toBe(3));

@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 type OverlayTint = "85" | "90";
 type Layer = 50 | 60;
@@ -87,13 +81,18 @@ export function Dialog({
       return;
     }
 
-    const focusable = Array.from(
-      surface.querySelectorAll<HTMLElement>(focusableSelector),
-    ).filter((element) => {
-      if (element.tabIndex < 0 || element.matches(":disabled") || element.closest("[hidden], [inert]")) return false;
-      const disclosure = element.closest("details:not([open])");
-      return !disclosure || disclosure.firstElementChild === element;
-    });
+    const focusable = Array.from(surface.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+      (element) => {
+        if (
+          element.tabIndex < 0 ||
+          element.matches(":disabled") ||
+          element.closest("[hidden], [inert]")
+        )
+          return false;
+        const disclosure = element.closest("details:not([open])");
+        return !disclosure || disclosure.firstElementChild === element;
+      },
+    );
     if (focusable.length === 0) {
       event.preventDefault();
       surface.focus();

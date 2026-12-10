@@ -14,7 +14,13 @@ const { minimize, close, isMaximized, toggleMaximize, onResized } = vi.hoisted((
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: vi.fn() }));
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ minimize, close, isMaximized, toggleMaximize, onResized }),
+  getCurrentWindow: () => ({
+    minimize,
+    close,
+    isMaximized,
+    toggleMaximize,
+    onResized,
+  }),
 }));
 
 it("keeps minimize, maximize, restore, and close keyboard-accessible", async () => {

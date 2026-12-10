@@ -19,12 +19,7 @@ import type {
   OfficialArtworkSource,
 } from "../../types/artwork";
 import { artworkCategoryLabels } from "../../types/artwork";
-import type {
-  DiscoverySnapshot,
-  ScanJob,
-  ScanProgress,
-  ScanRoot,
-} from "../../types/discovery";
+import type { DiscoverySnapshot, ScanJob, ScanProgress, ScanRoot } from "../../types/discovery";
 import type {
   CompatibilityTool,
   ImportBackupList,
@@ -48,20 +43,14 @@ import type {
   SteamTargetSelection,
 } from "../../types/steam";
 import type { DeckLinkApi } from "./contract";
-import {
-  mockArtworkAssets,
-  mockArtworkGames,
-  mockOfficialArtwork,
-} from "./mockArtwork";
+import { mockArtworkAssets, mockArtworkGames, mockOfficialArtwork } from "./mockArtwork";
 import { mockLibrary } from "./mockLibrary";
 import { mockCompatibilityTools, mockSteamOverview } from "./mockSteam";
 
 const MOCK_LATENCY_MS = 220;
 const MOCK_SCAN_DURATION_MS = 900;
 
-const initialRoots: ScanRoot[] = [
-  { id: "/home/deck/Games", path: "/home/deck/Games" },
-];
+const initialRoots: ScanRoot[] = [{ id: "/home/deck/Games", path: "/home/deck/Games" }];
 
 const emptyProgress: ScanProgress = {
   directoriesVisited: 0,
@@ -93,9 +82,7 @@ function snapshotFor(
     scannedAt: new Date().toISOString(),
     rootIds,
     candidates,
-    warnings: [
-      "Preview discovery data: no local folders or executables were read.",
-    ],
+    warnings: ["Preview discovery data: no local folders or executables were read."],
     truncated: false,
     cancelled,
     stats: {
@@ -109,9 +96,7 @@ function snapshotFor(
 }
 
 function kindForPath(path: string): Candidate["kind"] {
-  return path.toLocaleLowerCase().endsWith(".exe")
-    ? "windows-pe"
-    : "linux-elf";
+  return path.toLocaleLowerCase().endsWith(".exe") ? "windows-pe" : "linux-elf";
 }
 
 function existingDuplicateReason(
@@ -119,18 +104,10 @@ function existingDuplicateReason(
   planned: PlannedShortcut,
 ): SkipReason | null {
   const executable = executableKey(planned.executable);
-  if (
-    existing.some(
-      (shortcut) => executableKey(shortcut.executable) === executable,
-    )
-  ) {
+  if (existing.some((shortcut) => executableKey(shortcut.executable) === executable)) {
     return "already_in_steam";
   }
-  if (
-    existing.some(
-      (shortcut) => titleKey(shortcut.appName) === titleKey(planned.name),
-    )
-  ) {
+  if (existing.some((shortcut) => titleKey(shortcut.appName) === titleKey(planned.name))) {
     return "name_conflict";
   }
   if (existing.some((shortcut) => shortcut.appId === planned.appId)) {
@@ -145,8 +122,7 @@ function planDuplicateReason(
 ): SkipReason | null {
   return planned.some(
     (value) =>
-      executableKey(value.storedExecutable) ===
-        executableKey(candidate.storedExecutable) ||
+      executableKey(value.storedExecutable) === executableKey(candidate.storedExecutable) ||
       titleKey(value.name) === titleKey(candidate.name) ||
       value.appId === candidate.appId,
   )
@@ -281,9 +257,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       const installation = mockSteamOverview.installations.find(
         (value) => value.id === target.installationId,
       );
-      const account = installation?.accounts.find(
-        (value) => value.id === target.accountId,
-      );
+      const account = installation?.accounts.find((value) => value.id === target.accountId);
       if (!installation || !account) {
         throw new Error("The selected Steam target is no longer available.");
       }
@@ -364,14 +338,12 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       const duplicate = liveShortcuts.find(
         (shortcut) =>
           titleKey(shortcut.appName) === titleKey(draft.name) &&
-          executableKey(shortcut.executable) ===
-            executableKey(draft.executable),
+          executableKey(shortcut.executable) === executableKey(draft.executable),
       );
       if (duplicate) {
         throw {
           code: "steam_shortcut_duplicate",
-          message:
-            "That executable is already in Steam with the same display name.",
+          message: "That executable is already in Steam with the same display name.",
           retryable: false,
         };
       }
@@ -390,8 +362,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       library = {
         ...library,
         candidates: library.candidates.map((candidate) =>
-          executableKey(candidate.executable) ===
-          executableKey(shortcut.executable)
+          executableKey(candidate.executable) === executableKey(shortcut.executable)
             ? { ...candidate, status: "in-steam" as const }
             : candidate,
         ),
@@ -416,9 +387,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           retryable: false,
         };
       }
-      const current = liveShortcuts.find(
-        (shortcut) => shortcut.appId === update.appId,
-      );
+      const current = liveShortcuts.find((shortcut) => shortcut.appId === update.appId);
       if (!current) {
         throw {
           code: "steam_shortcut_missing",
@@ -438,14 +407,12 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         (shortcut) =>
           shortcut.appId !== update.appId &&
           titleKey(shortcut.appName) === titleKey(update.name) &&
-          executableKey(shortcut.executable) ===
-            executableKey(update.executable),
+          executableKey(shortcut.executable) === executableKey(update.executable),
       );
       if (duplicate) {
         throw {
           code: "steam_shortcut_duplicate",
-          message:
-            "That executable is already in Steam with the same display name.",
+          message: "That executable is already in Steam with the same display name.",
           retryable: false,
         };
       }
@@ -482,9 +449,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           retryable: false,
         };
       }
-      const artwork = artworkSelections.find(
-        (value) => value.candidateId === candidateId,
-      );
+      const artwork = artworkSelections.find((value) => value.candidateId === candidateId);
       if (!artwork || artwork.choices.length === 0) {
         throw {
           code: "steam_artwork_missing",
@@ -494,18 +459,14 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       }
       return {
         appId,
-        applied: artwork.choices.map(
-          (choice) => artworkCategoryLabels[choice.category],
-        ),
+        applied: artwork.choices.map((choice) => artworkCategoryLabels[choice.category]),
         failed: [],
         verified: true,
         warnings: [],
       };
     },
 
-    async planOfflineImport(
-      drafts: ShortcutDraft[],
-    ): Promise<OfflineImportPlan> {
+    async planOfflineImport(drafts: ShortcutDraft[]): Promise<OfflineImportPlan> {
       await wait(60);
       const shortcuts: OfflineImportPlan["shortcuts"] = [];
       const updates: OfflineImportPlan["updates"] = [];
@@ -523,8 +484,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           candidateId: draft.candidateId ?? "",
         };
         const existingIndex = liveShortcuts.findIndex(
-          (shortcut) =>
-            executableKey(shortcut.executable) === executableKey(executable),
+          (shortcut) => executableKey(shortcut.executable) === executableKey(executable),
         );
         if (existingIndex >= 0) {
           const existing = liveShortcuts[existingIndex];
@@ -534,8 +494,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           if (
             liveShortcuts.some(
               (shortcut, shortcutIndex) =>
-                shortcutIndex !== existingIndex &&
-                titleKey(shortcut.appName) === titleKey(name),
+                shortcutIndex !== existingIndex && titleKey(shortcut.appName) === titleKey(name),
             )
           ) {
             skipped.push({ name, executable, reason: "name_conflict" });
@@ -544,8 +503,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           const needsUpdate =
             draft.updateExisting === true ||
             existing.appName.trim() !== name ||
-            executableKey(existing.executable) !==
-              executableKey(planned.executable) ||
+            executableKey(existing.executable) !== executableKey(planned.executable) ||
             existing.startDir.trim().replace(/[\\/]+$/, "") !==
               planned.startDir.replace(/[\\/]+$/, "") ||
             existing.launchOptions.trim() !== planned.launchOptions;
@@ -556,8 +514,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           if (
             updates.some(
               (update) =>
-                update.appId === existing.appId ||
-                titleKey(update.name) === titleKey(name),
+                update.appId === existing.appId || titleKey(update.name) === titleKey(name),
             )
           ) {
             skipped.push({ name, executable, reason: "duplicate_in_plan" });
@@ -613,9 +570,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       const skipped: OfflineImportOutcome["skipped"] = [...plan.skipped];
       const existingShortcuts = [...liveShortcuts];
       for (const update of plan.updates) {
-        const current = liveShortcuts.find(
-          (shortcut) => shortcut.appId === update.appId,
-        );
+        const current = liveShortcuts.find((shortcut) => shortcut.appId === update.appId);
         if (!current || current.appName !== update.expectedName) {
           continue;
         }
@@ -632,15 +587,11 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
             : shortcut,
         );
         updated.push(update);
-        const artwork = artworkSelections.find(
-          (value) => value.candidateId === update.candidateId,
-        );
+        const artwork = artworkSelections.find((value) => value.candidateId === update.candidateId);
         if (artwork && artwork.choices.length > 0) {
           artworkOutcomes.push({
             appId: update.appId,
-            applied: artwork.choices.map(
-              (choice) => artworkCategoryLabels[choice.category],
-            ),
+            applied: artwork.choices.map((choice) => artworkCategoryLabels[choice.category]),
             failed: [],
             verified: true,
             warnings: [],
@@ -679,9 +630,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         if (artwork && artwork.choices.length > 0) {
           artworkOutcomes.push({
             appId,
-            applied: artwork.choices.map(
-              (choice) => artworkCategoryLabels[choice.category],
-            ),
+            applied: artwork.choices.map((choice) => artworkCategoryLabels[choice.category]),
             failed: [],
             verified: true,
             warnings: [],
@@ -690,17 +639,14 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         library = {
           ...library,
           candidates: library.candidates.map((candidate) =>
-            executableKey(candidate.executable) ===
-            executableKey(planned.executable)
+            executableKey(candidate.executable) === executableKey(planned.executable)
               ? { ...candidate, status: "in-steam" as const }
               : candidate,
           ),
         };
       }
       const backupId =
-        added.length > 0 || updated.length > 0
-          ? `preview-${Date.now().toString(36)}`
-          : null;
+        added.length > 0 || updated.length > 0 ? `preview-${Date.now().toString(36)}` : null;
       if (backupId) {
         importBackups.unshift({
           id: backupId,
@@ -729,10 +675,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       };
     },
 
-    async restoreImportBackup(
-      backupId: string,
-      confirm: boolean,
-    ): Promise<ImportBackupSummary> {
+    async restoreImportBackup(backupId: string, confirm: boolean): Promise<ImportBackupSummary> {
       await wait(MOCK_LATENCY_MS);
       if (!confirm) {
         throw {
@@ -768,10 +711,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       return structuredClone(catalogStatus);
     },
 
-    async steamResolveGame(
-      title: string,
-      gameKey?: string,
-    ): Promise<SteamResolution> {
+    async steamResolveGame(title: string, gameKey?: string): Promise<SteamResolution> {
       await wait(MOCK_LATENCY_MS);
       const confirmed = gameKey ? confirmedSteamMatches.get(gameKey) : undefined;
       if (confirmed) {
@@ -889,9 +829,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
 
     async updateCandidate(edit: CandidateEdit): Promise<LibrarySnapshot> {
       await wait(MOCK_LATENCY_MS);
-      const candidate = library.candidates.find(
-        (value) => value.id === edit.id,
-      );
+      const candidate = library.candidates.find((value) => value.id === edit.id);
       if (!candidate) {
         throw new Error("The candidate is no longer in the library.");
       }
@@ -920,9 +858,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
 
     async updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot> {
       await wait(MOCK_LATENCY_MS);
-      const installation = library.installations.find(
-        (value) => value.id === edit.id,
-      );
+      const installation = library.installations.find((value) => value.id === edit.id);
       if (!installation) {
         throw new Error("The installation is no longer in the library.");
       }
@@ -971,8 +907,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         .map((candidate) => candidate.id);
       const recommendedTarget =
         candidates.find(
-          (candidate) =>
-            candidate.installationId === edit.id && candidate.recommended,
+          (candidate) => candidate.installationId === edit.id && candidate.recommended,
         )?.id ?? null;
       library = {
         ...library,
@@ -991,9 +926,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
                   sgdbName: edit.sgdbName,
                   confidence: edit.appId ? "high" : value.identity.confidence,
                 },
-                identityConfidence: edit.appId
-                  ? "high"
-                  : value.identityConfidence,
+                identityConfidence: edit.appId ? "high" : value.identityConfidence,
                 provisional: !edit.confirmed,
               }
             : value,
@@ -1040,9 +973,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         ...library,
         candidates: library.candidates.filter((value) => value.id !== id),
       };
-      artworkSelections = artworkSelections.filter(
-        (value) => value.candidateId !== id,
-      );
+      artworkSelections = artworkSelections.filter((value) => value.candidateId !== id);
       return structuredClone(library);
     },
 
@@ -1051,9 +982,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       return structuredClone(artworkPreferences);
     },
 
-    async setOfficialArtworkSource(
-      source: OfficialArtworkSource,
-    ): Promise<ArtworkPreferences> {
+    async setOfficialArtworkSource(source: OfficialArtworkSource): Promise<ArtworkPreferences> {
       await wait(MOCK_LATENCY_MS);
       artworkPreferences = { officialSource: source };
       return structuredClone(artworkPreferences);
@@ -1096,16 +1025,11 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         return [];
       }
       return structuredClone(
-        mockArtworkGames.filter((game) =>
-          game.name.toLocaleLowerCase().includes(term),
-        ),
+        mockArtworkGames.filter((game) => game.name.toLocaleLowerCase().includes(term)),
       );
     },
 
-    async listArtwork(
-      gameId: number,
-      category: ArtworkCategory,
-    ): Promise<ArtworkAsset[]> {
+    async listArtwork(gameId: number, category: ArtworkCategory): Promise<ArtworkAsset[]> {
       await wait(MOCK_LATENCY_MS);
       if (!artworkKeyConfigured) {
         throw new Error("Add a SteamGridDB API key in Settings first.");
@@ -1125,18 +1049,22 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       }
       if (reviewMatch && (useSteam || artworkPreferences.officialSource === "steam")) {
         const { game } = mockOfficialArtwork(candidateId, title.trim());
-        return { kind: "needsMatch", candidates: [{ appId: game.id, name: game.name, score: 1, reason: "Preview match" }] };
+        return {
+          kind: "needsMatch",
+          candidates: [
+            {
+              appId: game.id,
+              name: game.name,
+              score: 1,
+              reason: "Preview match",
+            },
+          ],
+        };
       }
       const confirmedAppId = confirmedSteamMatches.get(candidateId);
-      const artwork = mockOfficialArtwork(
-        candidateId,
-        title.trim(),
-        confirmedAppId,
-      );
+      const artwork = mockOfficialArtwork(candidateId, title.trim(), confirmedAppId);
       artworkSelections = [
-        ...artworkSelections.filter(
-          (value) => value.candidateId !== candidateId,
-        ),
+        ...artworkSelections.filter((value) => value.candidateId !== candidateId),
         artwork,
       ].sort((left, right) => left.candidateId.localeCompare(right.candidateId));
       return { kind: "applied", artworks: structuredClone(artworkSelections) };
@@ -1147,29 +1075,21 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       return structuredClone(artworkSelections);
     },
 
-    async saveCandidateArtwork(
-      artwork: CandidateArtwork,
-    ): Promise<CandidateArtwork[]> {
+    async saveCandidateArtwork(artwork: CandidateArtwork): Promise<CandidateArtwork[]> {
       await wait(MOCK_LATENCY_MS);
       if (!library.candidates.some((value) => value.id === artwork.candidateId)) {
         throw new Error("The candidate is no longer in the library.");
       }
       artworkSelections = [
-        ...artworkSelections.filter(
-          (value) => value.candidateId !== artwork.candidateId,
-        ),
+        ...artworkSelections.filter((value) => value.candidateId !== artwork.candidateId),
         structuredClone(artwork),
       ].sort((left, right) => left.candidateId.localeCompare(right.candidateId));
       return structuredClone(artworkSelections);
     },
 
-    async clearCandidateArtwork(
-      candidateId: string,
-    ): Promise<CandidateArtwork[]> {
+    async clearCandidateArtwork(candidateId: string): Promise<CandidateArtwork[]> {
       await wait(MOCK_LATENCY_MS);
-      artworkSelections = artworkSelections.filter(
-        (value) => value.candidateId !== candidateId,
-      );
+      artworkSelections = artworkSelections.filter((value) => value.candidateId !== candidateId);
       return structuredClone(artworkSelections);
     },
   };

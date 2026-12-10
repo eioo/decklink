@@ -1,9 +1,4 @@
-import type {
-  Candidate,
-  CandidateStatus,
-  Engine,
-  ExecutableRole,
-} from "../types/library";
+import type { Candidate, CandidateStatus, Engine, ExecutableRole } from "../types/library";
 
 /** Neutral display copy shared by Library, import and report surfaces. */
 export const statusMeta: Record<
@@ -50,8 +45,7 @@ export const libraryStatusMeta: Record<
   conflict: {
     label: "Steam name conflict",
     tone: "text-warning",
-    description:
-      "A Steam shortcut already uses this display name; review the title before import",
+    description: "A Steam shortcut already uses this display name; review the title before import",
   },
   unavailable: {
     label: "Executable unavailable",

@@ -15,11 +15,7 @@ import { LibraryHeaderStatus } from "./LibraryHeaderStatus";
 import { LibraryToolbar } from "./LibraryToolbar";
 import { SelectionFooter } from "./SelectionFooter";
 import { hasNoSavedArtwork, isSelectable, type LibraryFilter } from "./libraryFilters";
-import {
-  buildLibraryGroups,
-  filterGroups,
-  sortGroups,
-} from "./libraryGroups";
+import { buildLibraryGroups, filterGroups, sortGroups } from "./libraryGroups";
 import { useLibraryViewPreferences } from "./libraryViewPreferences";
 import { useLibrary } from "./useLibrary";
 import { useLibrarySelection } from "./useLibrarySelection";
@@ -91,41 +87,43 @@ export function LibraryScreen({
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [missingArtwork, setMissingArtwork] = useState(false);
   const artworkUnavailable = candidateArtwork.loading || candidateArtwork.error !== null;
-  const { preferences, setView, setDensity, setSort } =
-    useLibraryViewPreferences();
+  const { preferences, setView, setDensity, setSort } = useLibraryViewPreferences();
   const [artworkConfirmation, setArtworkConfirmation] = useState(false);
   const [inspectorId, setInspectorId] = useState<string | null>(null);
   const [importCandidates, setImportCandidates] = useState<Candidate[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [showAuxiliary, setShowAuxiliary] = useState(false);
-  const [targetChoices, setTargetChoices] = useState<Record<string, string>>(
-    {},
-  );
+  const [targetChoices, setTargetChoices] = useState<Record<string, string>>({});
 
   const candidates = library?.candidates ?? noCandidates;
   const installations = library?.installations ?? noInstallations;
   const shortcutMatches = library?.shortcutMatches ?? [];
   const selectableCount = candidates.filter(isSelectable).length;
   const displayGroups = useMemo(
-    () =>
-      buildLibraryGroups(
-        installations,
-        candidates,
-        targetChoices,
-        showAuxiliary,
-      ),
+    () => buildLibraryGroups(installations, candidates, targetChoices, showAuxiliary),
     [candidates, installations, showAuxiliary, targetChoices],
   );
   const visibleGroups = useMemo(
     () =>
       sortGroups(
-        filterGroups(displayGroups, query, filter).filter(({ target }) =>
-          !missingArtwork || (!artworkUnavailable && hasNoSavedArtwork(candidateArtwork.byCandidateId.get(target.id))),
+        filterGroups(displayGroups, query, filter).filter(
+          ({ target }) =>
+            !missingArtwork ||
+            (!artworkUnavailable &&
+              hasNoSavedArtwork(candidateArtwork.byCandidateId.get(target.id))),
         ),
         preferences.sort,
       ),
-    [displayGroups, filter, preferences.sort, query, missingArtwork, artworkUnavailable, candidateArtwork.byCandidateId],
+    [
+      displayGroups,
+      filter,
+      preferences.sort,
+      query,
+      missingArtwork,
+      artworkUnavailable,
+      candidateArtwork.byCandidateId,
+    ],
   );
   const {
     selectionMode,
@@ -148,7 +146,9 @@ export function LibraryScreen({
       : displayGroups;
     return groups.map((group) => group.target);
   }, [showAuxiliary, installations, candidates, targetChoices, displayGroups]);
-  const missingArtworkTargets = allArtworkTargets.filter(({ id }) => hasNoSavedArtwork(candidateArtwork.byCandidateId.get(id)));
+  const missingArtworkTargets = allArtworkTargets.filter(({ id }) =>
+    hasNoSavedArtwork(candidateArtwork.byCandidateId.get(id)),
+  );
   const { targetError, setTargetError, changeTarget } = useLibraryTargetSave({
     candidates,
     selected,
@@ -170,8 +170,7 @@ export function LibraryScreen({
     inspectorGroup?.targets.find((target) => target.id === inspectorId) ??
     inspectorGroup?.target ??
     null;
-  const inspectorInstallationId =
-    inspectorGroup?.installation?.id ?? inspectorGroup?.id ?? null;
+  const inspectorInstallationId = inspectorGroup?.installation?.id ?? inspectorGroup?.id ?? null;
   const installationCandidates = inspectorInstallationId
     ? candidates.filter(
         (candidate) =>
@@ -180,9 +179,7 @@ export function LibraryScreen({
       )
     : [];
   const inspectorShortcutMatch = inspectorCandidate
-    ? (shortcutMatches.find(
-        (match) => match.candidateId === inspectorCandidate.id,
-      ) ?? null)
+    ? (shortcutMatches.find((match) => match.candidateId === inspectorCandidate.id) ?? null)
     : null;
 
   const warningMessage =
@@ -200,23 +197,14 @@ export function LibraryScreen({
     if (roots.length > 0) {
       void startScan();
     }
-  }, [
-    autoScan,
-    loading,
-    onAutoScanStarted,
-    roots.length,
-    rootsLoading,
-    startScan,
-  ]);
+  }, [autoScan, loading, onAutoScanStarted, roots.length, rootsLoading, startScan]);
 
   function openInspector(candidate: Candidate) {
     if (selectionMode) {
       return;
     }
     inspectorReturnFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setInspectorId(candidate.id);
   }
 
@@ -280,9 +268,7 @@ export function LibraryScreen({
     if (!targetError) {
       return;
     }
-    const group = displayGroups.find(
-      (value) => value.id === targetError.groupId,
-    );
+    const group = displayGroups.find((value) => value.id === targetError.groupId);
     if (group?.targets.some((target) => target.id === targetError.candidateId)) {
       await changeTarget(group, targetError.candidateId);
     } else {
@@ -302,63 +288,72 @@ export function LibraryScreen({
           }
         }}
       >
-      <LibraryHeader
-        gameCount={displayGroups.length}
-        scanFolderCount={roots.length}
-        selectableCount={selectableCount}
-        selectionMode={selectionMode}
-        selectionButtonRef={selectionButtonRef}
-        reviewCount={reviewTargets.length}
-        artworkLoading={candidateArtwork.loading}
-        reviewHint={reportOpen ? "Close the discovery report to review games" : selectionMode
-          ? "Review selected games before adding to Steam"
-          : "Review eligible games shown before adding to Steam"}
-        onReviewImport={() => requestImport(reviewTargets)}
-        artworkDisabled={(allArtworkTargets.length === 0 && selectedCandidates.length === 0) || loading || artworkUnavailable}
-        artworkButtonRef={artworkButtonRef}
-        onApplyArtwork={() => setArtworkConfirmation(true)}
-        scanning={scanning}
-        cancellingScan={cancellingScan}
-        status={
-          <LibraryHeaderStatus
-            message={notice}
-            warning={warningMessage}
-            scanning={scanning}
-            cancellingScan={cancellingScan}
-            progress={progress}
-            catalogStatus={catalogStatus}
-            onRetryCatalog={onRetryCatalog}
-          />
-        }
-        onToggleSelection={() =>
-          selectionMode ? cancelSelectionMode() : enterSelectionMode()
-        }
-        onRescan={() => void startScan()}
-        onCancelScan={() => void cancelScan()}
-      />
-      <LibraryToolbar
-        query={query}
-        onQueryChange={setQuery}
-        filter={filter}
-        onFilterChange={setFilter}
-        missingArtwork={missingArtwork}
-        artworkFilterUnavailable={artworkUnavailable}
-        onToggleMissingArtwork={() => setMissingArtwork((value) => !value)}
-        view={preferences.view}
-        onViewChange={setView}
-        density={preferences.density}
-        onDensityChange={setDensity}
-        sort={preferences.sort}
-        onSortChange={setSort}
-        showAuxiliary={showAuxiliary}
-        onToggleAuxiliary={() => setShowAuxiliary((value) => !value)}
-        reportOpen={reportOpen}
-        onToggleReport={() => setReportOpen((value) => !value)}
-        shownCount={visibleGroups.length}
-      />
+        <LibraryHeader
+          gameCount={displayGroups.length}
+          scanFolderCount={roots.length}
+          selectableCount={selectableCount}
+          selectionMode={selectionMode}
+          selectionButtonRef={selectionButtonRef}
+          reviewCount={reviewTargets.length}
+          artworkLoading={candidateArtwork.loading}
+          reviewHint={
+            reportOpen
+              ? "Close the discovery report to review games"
+              : selectionMode
+                ? "Review selected games before adding to Steam"
+                : "Review eligible games shown before adding to Steam"
+          }
+          onReviewImport={() => requestImport(reviewTargets)}
+          artworkDisabled={
+            (allArtworkTargets.length === 0 && selectedCandidates.length === 0) ||
+            loading ||
+            artworkUnavailable
+          }
+          artworkButtonRef={artworkButtonRef}
+          onApplyArtwork={() => setArtworkConfirmation(true)}
+          scanning={scanning}
+          cancellingScan={cancellingScan}
+          status={
+            <LibraryHeaderStatus
+              message={notice}
+              warning={warningMessage}
+              scanning={scanning}
+              cancellingScan={cancellingScan}
+              progress={progress}
+              catalogStatus={catalogStatus}
+              onRetryCatalog={onRetryCatalog}
+            />
+          }
+          onToggleSelection={() => (selectionMode ? cancelSelectionMode() : enterSelectionMode())}
+          onRescan={() => void startScan()}
+          onCancelScan={() => void cancelScan()}
+        />
+        <LibraryToolbar
+          query={query}
+          onQueryChange={setQuery}
+          filter={filter}
+          onFilterChange={setFilter}
+          missingArtwork={missingArtwork}
+          artworkFilterUnavailable={artworkUnavailable}
+          onToggleMissingArtwork={() => setMissingArtwork((value) => !value)}
+          view={preferences.view}
+          onViewChange={setView}
+          density={preferences.density}
+          onDensityChange={setDensity}
+          sort={preferences.sort}
+          onSortChange={setSort}
+          showAuxiliary={showAuxiliary}
+          onToggleAuxiliary={() => setShowAuxiliary((value) => !value)}
+          reportOpen={reportOpen}
+          onToggleReport={() => setReportOpen((value) => !value)}
+          shownCount={visibleGroups.length}
+        />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+          <div
+            ref={contentRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
+          >
             <div className="mx-auto w-full max-w-[1500px] px-4 py-5 md:px-6">
               {reportOpen ? (
                 <InstallationReport
@@ -419,7 +414,6 @@ export function LibraryScreen({
               onResetFilters={resetFilters}
             />
           ) : null}
-
         </div>
       </div>
 
@@ -454,7 +448,9 @@ export function LibraryScreen({
           selected={selectedCandidates}
           onClose={() => {
             setArtworkConfirmation(false);
-            window.requestAnimationFrame(() => artworkButtonRef.current?.focus({ preventScroll: true }));
+            window.requestAnimationFrame(() =>
+              artworkButtonRef.current?.focus({ preventScroll: true }),
+            );
           }}
           onArtworkSaved={candidateArtwork.replace}
           onSave={saveCandidate}

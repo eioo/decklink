@@ -67,9 +67,8 @@ describe("useLibrary", () => {
       result.current.markImported(new Set(["candidate-aster"]));
     });
     expect(
-      result.current.library?.candidates.find(
-        (candidate) => candidate.id === "candidate-aster",
-      )?.status,
+      result.current.library?.candidates.find((candidate) => candidate.id === "candidate-aster")
+        ?.status,
     ).toBe("in-steam");
 
     await act(async () => {
@@ -77,9 +76,8 @@ describe("useLibrary", () => {
     });
 
     expect(
-      result.current.library?.candidates.find(
-        (candidate) => candidate.id === "candidate-aster",
-      )?.status,
+      result.current.library?.candidates.find((candidate) => candidate.id === "candidate-aster")
+        ?.status,
     ).toBe("in-steam");
   });
 
@@ -105,9 +103,7 @@ describe("useLibrary", () => {
     await waitFor(() => expect(listLibrary).toHaveBeenCalledTimes(2));
     expect(result.current.library?.target.confirmed).toBe(true);
     expect(result.current.library?.shortcuts).toEqual(initial.shortcuts);
-    expect(result.current.library?.shortcutMatches).toEqual(
-      initial.shortcutMatches,
-    );
+    expect(result.current.library?.shortcutMatches).toEqual(initial.shortcutMatches);
   });
 
   it("keeps the scan poll cadence across status updates", async () => {

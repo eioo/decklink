@@ -6,11 +6,7 @@ import type { Candidate } from "../../types/library";
 import { LibraryCard } from "./LibraryCard";
 import { LibraryRow } from "./LibraryRow";
 import type { LibraryGroup } from "./libraryGroups";
-import {
-  densityCardWidth,
-  type LibraryDensity,
-  type LibraryView,
-} from "./libraryViewPreferences";
+import { densityCardWidth, type LibraryDensity, type LibraryView } from "./libraryViewPreferences";
 
 type LibraryShelfProps = {
   loading: boolean;
@@ -106,7 +102,10 @@ export function LibraryShelf({
                 </Button>
               ) : null}
               {onOpenSettings ? (
-                <Button variant={rootsCount === 0 ? "primary" : "secondary"} onClick={onOpenSettings}>
+                <Button
+                  variant={rootsCount === 0 ? "primary" : "secondary"}
+                  onClick={onOpenSettings}
+                >
                   <Icon name="settings" className="size-[18px]" />
                   Open Settings
                 </Button>

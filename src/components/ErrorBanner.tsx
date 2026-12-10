@@ -26,9 +26,7 @@ export function ErrorBanner({
       >
         <Icon name="warning" className="mt-0.5 size-[18px] shrink-0 text-danger" />
         <div className="min-w-0 flex-1">
-          {title ? (
-            <p className="text-[11px] font-medium text-fg">{title}</p>
-          ) : null}
+          {title ? <p className="text-[11px] font-medium text-fg">{title}</p> : null}
           <p className="text-[11px] leading-relaxed text-fg-muted">{message}</p>
         </div>
         {onRetry ? (
@@ -47,9 +45,7 @@ export function ErrorBanner({
     >
       <Icon name="warning" className="mt-0.5 size-[18px] shrink-0 text-danger" />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium text-fg">
-          {title ?? "Something went wrong"}
-        </p>
+        <p className="text-[13px] font-medium text-fg">{title ?? "Something went wrong"}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">{message}</p>
       </div>
       {onRetry ? (

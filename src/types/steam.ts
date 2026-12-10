@@ -31,11 +31,7 @@ export type CompatibilityTool = {
   label: string;
 };
 
-export type SteamIntegrationMode =
-  | "live"
-  | "runningDisconnected"
-  | "offline"
-  | "incompatible";
+export type SteamIntegrationMode = "live" | "runningDisconnected" | "offline" | "incompatible";
 
 export type SteamCapabilities = {
   listShortcuts: boolean;
@@ -138,12 +134,7 @@ export type SkipReason =
   | "app_id_collision"
   | "duplicate_in_plan";
 
-export type ImportStatus =
-  | "prepared"
-  | "committed"
-  | "failed"
-  | "needs_recovery"
-  | "restored";
+export type ImportStatus = "prepared" | "committed" | "failed" | "needs_recovery" | "restored";
 
 export type OfflineSkippedShortcut = {
   name: string;
@@ -242,14 +233,7 @@ export type SteamResolution =
   | {
       kind: "matched";
       candidate: SteamCandidate;
-      method:
-        | "explicit"
-        | "override"
-        | "exact"
-        | "normalized"
-        | "compact"
-        | "relaxed"
-        | "fuzzy";
+      method: "explicit" | "override" | "exact" | "normalized" | "compact" | "relaxed" | "fuzzy";
     }
   | { kind: "ambiguous"; candidates: SteamCandidate[] }
   | { kind: "notFound"; candidates: SteamCandidate[] }

@@ -30,9 +30,7 @@ describe("InstallationDecision", () => {
     await user.click(screen.getByRole("button", { name: "Save decisions" }));
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Enter a numeric local App ID.",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a numeric local App ID.");
   });
 
   it("shows the message from an object-shaped save failure", async () => {
@@ -44,8 +42,6 @@ describe("InstallationDecision", () => {
 
     await user.click(screen.getByRole("button", { name: "Save decisions" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Steam is read-only",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Steam is read-only");
   });
 });

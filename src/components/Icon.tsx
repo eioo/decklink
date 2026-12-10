@@ -88,18 +88,9 @@ type IconProps = {
   strokeWidth?: number;
 };
 
-export function Icon({
-  name,
-  className = "size-5",
-  strokeWidth = 1.8,
-}: IconProps) {
+export function Icon({ name, className = "size-5", strokeWidth = 1.8 }: IconProps) {
   const Glyph = icons[name];
   return (
-    <Glyph
-      aria-hidden="true"
-      className={className}
-      strokeWidth={strokeWidth}
-      absoluteStrokeWidth
-    />
+    <Glyph aria-hidden="true" className={className} strokeWidth={strokeWidth} absoluteStrokeWidth />
   );
 }

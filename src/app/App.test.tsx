@@ -67,23 +67,15 @@ describe("App", () => {
     );
 
     expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
-    expect(
-      screen.getByText("Reading the cached catalog"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText("Continue without catalog"),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("dialog", { name: /Steam catalog/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText("Reading the cached catalog")).toBeInTheDocument();
+    expect(screen.queryByText("Continue without catalog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /Steam catalog/ })).not.toBeInTheDocument();
 
     await act(async () => {
       resolveStatus(readyStatus);
     });
     await waitFor(() =>
-      expect(
-        screen.queryByText("Reading the cached catalog"),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByText("Reading the cached catalog")).not.toBeInTheDocument(),
     );
   });
 
@@ -101,9 +93,7 @@ describe("App", () => {
     const header = screen.getByRole("heading", { name: "Library" }).closest("header")!;
     expect(await within(header).findByText("Downloading Steam catalog")).toBeVisible();
     expect(within(header).getByText("50%")).toBeVisible();
-    expect(
-      screen.queryByText("Continue without catalog"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Continue without catalog")).not.toBeInTheDocument();
   });
 
   it("keeps the library usable and offers Retry when the catalog update fails", async () => {
@@ -128,12 +118,8 @@ describe("App", () => {
 
     expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
     expect(await screen.findByText("Catalog update failed")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Retry catalog" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText("Continue without catalog"),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry catalog" })).toBeInTheDocument();
+    expect(screen.queryByText("Continue without catalog")).not.toBeInTheDocument();
   });
 
   it("navigates between the library and settings", async () => {
@@ -149,9 +135,7 @@ describe("App", () => {
     expect(await screen.findByText("Fixture Player")).toBeInTheDocument();
     expect(screen.getByText("3 existing shortcuts")).toBeInTheDocument();
     expect(screen.getByText("Live + offline")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Live import uses the running Steam client/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Live import uses the running Steam client/)).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: "Library" }));
     expect(await screen.findByRole("article", { name: "Aster" })).toBeInTheDocument();
@@ -179,9 +163,7 @@ describe("App", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
 
     await user.click(within(nav).getByRole("button", { name: "Settings" }));
-    expect(
-      await screen.findByText(/No folders approved yet/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/No folders approved yet/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add folder" }));
     await waitFor(() => expect(addScanRoot).toHaveBeenCalledWith("/home/deck/Games"));
@@ -192,9 +174,7 @@ describe("App", () => {
     expect(listScanRoots).toHaveBeenCalledTimes(1);
 
     await user.click(within(nav).getByRole("button", { name: "Settings" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Remove /home/deck/Games" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Remove /home/deck/Games" }));
     await waitFor(() => expect(removeScanRoot).toHaveBeenCalledWith("/games"));
 
     await user.click(within(nav).getByRole("button", { name: "Library" }));
@@ -227,17 +207,11 @@ describe("App", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
 
     await user.click(within(nav).getByRole("button", { name: "Settings" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Refresh now" }),
-    );
-    await waitFor(() =>
-      expect(steamCatalogRefresh).toHaveBeenCalledWith(true),
-    );
+    await user.click(await screen.findByRole("button", { name: "Refresh now" }));
+    await waitFor(() => expect(steamCatalogRefresh).toHaveBeenCalledWith(true));
     expect(await screen.findByText("Network unavailable")).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: "Library" }));
-    expect(
-      await screen.findByText("Catalog update failed"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Catalog update failed")).toBeInTheDocument();
   });
 });

@@ -38,9 +38,7 @@ export function useLibraryTargetSave({
   const [targetError, setTargetError] = useState<FailedTargetSave | null>(null);
 
   async function changeTarget(group: LibraryGroup, candidateId: string) {
-    const target = group.targets.find(
-      (candidate) => candidate.id === candidateId,
-    );
+    const target = group.targets.find((candidate) => candidate.id === candidateId);
     if (!target) {
       return;
     }
@@ -50,8 +48,7 @@ export function useLibraryTargetSave({
     const previousTargetSelected = selected.has(previousTargetId);
     const targetWasSelected = selected.has(target.id);
     const inspectorWasHere =
-      inspectorId !== null &&
-      group.targets.some((candidate) => candidate.id === inspectorId);
+      inspectorId !== null && group.targets.some((candidate) => candidate.id === inspectorId);
 
     setTargetChoices((previous) => ({
       ...previous,
@@ -97,10 +94,7 @@ export function useLibraryTargetSave({
         },
         alternativeTargetIds: installationTargets
           .filter(
-            (candidate) =>
-              candidate.id !== target.id &&
-              !candidate.auxiliary &&
-              !candidate.ignored,
+            (candidate) => candidate.id !== target.id && !candidate.auxiliary && !candidate.ignored,
           )
           .map((candidate) => candidate.id),
         ignoredTargetIds: installationTargets
@@ -141,10 +135,7 @@ export function useLibraryTargetSave({
         return next;
       });
       setTargetError({
-        message: errorMessage(
-          caught,
-          "Could not save the selected launch target.",
-        ),
+        message: errorMessage(caught, "Could not save the selected launch target."),
         groupId: group.id,
         candidateId,
       });

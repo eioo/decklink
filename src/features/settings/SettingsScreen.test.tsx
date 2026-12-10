@@ -39,13 +39,7 @@ const appInfo = {
   steamWritesEnabled: true,
 };
 
-function SettingsScreen({
-  appInfo: info,
-  api,
-}: {
-  appInfo: typeof appInfo;
-  api: DeckLinkApi;
-}) {
+function SettingsScreen({ appInfo: info, api }: { appInfo: typeof appInfo; api: DeckLinkApi }) {
   const scanRoots = useScanRoots(api);
   const catalog = useCatalogBootstrap(api);
   return (
@@ -65,9 +59,7 @@ describe("SettingsScreen", () => {
 
     expect(await screen.findByText("Fixture Player")).toBeInTheDocument();
     expect(screen.getByText("Native Steam")).toBeInTheDocument();
-    expect(
-      screen.getByText("/home/deck/.local/share/Steam"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("/home/deck/.local/share/Steam")).toBeInTheDocument();
     expect(screen.getByText("3 existing shortcuts")).toBeInTheDocument();
     expect(screen.getByText("Detection warning")).toBeInTheDocument();
   });
@@ -113,9 +105,7 @@ describe("SettingsScreen", () => {
     );
 
     await screen.findByText("Fixture Player");
-    await user.click(
-      screen.getByRole("button", { name: "Use this account" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Use this account" }));
 
     await waitFor(() =>
       expect(setSteamTarget).toHaveBeenCalledWith({
@@ -124,9 +114,7 @@ describe("SettingsScreen", () => {
       }),
     );
     expect(await screen.findByText("Selected target")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Use this account" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use this account" })).not.toBeInTheDocument();
   });
 
   it("shows a readable empty state when no installation is found", async () => {
@@ -141,9 +129,7 @@ describe("SettingsScreen", () => {
       />,
     );
 
-    expect(
-      await screen.findByText(/No Steam installation found/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/No Steam installation found/)).toBeInTheDocument();
   });
 
   it("reports corrupt shortcut files on the affected account", async () => {
@@ -172,9 +158,7 @@ describe("SettingsScreen", () => {
       />,
     );
 
-    expect(
-      await screen.findByText(/Shortcuts unreadable/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Shortcuts unreadable/)).toBeInTheDocument();
     expect(screen.getByText("Flatpak Steam")).toBeInTheDocument();
   });
 
@@ -194,14 +178,10 @@ describe("SettingsScreen", () => {
     );
 
     expect(await screen.findByText("/home/deck/Games")).toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", { name: "Remove /home/deck/Games" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Remove /home/deck/Games" }));
 
     await waitFor(() => expect(removeScanRoot).toHaveBeenCalledWith("/games"));
-    expect(
-      await screen.findByText(/No folders approved yet/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/No folders approved yet/)).toBeInTheDocument();
   });
 
   it("shows a detection error and retries", async () => {
@@ -211,18 +191,12 @@ describe("SettingsScreen", () => {
       .mockRejectedValueOnce(new Error("Home directory unavailable"))
       .mockResolvedValue({ installations: [], selected: null, warnings: [] });
 
-    render(
-      <SettingsScreen appInfo={appInfo} api={apiWith(listSteamTargets)} />,
-    );
+    render(<SettingsScreen appInfo={appInfo} api={apiWith(listSteamTargets)} />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Home directory unavailable",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Home directory unavailable");
 
     await user.click(screen.getByRole("button", { name: "Refresh" }));
-    expect(
-      await screen.findByText(/No Steam installation found/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/No Steam installation found/)).toBeInTheDocument();
     expect(listSteamTargets).toHaveBeenCalledTimes(2);
   });
 
@@ -232,20 +206,13 @@ describe("SettingsScreen", () => {
       officialSource: source,
     }));
 
-    render(
-      <SettingsScreen
-        appInfo={appInfo}
-        api={createTestApi({ setOfficialArtworkSource })}
-      />,
-    );
+    render(<SettingsScreen appInfo={appInfo} api={createTestApi({ setOfficialArtworkSource })} />);
 
     const source = await screen.findByLabelText("Official artwork source");
     expect(source).toHaveValue("steam");
     await user.selectOptions(source, "steamgriddb");
 
-    await waitFor(() =>
-      expect(setOfficialArtworkSource).toHaveBeenCalledWith("steamgriddb"),
-    );
+    await waitFor(() => expect(setOfficialArtworkSource).toHaveBeenCalledWith("steamgriddb"));
     expect(source).toHaveValue("steamgriddb");
   });
 
@@ -264,10 +231,7 @@ describe("SettingsScreen", () => {
     }));
 
     render(
-      <SettingsScreen
-        appInfo={appInfo}
-        api={createTestApi({ steamCatalogRefresh: refresh })}
-      />,
+      <SettingsScreen appInfo={appInfo} api={createTestApi({ steamCatalogRefresh: refresh })} />,
     );
 
     expect(await screen.findByText(/250,000 Steam games/)).toBeInTheDocument();
@@ -288,12 +252,8 @@ describe("SettingsScreen", () => {
       />,
     );
 
-    expect(
-      await screen.findByText("Saved in an owner-only local file"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/not encrypted at rest/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Saved in an owner-only local file")).toBeInTheDocument();
+    expect(screen.getByText(/not encrypted at rest/)).toBeInTheDocument();
   });
 
   it("lists offline import backups and restores one after confirmation", async () => {
@@ -301,8 +261,7 @@ describe("SettingsScreen", () => {
     const restoreImportBackup = vi.fn(async (backupId: string) => ({
       id: backupId,
       createdAtMs: Date.UTC(2026, 0, 2, 3, 4),
-      targetPath:
-        "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+      targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
       status: "restored" as const,
       hasOriginal: true,
     }));
@@ -316,8 +275,7 @@ describe("SettingsScreen", () => {
               {
                 id: "backup-1",
                 createdAtMs: Date.UTC(2026, 0, 2, 3, 4),
-                targetPath:
-                  "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+                targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
                 status: "committed",
                 hasOriginal: true,
               },
@@ -331,14 +289,10 @@ describe("SettingsScreen", () => {
 
     expect(await screen.findByText("Committed")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Restore" }));
-    expect(
-      screen.getByText("Replace current shortcuts?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Replace current shortcuts?")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Restore" }));
-    await waitFor(() =>
-      expect(restoreImportBackup).toHaveBeenCalledWith("backup-1", true),
-    );
+    await waitFor(() => expect(restoreImportBackup).toHaveBeenCalledWith("backup-1", true));
     expect(await screen.findByText("Backup restored.")).toBeInTheDocument();
   });
 
@@ -360,26 +314,16 @@ describe("SettingsScreen", () => {
       />,
     );
 
-    expect(
-      await screen.findByText("Damaged import backup: damaged-1"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/The import journal is malformed/),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Restore" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/No import backups yet/),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText("Damaged import backup: damaged-1")).toBeInTheDocument();
+    expect(screen.getByText(/The import journal is malformed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/No import backups yet/)).not.toBeInTheDocument();
   });
 
   it("shows an empty backup state", async () => {
     render(<SettingsScreen appInfo={appInfo} api={createTestApi()} />);
 
-    expect(
-      await screen.findByText(/No import backups yet/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/No import backups yet/)).toBeInTheDocument();
   });
 
   it("saves and clears a persistent SteamGridDB key", async () => {
@@ -412,19 +356,13 @@ describe("SettingsScreen", () => {
     await user.click(screen.getByRole("button", { name: "Save key" }));
 
     await waitFor(() => {
-      expect(setArtworkKey).toHaveBeenCalledWith(
-        "0123456789abcdef0123456789abcdef",
-      );
+      expect(setArtworkKey).toHaveBeenCalledWith("0123456789abcdef0123456789abcdef");
     });
-    expect(
-      await screen.findByText("Saved in the system keyring"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Saved in the system keyring")).toBeInTheDocument();
     expect(screen.getByText("System keyring")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Clear key" }));
     await waitFor(() => expect(clearArtworkKey).toHaveBeenCalled());
-    expect(
-      await screen.findByText("SteamGridDB key cleared."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("SteamGridDB key cleared.")).toBeInTheDocument();
   });
 });

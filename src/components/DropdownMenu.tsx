@@ -87,11 +87,15 @@ export function DropdownMenu({
   }
 
   return (
-    <div ref={containerRef} className={`relative ${className}`} onBlur={(event) => {
-      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
-        setOpen(false);
-      }
-    }}>
+    <div
+      ref={containerRef}
+      className={`relative ${className}`}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+        }
+      }}
+    >
       <Button
         ref={triggerRef}
         variant={variant}
@@ -144,7 +148,13 @@ export function DropdownMenu({
           }}
         >
           {description ? (
-            <p id={descriptionId} role="presentation" className="mx-2.5 border-b border-line-subtle py-2 text-xs text-fg-muted">{description}</p>
+            <p
+              id={descriptionId}
+              role="presentation"
+              className="mx-2.5 border-b border-line-subtle py-2 text-xs text-fg-muted"
+            >
+              {description}
+            </p>
           ) : null}
           {items.map((item) => (
             <button
@@ -162,15 +172,15 @@ export function DropdownMenu({
               className="flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] text-fg outline-offset-[-2px] hover:bg-surface focus-visible:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
             >
               {item.icon ? (
-                <Icon
-                  name={item.icon}
-                  className="size-[18px] shrink-0 text-fg-faint"
-                />
+                <Icon name={item.icon} className="size-[18px] shrink-0 text-fg-faint" />
               ) : null}
               <span className="min-w-0 flex-1">
                 <span className="block">{item.label}</span>
                 {item.detail ? (
-                  <span id={`${menuId}-${item.id}`} className="mt-0.5 block text-[11px] text-fg-muted">
+                  <span
+                    id={`${menuId}-${item.id}`}
+                    className="mt-0.5 block text-[11px] text-fg-muted"
+                  >
                     {item.detail}
                   </span>
                 ) : null}

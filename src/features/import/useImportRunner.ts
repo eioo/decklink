@@ -87,9 +87,7 @@ export function useImportRunner({
         .map(([id]) => id),
     [outcomes],
   );
-  const hasCompleted = Object.values(outcomes).some(
-    (outcome) => outcome.state !== "importing",
-  );
+  const hasCompleted = Object.values(outcomes).some((outcome) => outcome.state !== "importing");
   const readyToImport =
     (canCreate || (canPlanOffline && offlinePlan !== null)) &&
     !checking &&
@@ -100,16 +98,12 @@ export function useImportRunner({
     let changesFields = false;
     if (reviewMode === "live" || reviewMode === "offline") {
       for (const item of items) {
-        const shortcut =
-          item.duplicate?.kind === "executable"
-            ? item.duplicate.shortcut
-            : null;
+        const shortcut = item.duplicate?.kind === "executable" ? item.duplicate.shortcut : null;
         if (!shortcut) {
           continue;
         }
         const needsFieldUpdate = shortcutNeedsUpdate(item.candidate, shortcut);
-        const hasArtwork =
-          item.artwork !== undefined && item.artwork.choices.length > 0;
+        const hasArtwork = item.artwork !== undefined && item.artwork.choices.length > 0;
         const state = outcomes[item.candidate.id]?.state;
         if (
           (!needsFieldUpdate && !hasArtwork) ||
@@ -241,9 +235,7 @@ export function useImportRunner({
     ) {
       let artworkVerified: boolean;
       try {
-        const artwork = await limitArtwork(() =>
-          api.applyLiveArtwork(id, appId, true),
-        );
+        const artwork = await limitArtwork(() => api.applyLiveArtwork(id, appId, true));
         artworkVerified = artwork.verified;
         if (artwork.applied.length > 0) {
           artworkApplied += 1;
@@ -257,9 +249,7 @@ export function useImportRunner({
         }
       } catch (caught) {
         artworkVerified = false;
-        itemWarnings.push(
-          errorMessage(caught, "Artwork could not be applied."),
-        );
+        itemWarnings.push(errorMessage(caught, "Artwork could not be applied."));
       }
 
       if (shortcutVerified && artworkVerified && itemWarnings.length === 0) {
@@ -296,10 +286,7 @@ export function useImportRunner({
       }));
 
       try {
-        const result = await api.createLiveShortcut(
-          importDraft(candidate),
-          true,
-        );
+        const result = await api.createLiveShortcut(importDraft(candidate), true);
         imported.push(id);
         const itemWarnings = [...result.warnings];
         if (!result.verified && itemWarnings.length === 0) {
@@ -308,14 +295,7 @@ export function useImportRunner({
 
         if (item.artwork && item.artwork.choices.length > 0) {
           artworkGames += 1;
-          artworkTasks.push(
-            applyArtworkAndFinish(
-              id,
-              result.appId,
-              itemWarnings,
-              result.verified,
-            ),
-          );
+          artworkTasks.push(applyArtworkAndFinish(id, result.appId, itemWarnings, result.verified));
         } else {
           finishWithoutArtwork(id, result.appId, itemWarnings, result.verified);
         }
@@ -375,13 +355,8 @@ export function useImportRunner({
 
     const updatesFields = targetIds.some((id) => {
       const item = items.find((value) => value.candidate.id === id);
-      const shortcut =
-        item?.duplicate?.kind === "executable"
-          ? item.duplicate.shortcut
-          : null;
-      return item && shortcut
-        ? shortcutNeedsUpdate(item.candidate, shortcut)
-        : false;
+      const shortcut = item?.duplicate?.kind === "executable" ? item.duplicate.shortcut : null;
+      return item && shortcut ? shortcutNeedsUpdate(item.candidate, shortcut) : false;
     });
     const artworkTotal = targetIds.filter((id) => {
       const item = items.find((value) => value.candidate.id === id);
@@ -407,10 +382,7 @@ export function useImportRunner({
     // remain consistent. Artwork is applied to the same entry afterwards.
     for (const id of targetIds) {
       const item = items.find((value) => value.candidate.id === id);
-      const shortcut =
-        item?.duplicate?.kind === "executable"
-          ? item.duplicate.shortcut
-          : null;
+      const shortcut = item?.duplicate?.kind === "executable" ? item.duplicate.shortcut : null;
       if (!item || !shortcut) {
         failed += 1;
         setOutcomes((previous) => ({
@@ -425,8 +397,7 @@ export function useImportRunner({
       }
 
       const needsFieldUpdate = shortcutNeedsUpdate(item.candidate, shortcut);
-      const hasArtwork =
-        item.artwork !== undefined && item.artwork.choices.length > 0;
+      const hasArtwork = item.artwork !== undefined && item.artwork.choices.length > 0;
       setOutcomes((previous) => ({
         ...previous,
         [id]: { state: "updating", fields: needsFieldUpdate },
@@ -465,11 +436,7 @@ export function useImportRunner({
       let artworkUpdated = false;
       if (hasArtwork) {
         try {
-          const artwork = await api.applyLiveArtwork(
-            item.candidate.id,
-            appId,
-            true,
-          );
+          const artwork = await api.applyLiveArtwork(item.candidate.id, appId, true);
           artworkUpdated = artwork.applied.length > 0;
           if (artworkUpdated) {
             artworkApplied += 1;
@@ -481,9 +448,7 @@ export function useImportRunner({
             itemWarnings.push(`${failure.category} artwork: ${failure.message}`);
           }
         } catch (caught) {
-          itemWarnings.push(
-            errorMessage(caught, "Artwork could not be updated."),
-          );
+          itemWarnings.push(errorMessage(caught, "Artwork could not be updated."));
         }
       }
 
@@ -494,8 +459,7 @@ export function useImportRunner({
             ...previous,
             [id]: {
               state: "artworkFailed",
-              message:
-                itemWarnings.join(" ") || "Steam did not apply any artwork.",
+              message: itemWarnings.join(" ") || "Steam did not apply any artwork.",
             },
           }));
         } else {

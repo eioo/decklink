@@ -5,16 +5,8 @@ import { executableKey } from "../../lib/identity";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
-import type {
-  LiveShortcut,
-  OfflineImportPlan,
-  SteamLiveStatus,
-} from "../../types/steam";
-import {
-  duplicateFor,
-  offlineDuplicateFor,
-  type Duplicate,
-} from "./duplicates";
+import type { LiveShortcut, OfflineImportPlan, SteamLiveStatus } from "../../types/steam";
+import { duplicateFor, offlineDuplicateFor, type Duplicate } from "./duplicates";
 import { importDraft } from "./draft";
 
 export type ReviewMode = "live" | "offline" | "unavailable";
@@ -31,11 +23,7 @@ type UseImportReviewArgs = {
   artworkByCandidateId: ReadonlyMap<string, CandidateArtwork>;
 };
 
-export function useImportReview({
-  api,
-  candidates,
-  artworkByCandidateId,
-}: UseImportReviewArgs) {
+export function useImportReview({ api, candidates, artworkByCandidateId }: UseImportReviewArgs) {
   const [status, setStatus] = useState<SteamLiveStatus | null>(null);
   const [shortcuts, setShortcuts] = useState<LiveShortcut[]>([]);
   const [offlinePlan, setOfflinePlan] = useState<OfflineImportPlan | null>(null);
@@ -54,30 +42,20 @@ export function useImportReview({
     status?.mode === "live" &&
     capabilities?.addShortcut === true &&
     capabilities.updateShortcut === true;
-  const canPlanOffline =
-    status?.mode === "offline" && status.steamRunning === false;
+  const canPlanOffline = status?.mode === "offline" && status.steamRunning === false;
   const canUpdateArtwork =
     (status?.mode === "live" &&
       capabilities?.setArtwork === true &&
       capabilities.removeArtwork === true) ||
     canPlanOffline;
   const canUpdateShortcut =
-    (status?.mode === "live" && capabilities?.updateShortcut === true) ||
-    canPlanOffline;
+    (status?.mode === "live" && capabilities?.updateShortcut === true) || canPlanOffline;
   const canCloseSteamForImport =
     status?.mode === "runningDisconnected" && status.steamRunning === true;
-  const reviewMode: ReviewMode = canCreate
-    ? "live"
-    : canPlanOffline
-      ? "offline"
-      : "unavailable";
+  const reviewMode: ReviewMode = canCreate ? "live" : canPlanOffline ? "offline" : "unavailable";
   const offlinePlannedIds = useMemo(
     () =>
-      new Set(
-        (offlinePlan?.shortcuts ?? []).map((shortcut) =>
-          executableKey(shortcut.executable),
-        ),
-      ),
+      new Set((offlinePlan?.shortcuts ?? []).map((shortcut) => executableKey(shortcut.executable))),
     [offlinePlan],
   );
   const items = useMemo<ReviewItem[]>(
@@ -86,21 +64,11 @@ export function useImportReview({
         candidate,
         duplicate:
           reviewMode === "offline"
-            ? offlineDuplicateFor(
-                candidate,
-                offlinePlan?.skipped ?? [],
-                offlinePlan?.updates ?? [],
-              )
+            ? offlineDuplicateFor(candidate, offlinePlan?.skipped ?? [], offlinePlan?.updates ?? [])
             : duplicateFor(candidate, shortcuts),
         artwork: artworkByCandidateId.get(candidate.id),
       })),
-    [
-      reviewCandidates,
-      reviewMode,
-      offlinePlan,
-      shortcuts,
-      artworkByCandidateId,
-    ],
+    [reviewCandidates, reviewMode, offlinePlan, shortcuts, artworkByCandidateId],
   );
   const readyIds = useMemo(
     () =>
@@ -147,8 +115,7 @@ export function useImportReview({
             reviewCandidates.map((candidate) =>
               importDraft(
                 candidate,
-                (artworkByCandidateId.get(candidate.id)?.choices.length ?? 0) >
-                  0,
+                (artworkByCandidateId.get(candidate.id)?.choices.length ?? 0) > 0,
               ),
             ),
           );
@@ -197,7 +164,7 @@ export function useImportReview({
     // loadReview resets the initial check state before its first await; on
     // mount those values are already the defaults, matching the original
     // dialog effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // oxlint-disable-next-line react/set-state-in-effect
     void loadReview();
   }, [loadReview]);
 

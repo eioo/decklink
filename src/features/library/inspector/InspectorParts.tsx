@@ -55,22 +55,13 @@ export function InspectorSection({
   );
 }
 
-export function ConfidenceLine({
-  label,
-  value,
-}: {
-  label: string;
-  value: Confidence | undefined;
-}) {
+export function ConfidenceLine({ label, value }: { label: string; value: Confidence | undefined }) {
   if (!value) {
     return null;
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-[11px] text-fg-muted">
-      <span
-        aria-hidden="true"
-        className={`size-1.5 rounded-full ${confidenceTone[value]}`}
-      />
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${confidenceTone[value]}`} />
       {label}: {value}
     </span>
   );

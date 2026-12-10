@@ -3,6 +3,7 @@
 See the [brand guidelines](brand/GUIDELINES.md) for logo selection, clear space and usage.
 
 ## Assets
+
 - `logos/`: horizontal and stacked lockups; dark-background, light-background, white and black variants, SVG and PNG.
 - `symbols/`: standalone Orbit Refined marks, including the unchanged original SVG.
 - `app-icons/`: transparent and rounded-tile icons, PNG sizes 16–1024, plus ICO and ICNS.

@@ -70,18 +70,16 @@ describe("library filtering", () => {
   it("filters the production group view by status and query", () => {
     const groups = buildLibraryGroups([], candidates, {}, false);
 
-    expect(filterGroups(groups, "", "new").map((group) => group.title)).toEqual([
-      "Ünïcode Quest",
+    expect(filterGroups(groups, "", "new").map((group) => group.title)).toEqual(["Ünïcode Quest"]);
+    expect(filterGroups(groups, "", "in-steam").map((group) => group.title)).toEqual([
+      "Already Installed",
     ]);
-    expect(
-      filterGroups(groups, "", "in-steam").map((group) => group.title),
-    ).toEqual(["Already Installed"]);
-    expect(
-      filterGroups(groups, "", "conflict").map((group) => group.title),
-    ).toEqual(["Needs Review"]);
-    expect(
-      filterGroups(groups, "installed", "all").map((group) => group.title),
-    ).toEqual(["Already Installed"]);
+    expect(filterGroups(groups, "", "conflict").map((group) => group.title)).toEqual([
+      "Needs Review",
+    ]);
+    expect(filterGroups(groups, "installed", "all").map((group) => group.title)).toEqual([
+      "Already Installed",
+    ]);
     expect(filterGroups(groups, "ünïcode", "all")).toHaveLength(1);
   });
 });

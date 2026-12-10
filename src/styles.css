@@ -1,8 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans:
-    system-ui, "Noto Sans", "Cantarell", "Segoe UI", ui-sans-serif, sans-serif;
+  --font-sans: system-ui, "Noto Sans", "Cantarell", "Segoe UI", ui-sans-serif, sans-serif;
 
   /* Orbit dark blue-neutral surfaces. */
   --color-window: #0d1117;
@@ -150,6 +149,11 @@
 }
 
 @keyframes name-update-highlight {
-  0%, 20% { opacity: 1; }
-  100% { opacity: 0; }
+  0%,
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }

@@ -23,9 +23,7 @@ export function formatBatchSummary({
   warnings = 0,
   failed = 0,
 }: BatchSummaryInput): string {
-  const count = includeTotal
-    ? `${completed} of ${gameCount(total)}`
-    : gameCount(completed);
+  const count = includeTotal ? `${completed} of ${gameCount(total)}` : gameCount(completed);
   const parts = [`${action} ${count}.`, ...extra];
   if (warnings > 0) {
     parts.push(`${warnings} with warnings.`);

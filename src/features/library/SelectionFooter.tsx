@@ -53,8 +53,7 @@ export function SelectionFooter({
           <div className="flex w-full flex-wrap items-center gap-x-2 text-xs text-warning">
             <Icon name="warning" className="size-[18px] shrink-0" />
             <span role="status">
-              {hiddenCount} selected {hiddenCount === 1 ? "game is" : "games are"}{" "}
-              hidden by filters
+              {hiddenCount} selected {hiddenCount === 1 ? "game is" : "games are"} hidden by filters
             </span>
             <Button variant="ghost" size="sm" className="min-h-10" onClick={onResetFilters}>
               Show all

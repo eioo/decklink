@@ -15,8 +15,7 @@ export function useCandidateArtwork(api: DeckLinkApi) {
   const artwork = resource.data ?? noArtwork;
 
   const byCandidateId = useMemo(
-    () =>
-      new Map(artwork.map((value) => [value.candidateId, value] as const)),
+    () => new Map(artwork.map((value) => [value.candidateId, value] as const)),
     [artwork],
   );
 

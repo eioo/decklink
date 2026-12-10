@@ -21,10 +21,7 @@ export function isSelectable(candidate: Candidate): boolean {
   return candidate.status === "discovered";
 }
 
-export function matchesLibraryFilter(
-  candidate: Candidate,
-  filter: LibraryFilter,
-): boolean {
+export function matchesLibraryFilter(candidate: Candidate, filter: LibraryFilter): boolean {
   switch (filter) {
     case "all":
       return true;
@@ -36,10 +33,7 @@ export function matchesLibraryFilter(
 }
 
 /** `needle` must already be trimmed and lower-cased. */
-export function matchesCandidateQuery(
-  candidate: Candidate,
-  needle: string,
-): boolean {
+export function matchesCandidateQuery(candidate: Candidate, needle: string): boolean {
   return (
     candidate.title.toLocaleLowerCase().includes(needle) ||
     candidate.executable.toLocaleLowerCase().includes(needle) ||
@@ -47,10 +41,7 @@ export function matchesCandidateQuery(
   );
 }
 
-export function toggleSelection(
-  selected: ReadonlySet<string>,
-  candidate: Candidate,
-): Set<string> {
+export function toggleSelection(selected: ReadonlySet<string>, candidate: Candidate): Set<string> {
   const next = new Set(selected);
   if (!isSelectable(candidate)) {
     return next;

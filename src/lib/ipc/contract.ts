@@ -52,10 +52,7 @@ export type DeckLinkApi = {
   closeSteam(confirm: boolean): Promise<SteamLifecycleOutcome>;
   launchSteam(confirm: boolean): Promise<void>;
   listLiveShortcuts(): Promise<LiveShortcutList>;
-  createLiveShortcut(
-    draft: ShortcutDraft,
-    confirm: boolean,
-  ): Promise<LiveShortcutWriteResult>;
+  createLiveShortcut(draft: ShortcutDraft, confirm: boolean): Promise<LiveShortcutWriteResult>;
   updateLiveShortcut(
     update: LiveShortcutUpdate,
     confirm: boolean,
@@ -65,25 +62,14 @@ export type DeckLinkApi = {
     appId: number,
     confirm: boolean,
   ): Promise<LiveArtworkResult>;
-  planOfflineImport(
-    drafts: ShortcutDraft[],
-  ): Promise<OfflineImportPlan>;
-  applyOfflineImport(
-    plan: OfflineImportPlan,
-    confirm: boolean,
-  ): Promise<OfflineImportOutcome>;
+  planOfflineImport(drafts: ShortcutDraft[]): Promise<OfflineImportPlan>;
+  applyOfflineImport(plan: OfflineImportPlan, confirm: boolean): Promise<OfflineImportOutcome>;
   listImportBackups(): Promise<ImportBackupList>;
-  restoreImportBackup(
-    backupId: string,
-    confirm: boolean,
-  ): Promise<ImportBackupSummary>;
+  restoreImportBackup(backupId: string, confirm: boolean): Promise<ImportBackupSummary>;
   listCompatibilityTools(): Promise<CompatibilityTool[]>;
   steamCatalogStatus(): Promise<SteamCatalogStatus>;
   steamCatalogRefresh(force?: boolean): Promise<SteamCatalogStatus>;
-  steamResolveGame(
-    title: string,
-    gameKey?: string,
-  ): Promise<SteamResolution>;
+  steamResolveGame(title: string, gameKey?: string): Promise<SteamResolution>;
   steamConfirmMatch(gameKey: string, appId: number): Promise<void>;
   steamClearMatch(gameKey: string): Promise<void>;
   chooseScanFolder(): Promise<string | null>;
@@ -98,22 +84,15 @@ export type DeckLinkApi = {
   updateCandidate(edit: CandidateEdit): Promise<LibrarySnapshot>;
   updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot>;
   removeManualCandidate(id: string): Promise<LibrarySnapshot>;
-  validateSteamIdentities(
-    requests: SteamIdentityRequest[],
-  ): Promise<SteamIdentityValidation[]>;
+  validateSteamIdentities(requests: SteamIdentityRequest[]): Promise<SteamIdentityValidation[]>;
   getArtworkPreferences(): Promise<ArtworkPreferences>;
-  setOfficialArtworkSource(
-    source: OfficialArtworkSource,
-  ): Promise<ArtworkPreferences>;
+  setOfficialArtworkSource(source: OfficialArtworkSource): Promise<ArtworkPreferences>;
   getArtworkKeyStatus(): Promise<ArtworkKeyStatus>;
   setArtworkKey(key: string): Promise<ArtworkKeyStatus>;
   clearArtworkKey(): Promise<ArtworkKeyStatus>;
   testArtworkKey(): Promise<void>;
   searchArtworkGames(query: string): Promise<ArtworkGame[]>;
-  listArtwork(
-    gameId: number,
-    category: ArtworkCategory,
-  ): Promise<ArtworkAsset[]>;
+  listArtwork(gameId: number, category: ArtworkCategory): Promise<ArtworkAsset[]>;
   applyOfficialArtwork(
     candidateId: string,
     title: string,

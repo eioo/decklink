@@ -32,21 +32,13 @@ function SettingsSection({
   return (
     <section className="border-t border-line-subtle pt-6 first:border-t-0 first:pt-0">
       <h2 className="text-base font-semibold text-fg">{title}</h2>
-      <p className="mt-1 max-w-2xl text-xs leading-relaxed text-fg-muted">
-        {description}
-      </p>
+      <p className="mt-1 max-w-2xl text-xs leading-relaxed text-fg-muted">{description}</p>
       <div className="mt-4">{children}</div>
     </section>
   );
 }
 
-function HeaderRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+function HeaderRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-[11px] font-medium text-fg-faint">{label}</p>
@@ -66,17 +58,14 @@ function Installation({
   busy: boolean;
   onSelect: (accountId: string) => void;
 }) {
-  const flavorLabel =
-    installation.flavor === "flatpak" ? "Flatpak Steam" : "Native Steam";
+  const flavorLabel = installation.flavor === "flatpak" ? "Flatpak Steam" : "Native Steam";
 
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line-subtle px-3.5 py-2.5">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-fg">{flavorLabel}</p>
-          <p className="mt-0.5 text-[11px] break-all text-fg-faint">
-            {installation.path}
-          </p>
+          <p className="mt-0.5 text-[11px] break-all text-fg-faint">{installation.path}</p>
         </div>
         <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-fg-faint">
           <Icon name="shield" className="size-3.5" />
@@ -98,9 +87,7 @@ function Installation({
                 className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="text-[13px] font-medium text-fg">
-                    {account.label}
-                  </p>
+                  <p className="text-[13px] font-medium text-fg">{account.label}</p>
                   <p
                     className={`mt-0.5 text-[11px] ${
                       account.readError ? "text-danger" : "text-fg-faint"
@@ -116,15 +103,10 @@ function Installation({
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <p className="text-[11px] text-fg-faint">
-                    Account ID {account.id}
-                  </p>
+                  <p className="text-[11px] text-fg-faint">Account ID {account.id}</p>
                   {selected ? (
                     <span className="flex items-center gap-1.5 text-[11px] font-medium text-success">
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 rounded-full bg-current"
-                      />
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                       Selected target
                     </span>
                   ) : (
@@ -159,8 +141,7 @@ export function SettingsScreen({
   catalogStatus,
   onRefreshCatalog,
 }: SettingsScreenProps) {
-  const { overview, loading, error, reload, selectTarget } =
-    useSteamOverview(api);
+  const { overview, loading, error, reload, selectTarget } = useSteamOverview(api);
   const [pickerError, setPickerError] = useState<string | null>(null);
   const [executableStatus, setExecutableStatus] = useState<
     { kind: "busy" | "saved" } | { kind: "error"; message: string } | null
@@ -174,9 +155,7 @@ export function SettingsScreen({
     try {
       await selectTarget(installationId, accountId);
     } catch (caught) {
-      setTargetError(
-        errorMessage(caught, "Could not confirm the selected Steam account."),
-      );
+      setTargetError(errorMessage(caught, "Could not confirm the selected Steam account."));
     } finally {
       setSelectingTarget(false);
     }
@@ -203,7 +182,10 @@ export function SettingsScreen({
       if (path) await api.addManualExecutable(path);
       setExecutableStatus(path ? { kind: "saved" } : null);
     } catch (caught) {
-      setExecutableStatus({ kind: "error", message: errorMessage(caught, "Could not add that executable.") });
+      setExecutableStatus({
+        kind: "error",
+        message: errorMessage(caught, "Could not add that executable."),
+      });
     }
   }
 
@@ -211,12 +193,9 @@ export function SettingsScreen({
     <div className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6">
         <header>
-          <h1 className="text-xl font-semibold tracking-tight text-fg">
-            Settings
-          </h1>
+          <h1 className="text-xl font-semibold tracking-tight text-fg">Settings</h1>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-fg-muted">
-            Choose where DeckLink looks for games and inspect the detected
-            Steam installations.
+            Choose where DeckLink looks for games and inspect the detected Steam installations.
           </p>
         </header>
 
@@ -240,9 +219,8 @@ export function SettingsScreen({
                 </p>
               ) : overview && overview.installations.length === 0 ? (
                 <p className="text-xs leading-relaxed text-fg-muted">
-                  No Steam installation found. DeckLink checks the usual native
-                  and Flatpak Steam locations, including removable Steam library
-                  folders when they are mounted.
+                  No Steam installation found. DeckLink checks the usual native and Flatpak Steam
+                  locations, including removable Steam library folders when they are mounted.
                 </p>
               ) : (
                 overview?.installations.map((installation) => (
@@ -255,9 +233,7 @@ export function SettingsScreen({
                         : null
                     }
                     busy={selectingTarget}
-                    onSelect={(accountId) =>
-                      void selectSteamAccount(installation.id, accountId)
-                    }
+                    onSelect={(accountId) => void selectSteamAccount(installation.id, accountId)}
                   />
                 ))
               )}
@@ -296,9 +272,7 @@ export function SettingsScreen({
             </HeaderRow>
 
             <div className="mt-3 space-y-2">
-              {rootsError ? (
-                <ErrorBanner variant="inline" message={rootsError} />
-              ) : null}
+              {rootsError ? <ErrorBanner variant="inline" message={rootsError} /> : null}
 
               {scanRoots.loading ? (
                 <p role="status" className="text-xs text-fg-faint">
@@ -315,9 +289,7 @@ export function SettingsScreen({
                       key={root.id}
                       className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2"
                     >
-                      <p className="min-w-0 text-[13px] break-all text-fg-muted">
-                        {root.path}
-                      </p>
+                      <p className="min-w-0 text-[13px] break-all text-fg-muted">{root.path}</p>
                       <Button
                         variant="danger"
                         onClick={() => void scanRoots.removeRoot(root.id)}
@@ -333,8 +305,13 @@ export function SettingsScreen({
             </div>
             <div className="mt-4 border-t border-line-subtle pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-fg-muted">Add a single game without scanning a folder.</p>
-                <Button onClick={() => void addExecutable()} disabled={executableStatus?.kind === "busy"}>
+                <p className="text-xs text-fg-muted">
+                  Add a single game without scanning a folder.
+                </p>
+                <Button
+                  onClick={() => void addExecutable()}
+                  disabled={executableStatus?.kind === "busy"}
+                >
                   <Icon name="file-plus" className="size-[18px]" />
                   {executableStatus?.kind === "busy" ? "Adding executable…" : "Add executable"}
                 </Button>
@@ -352,10 +329,7 @@ export function SettingsScreen({
             title="Steam catalog"
             description="A local, verified snapshot resolves game titles to Steam App IDs before official artwork is loaded."
           >
-            <SteamCatalogSettings
-              status={catalogStatus}
-              onRefresh={onRefreshCatalog}
-            />
+            <SteamCatalogSettings status={catalogStatus} onRefresh={onRefreshCatalog} />
           </SettingsSection>
 
           <SettingsSection
@@ -408,12 +382,11 @@ export function SettingsScreen({
         <div className="mt-6 rounded-md border border-line-subtle bg-window px-3.5 py-2.5 text-xs text-fg-muted">
           <p className="font-medium text-fg">Live and offline import</p>
           <p className="mt-1 leading-relaxed">
-            Live import uses the running Steam client and confirms each shortcut
-            by reading it back. Offline import works only while Steam is closed,
-            backs up shortcuts.vdf, rejects stale plans and writes saved artwork
-            into Steam's grid folder. When live changes are unavailable,
-            DeckLink can close Steam, import or update offline and reopen it
-            after you confirm.
+            Live import uses the running Steam client and confirms each shortcut by reading it back.
+            Offline import works only while Steam is closed, backs up shortcuts.vdf, rejects stale
+            plans and writes saved artwork into Steam's grid folder. When live changes are
+            unavailable, DeckLink can close Steam, import or update offline and reopen it after you
+            confirm.
           </p>
         </div>
       </div>

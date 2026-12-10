@@ -18,9 +18,7 @@ export function mockCandidate(id: string): Candidate {
   return value;
 }
 
-export function candidateWith(
-  overrides: Partial<Candidate> & Pick<Candidate, "id">,
-): Candidate {
+export function candidateWith(overrides: Partial<Candidate> & Pick<Candidate, "id">): Candidate {
   return { ...mockCandidate("candidate-aster"), ...overrides };
 }
 
@@ -42,11 +40,8 @@ export function libraryWithCandidate(
   };
 }
 
-export function liveShortcut(
-  overrides: Partial<LiveShortcut> = {},
-): LiveShortcut {
-  const executable =
-    overrides.executable ?? "/home/deck/Games/Aster/Aster.exe";
+export function liveShortcut(overrides: Partial<LiveShortcut> = {}): LiveShortcut {
+  const executable = overrides.executable ?? "/home/deck/Games/Aster/Aster.exe";
   return {
     appId: 7,
     appName: "Aster",
@@ -59,9 +54,7 @@ export function liveShortcut(
   };
 }
 
-export function liveShortcutList(
-  shortcuts: LiveShortcut[] = [liveShortcut()],
-): LiveShortcutList {
+export function liveShortcutList(shortcuts: LiveShortcut[] = [liveShortcut()]): LiveShortcutList {
   return {
     endpoint: "http://127.0.0.1:8080",
     targetTitle: "Steam",

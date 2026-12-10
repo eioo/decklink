@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatBatchSummary,
-  formatNamedBatchItems,
-} from "./batchSummary";
+import { formatBatchSummary, formatNamedBatchItems } from "./batchSummary";
 
 describe("formatBatchSummary", () => {
   it("formats completed counts with singular and plural games", () => {
+    expect(formatBatchSummary({ action: "Added", completed: 2, total: 3 })).toBe(
+      "Added 2 of 3 games.",
+    );
     expect(
-      formatBatchSummary({ action: "Added", completed: 2, total: 3 }),
-    ).toBe("Added 2 of 3 games.");
-    expect(
-      formatBatchSummary({ action: "Updated artwork for", completed: 1, total: 1 }),
+      formatBatchSummary({
+        action: "Updated artwork for",
+        completed: 1,
+        total: 1,
+      }),
     ).toBe("Updated artwork for 1 of 1 game.");
   });
 
@@ -24,9 +25,7 @@ describe("formatBatchSummary", () => {
         warnings: 1,
         failed: 1,
       }),
-    ).toBe(
-      "Added 2 of 3 games. Artwork applied to 1 of 2 games. 1 with warnings. 1 failed.",
-    );
+    ).toBe("Added 2 of 3 games. Artwork applied to 1 of 2 games. 1 with warnings. 1 failed.");
   });
 
   it("supports summaries without an of-total clause", () => {

@@ -37,7 +37,9 @@ export function InspectorEditFooter({
         </p>
       ) : dirty ? (
         <p className="text-xs text-fg-muted">
-          {valid ? "Changes are saved in DeckLink, not Steam." : "Enter a display name to save changes."}
+          {valid
+            ? "Changes are saved in DeckLink, not Steam."
+            : "Enter a display name to save changes."}
         </p>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
@@ -55,7 +57,13 @@ export function InspectorEditFooter({
             <Button size="sm" variant="ghost" onClick={onReset} disabled={saving}>
               {dirty ? "Discard edits" : "Cancel"}
             </Button>
-            <Button size="sm" variant="primary" type="submit" form={formId} disabled={!dirty || saving || !valid}>
+            <Button
+              size="sm"
+              variant="primary"
+              type="submit"
+              form={formId}
+              disabled={!dirty || saving || !valid}
+            >
               {saving ? "Saving…" : "Save changes"}
             </Button>
           </>

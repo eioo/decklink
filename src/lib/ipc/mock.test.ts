@@ -4,14 +4,10 @@ import { createMockApi } from "./mock";
 describe("mock IPC", () => {
   it("provides a preview library covering every status", async () => {
     const library = await createMockApi().listLibrary();
-    const statuses = new Set(
-      library.candidates.map((candidate) => candidate.status),
-    );
+    const statuses = new Set(library.candidates.map((candidate) => candidate.status));
 
     expect(library.candidates).toHaveLength(10);
-    expect(statuses).toEqual(
-      new Set(["discovered", "in-steam", "conflict", "unavailable"]),
-    );
+    expect(statuses).toEqual(new Set(["discovered", "in-steam", "conflict", "unavailable"]));
     expect(library.warnings.length).toBeGreaterThan(0);
   });
 
@@ -30,9 +26,7 @@ describe("mock IPC", () => {
     const overview = await createMockApi().listSteamTargets();
 
     expect(overview.installations).toHaveLength(1);
-    expect(overview.installations[0]?.accounts[0]?.label).toBe(
-      "Preview Player",
-    );
+    expect(overview.installations[0]?.accounts[0]?.label).toBe("Preview Player");
     expect(overview.warnings.length).toBeGreaterThan(0);
   });
 
@@ -43,9 +37,7 @@ describe("mock IPC", () => {
     if (outcome.kind !== "applied") {
       return;
     }
-    const aster = outcome.artworks.find(
-      (value) => value.candidateId === "candidate-aster",
-    );
+    const aster = outcome.artworks.find((value) => value.candidateId === "candidate-aster");
 
     expect(aster?.provider).toBe("steam-store");
     expect(aster?.choices).toHaveLength(5);
@@ -85,9 +77,7 @@ describe("mock IPC", () => {
     await expect(api.createLiveShortcut(draft, false)).rejects.toMatchObject({
       code: "steam_shortcut_confirmation",
     });
-    await expect(
-      api.applyLiveArtwork("candidate-aster", 7, false),
-    ).rejects.toMatchObject({
+    await expect(api.applyLiveArtwork("candidate-aster", 7, false)).rejects.toMatchObject({
       code: "steam_artwork_confirmation",
     });
 
@@ -156,10 +146,7 @@ describe("mock IPC", () => {
     expect(listing.backups[0]?.status).toBe("committed");
     expect(listing.unreadable).toEqual([]);
 
-    const restored = await api.restoreImportBackup(
-      outcome.backupId ?? "",
-      true,
-    );
+    const restored = await api.restoreImportBackup(outcome.backupId ?? "", true);
     expect(restored.status).toBe("restored");
   });
 
@@ -200,9 +187,7 @@ describe("mock IPC", () => {
       },
     ]);
     expect(plan.shortcuts).toHaveLength(1);
-    expect(plan.skipped.map((value) => value.reason)).toEqual([
-      "duplicate_in_plan",
-    ]);
+    expect(plan.skipped.map((value) => value.reason)).toEqual(["duplicate_in_plan"]);
 
     const outcome = await api.applyOfflineImport(
       {
@@ -254,8 +239,7 @@ describe("mock IPC", () => {
     expect(before.kind).toBe("applied");
     if (before.kind === "applied") {
       expect(
-        before.artworks.find((value) => value.candidateId === "candidate-aster")
-          ?.game.id,
+        before.artworks.find((value) => value.candidateId === "candidate-aster")?.game.id,
       ).not.toBe(1145360);
     }
 
@@ -263,10 +247,9 @@ describe("mock IPC", () => {
     const after = await api.applyOfficialArtwork("candidate-aster", "Aster");
     expect(after.kind).toBe("applied");
     if (after.kind === "applied") {
-      expect(
-        after.artworks.find((value) => value.candidateId === "candidate-aster")
-          ?.game.id,
-      ).toBe(1145360);
+      expect(after.artworks.find((value) => value.candidateId === "candidate-aster")?.game.id).toBe(
+        1145360,
+      );
     }
   });
 
@@ -294,32 +277,33 @@ describe("mock IPC", () => {
       alternativeTargetIds: ["candidate-aster-alt"],
       ignoredTargetIds: [],
     });
-    const alternativeInstallation = alternative.installations.find(
-      (value) => value.id === "aster",
-    );
+    const alternativeInstallation = alternative.installations.find((value) => value.id === "aster");
     expect(alternativeInstallation?.targets).toEqual(
       expect.arrayContaining(["candidate-aster", "candidate-aster-alt"]),
     );
     expect(
-      alternative.candidates.find(
-        (value) => value.id === "candidate-aster-alt",
-      ),
+      alternative.candidates.find((value) => value.id === "candidate-aster-alt"),
     ).toMatchObject({ ignored: false, auxiliary: false, recommended: false });
-    expect(
-      alternative.candidates.find((value) => value.id === "candidate-aster"),
-    ).toMatchObject({ ignored: false, recommended: true });
+    expect(alternative.candidates.find((value) => value.id === "candidate-aster")).toMatchObject({
+      ignored: false,
+      recommended: true,
+    });
 
     const ignored = await api.updateInstallation({
       ...base,
       alternativeTargetIds: [],
       ignoredTargetIds: ["candidate-aster", "candidate-aster-alt"],
     });
-    expect(
-      ignored.candidates.find((value) => value.id === "candidate-aster"),
-    ).toMatchObject({ ignored: false, auxiliary: false, recommended: true });
-    expect(
-      ignored.candidates.find((value) => value.id === "candidate-aster-alt"),
-    ).toMatchObject({ ignored: true, auxiliary: true, recommended: false });
+    expect(ignored.candidates.find((value) => value.id === "candidate-aster")).toMatchObject({
+      ignored: false,
+      auxiliary: false,
+      recommended: true,
+    });
+    expect(ignored.candidates.find((value) => value.id === "candidate-aster-alt")).toMatchObject({
+      ignored: true,
+      auxiliary: true,
+      recommended: false,
+    });
   });
 
   it("derives installation membership and recommendation from candidates", async () => {
@@ -342,23 +326,17 @@ describe("mock IPC", () => {
       confirmed: true,
     });
 
-    const installation = library.installations.find(
-      (value) => value.id === "aster",
-    );
-    const targets = library.candidates.filter(
-      (candidate) => candidate.installationId === "aster",
-    );
+    const installation = library.installations.find((value) => value.id === "aster");
+    const targets = library.candidates.filter((candidate) => candidate.installationId === "aster");
 
     expect(installation?.targets).toEqual(targets.map((value) => value.id));
     expect(installation?.recommendedTarget).toBe("candidate-aster-alt");
     expect(
-      targets
-        .filter((candidate) => candidate.recommended)
-        .map((candidate) => candidate.id),
+      targets.filter((candidate) => candidate.recommended).map((candidate) => candidate.id),
     ).toEqual(["candidate-aster-alt"]);
-    expect(
-      targets.find((candidate) => candidate.id === "candidate-aster"),
-    ).toMatchObject({ recommended: false });
+    expect(targets.find((candidate) => candidate.id === "candidate-aster")).toMatchObject({
+      recommended: false,
+    });
   });
 
   it("adds, edits and removes a manual executable in the preview", async () => {
@@ -378,16 +356,12 @@ describe("mock IPC", () => {
       launchOptions: "-windowed",
       compatibilityTool: "proton_9",
     });
-    expect(
-      edited.candidates.find((candidate) => candidate.id === path),
-    ).toMatchObject({
+    expect(edited.candidates.find((candidate) => candidate.id === path)).toMatchObject({
       title: "Manual Prime",
       launchOptions: "-windowed",
     });
 
     const removed = await api.removeManualCandidate(path);
-    expect(
-      removed.candidates.some((candidate) => candidate.id === path),
-    ).toBe(false);
+    expect(removed.candidates.some((candidate) => candidate.id === path)).toBe(false);
   });
 });

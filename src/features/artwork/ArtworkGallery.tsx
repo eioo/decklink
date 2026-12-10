@@ -6,11 +6,7 @@ import {
   type ArtworkAsset,
   type ArtworkCategory,
 } from "../../types/artwork";
-import {
-  categoryAspect,
-  categoryGrid,
-  categoryObjectFit,
-} from "./artworkPresentation";
+import { categoryAspect, categoryGrid, categoryObjectFit } from "./artworkPresentation";
 
 type ArtworkGalleryProps = {
   category: ArtworkCategory;
@@ -33,9 +29,7 @@ export function ArtworkGallery({
   onRetry,
   onToggleChoice,
 }: ArtworkGalleryProps) {
-  const selectedCount = artworkCategories.filter(
-    (value) => choices[value] !== undefined,
-  ).length;
+  const selectedCount = artworkCategories.filter((value) => choices[value] !== undefined).length;
   const categoryAssets = assets[category];
 
   return (
@@ -61,17 +55,12 @@ export function ArtworkGallery({
               aria-pressed={category === value}
               onClick={() => onCategoryChange(value)}
               className={`flex h-9 items-center gap-1.5 rounded px-3 text-xs font-medium transition-colors ${
-                category === value
-                  ? "bg-raised text-accent"
-                  : "text-fg-muted hover:text-fg"
+                category === value ? "bg-raised text-accent" : "text-fg-muted hover:text-fg"
               }`}
             >
               {artworkCategoryLabels[value]}
               {selected ? (
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 rounded-full bg-accent"
-                />
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
               ) : null}
             </button>
           );
@@ -79,20 +68,15 @@ export function ArtworkGallery({
       </div>
 
       {error ? (
-        <ErrorBanner
-          variant="inline"
-          className="mt-3"
-          message={error}
-          onRetry={onRetry}
-        />
+        <ErrorBanner variant="inline" className="mt-3" message={error} onRetry={onRetry} />
       ) : loading ? (
         <p role="status" className="mt-4 text-xs text-fg-faint">
           Loading {artworkCategoryLabels[category].toLocaleLowerCase()} artwork…
         </p>
       ) : categoryAssets && categoryAssets.length === 0 ? (
         <p className="mt-4 text-xs leading-relaxed text-fg-faint">
-          No {artworkCategoryLabels[category].toLocaleLowerCase()} artwork found
-          for this match. Choose another category or match.
+          No {artworkCategoryLabels[category].toLocaleLowerCase()} artwork found for this match.
+          Choose another category or match.
         </p>
       ) : categoryAssets ? (
         <ul
@@ -109,9 +93,7 @@ export function ArtworkGallery({
                   aria-pressed={selected}
                   aria-label={`${selected ? "Remove" : "Choose"} ${artworkCategoryLabels[category]} artwork${asset.style ? `, ${asset.style} style` : ""}, ${asset.width} by ${asset.height}`}
                   className={`group relative block w-full overflow-hidden rounded-md border bg-sunken transition-colors ${
-                    selected
-                      ? "border-accent"
-                      : "border-line hover:border-line-hover"
+                    selected ? "border-accent" : "border-line hover:border-line-hover"
                   }`}
                 >
                   <span className={`block w-full ${categoryAspect[category]}`}>

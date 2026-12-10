@@ -10,9 +10,7 @@ function pruneSelection(
   if (selected.size === 0) {
     return selected;
   }
-  const selectableIds = new Set(
-    candidates.filter(isSelectable).map((candidate) => candidate.id),
-  );
+  const selectableIds = new Set(candidates.filter(isSelectable).map((candidate) => candidate.id));
   const next = new Set<string>();
   let pruned = false;
   for (const id of selected) {
@@ -31,8 +29,7 @@ export function useLibrarySelection(
 ) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [selectionCandidates, setSelectionCandidates] =
-    useState(candidates);
+  const [selectionCandidates, setSelectionCandidates] = useState(candidates);
 
   // Drop remembered ids as soon as their candidate disappears or stops being
   // selectable, so a stale selection cannot keep Review import enabled.
@@ -42,10 +39,7 @@ export function useLibrarySelection(
   }
 
   const selectedCandidates = useMemo(
-    () =>
-      candidates.filter(
-        (candidate) => selected.has(candidate.id) && isSelectable(candidate),
-      ),
+    () => candidates.filter((candidate) => selected.has(candidate.id) && isSelectable(candidate)),
     [candidates, selected],
   );
   const visibleSelectable = useMemo(

@@ -4,15 +4,15 @@ DeckLink manages local games as non-Steam shortcuts. Steam Deck Desktop Mode is 
 
 ## Code map
 
-| Path | Owns |
-| --- | --- |
-| [`src/features/`](../src/features/) | Library, discovery, import review, artwork and settings workflows |
-| [`src/components/`](../src/components/) | Shared UI; follow the [design system](../DESIGN.md) |
-| [`src/lib/ipc/`](../src/lib/ipc/) and [`src/types/`](../src/types/) | Typed client, browser mock, wire shapes and contract tests |
-| [`src-tauri/src/commands/`](../src-tauri/src/commands/) | Tauri command boundary |
-| [`src-tauri/src/discovery/`](../src-tauri/src/discovery/) and [`src-tauri/src/catalog/`](../src-tauri/src/catalog/) | Scanning, grouping, library state and title matching |
-| [`src-tauri/src/steam/`](../src-tauri/src/steam/) and [`src-tauri/src/artwork/`](../src-tauri/src/artwork/) | Steam targets, live/offline writes, artwork providers and credentials |
-| [`src-tauri/src/storage/`](../src-tauri/src/storage/) | Local preferences, snapshots and user overrides |
+| Path                                                                                                                | Owns                                                                  |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`src/features/`](../src/features/)                                                                                 | Library, discovery, import review, artwork and settings workflows     |
+| [`src/components/`](../src/components/)                                                                             | Shared UI; follow the [design system](../DESIGN.md)                   |
+| [`src/lib/ipc/`](../src/lib/ipc/) and [`src/types/`](../src/types/)                                                 | Typed client, browser mock, wire shapes and contract tests            |
+| [`src-tauri/src/commands/`](../src-tauri/src/commands/)                                                             | Tauri command boundary                                                |
+| [`src-tauri/src/discovery/`](../src-tauri/src/discovery/) and [`src-tauri/src/catalog/`](../src-tauri/src/catalog/) | Scanning, grouping, library state and title matching                  |
+| [`src-tauri/src/steam/`](../src-tauri/src/steam/) and [`src-tauri/src/artwork/`](../src-tauri/src/artwork/)         | Steam targets, live/offline writes, artwork providers and credentials |
+| [`src-tauri/src/storage/`](../src-tauri/src/storage/)                                                               | Local preferences, snapshots and user overrides                       |
 
 ## Boundaries
 

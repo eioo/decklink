@@ -14,10 +14,8 @@ const variants: Record<ButtonVariant, string> = {
     "bg-accent text-accent-ink hover:bg-accent-hover active:bg-accent-pressed disabled:bg-raised disabled:text-fg-faint",
   secondary:
     "border border-line bg-transparent text-fg-muted hover:border-line-hover hover:bg-surface hover:text-fg disabled:text-fg-faint",
-  ghost:
-    "bg-transparent text-fg-muted hover:bg-surface hover:text-fg disabled:text-fg-faint",
-  danger:
-    "bg-transparent text-danger hover:bg-danger/10 disabled:text-fg-faint",
+  ghost: "bg-transparent text-fg-muted hover:bg-surface hover:text-fg disabled:text-fg-faint",
+  danger: "bg-transparent text-danger hover:bg-danger/10 disabled:text-fg-faint",
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -25,27 +23,25 @@ const sizes: Record<ButtonSize, string> = {
   md: "h-10 px-4 text-[13px]",
 };
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  function Button(
-    {
-      variant = "secondary",
-      size = "md",
-      iconOnly = false,
-      className = "",
-      type = "button",
-      ...props
-    },
-    ref,
-  ) {
-    return (
-      <button
-        ref={ref}
-        type={type}
-        className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium transition-colors disabled:opacity-60 ${
-          iconOnly ? "size-10 p-0" : sizes[size]
-        } ${variants[variant]} ${className}`}
-        {...props}
-      />
-    );
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "secondary",
+    size = "md",
+    iconOnly = false,
+    className = "",
+    type = "button",
+    ...props
   },
-);
+  ref,
+) {
+  return (
+    <button
+      ref={ref}
+      type={type}
+      className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium transition-colors disabled:opacity-60 ${
+        iconOnly ? "size-10 p-0" : sizes[size]
+      } ${variants[variant]} ${className}`}
+      {...props}
+    />
+  );
+});

@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "ignorePatterns": [
+    "dist",
+    "coverage",
+    "node_modules",
+    "src-tauri",
+    "boilr-reference",
+    "decklink-design-kit",
+    "catalog-dist"
+  ]
+}

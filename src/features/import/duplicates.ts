@@ -26,9 +26,7 @@ export function duplicateFor(
   }
 
   const name = titleKey(candidate.title);
-  const nameMatch = shortcuts.find(
-    (shortcut) => titleKey(shortcut.appName) === name,
-  );
+  const nameMatch = shortcuts.find((shortcut) => titleKey(shortcut.appName) === name);
   return nameMatch ? { kind: "name", shortcut: nameMatch } : null;
 }
 
