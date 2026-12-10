@@ -1,13 +1,12 @@
-import { Button } from "../../components/Button";
 import { GameCover } from "../../components/GameCover";
-import { Icon } from "../../components/Icon";
-import { Select } from "../../components/Select";
-import { StatusBadge } from "../../components/StatusBadge";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
 import { CandidateSelect } from "./CandidateSelect";
-import { engineLabel, kindLabel } from "./libraryFilters";
-import { groupTargetLabel } from "./libraryGroups";
+import {
+  LaunchTargetSelect,
+  LibraryEditAction,
+  LibraryItemMeta,
+} from "./LibraryItemParts";
 
 type LibraryRowProps = {
   candidate: Candidate;
@@ -46,42 +45,15 @@ export function LibraryRow({
         <h2 className="truncate text-[13px] font-semibold text-fg">
           {candidate.title}
         </h2>
-        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
-          <span>{kindLabel[candidate.kind]}</span>
-          {candidate.engine && candidate.engine !== "unknown" ? (
-            <span>{engineLabel[candidate.engine]}</span>
-          ) : null}
-          <StatusBadge status={candidate.status} />
-          {candidate.recommended ? (
-            <span className="text-accent">Recommended</span>
-          ) : null}
-        </p>
+        <LibraryItemMeta candidate={candidate} variant="row" />
       </div>
-      {targets.length > 1 && onTargetChange ? (
-        <div className="w-44 shrink-0">
-          <Select
-            controlSize="sm"
-            value={candidate.id}
-            aria-label={`Launch target for ${candidate.title}`}
-            onChange={(event) => onTargetChange(event.target.value)}
-          >
-            {targets.map((target) => (
-              <option key={target.id} value={target.id}>
-                {groupTargetLabel(target)}
-              </option>
-            ))}
-          </Select>
-        </div>
-      ) : null}
-      <Button
-        variant="ghost"
-        iconOnly
-        onClick={() => onEdit(candidate)}
-        aria-label={`Edit ${candidate.title}`}
-        title={`Edit ${candidate.title}`}
-      >
-        <Icon name="pencil" className="size-4" />
-      </Button>
+      <LaunchTargetSelect
+        candidate={candidate}
+        targets={targets}
+        onTargetChange={onTargetChange}
+        className="w-44 shrink-0"
+      />
+      <LibraryEditAction candidate={candidate} onEdit={onEdit} variant="inline" />
     </li>
   );
 }

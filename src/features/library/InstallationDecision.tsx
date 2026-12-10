@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { errorMessage } from "../../lib/errors";
+import { engineLabel, roleLabel } from "../../lib/libraryPresentation";
 import type {
   Candidate,
   Confidence,
-  Engine,
-  ExecutableRole,
   Installation,
   InstallationEdit,
   ShortcutMatch,
@@ -13,43 +13,27 @@ import type {
   SteamIdentityValidation,
 } from "../../types/library";
 
-const engineLabel: Record<Engine, string> = {
-  unity: "Unity",
-  unreal: "Unreal Engine",
-  godot: "Godot",
-  "game-maker": "GameMaker",
-  "rpg-maker": "RPG Maker",
-  "ren-py": "Ren'Py",
-  source: "Source",
-  "mono-game": "MonoGame/FNA",
-  java: "Java",
-  native: "Native",
-  unknown: "Unknown engine",
-};
-
-const roleLabel: Record<ExecutableRole, string> = {
-  "game-binary": "Game binary",
-  "bootstrap-launcher": "Bootstrap launcher",
-  "game-launcher": "Game launcher",
-  "alternative-edition": "Alternative edition",
-  "configuration-tool": "Configuration",
-  editor: "Editor",
-  "modding-tool": "Modding tool",
-  runtime: "Runtime",
-  installer: "Installer",
-  uninstaller: "Uninstaller",
-  "crash-reporter": "Crash reporter",
-  updater: "Updater",
-  "dedicated-server": "Dedicated server",
-  unknown: "Unknown role",
-};
-
 const confidenceTone: Record<Confidence, string> = {
   high: "bg-success",
   medium: "bg-warning",
   low: "bg-danger",
   unknown: "bg-fg-faint",
 };
+
+function parseOptionalId(
+  value: string,
+  label: string,
+): { id: number | null; error: string | null } {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return { id: null, error: null };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return { id: null, error: `Enter a numeric ${label}.` };
+  }
+  return { id: parsed, error: null };
+}
 
 function ConfidenceLabel({
   label,
@@ -245,6 +229,14 @@ export function InstallationDecision({
   );
 
   async function save() {
+    const parsedAppId = parseOptionalId(appId, "local App ID");
+    const parsedSgdbId = parseOptionalId(sgdbId, "SGDB game ID");
+    if (parsedAppId.error || parsedSgdbId.error) {
+      setMessage(null);
+      setError(parsedAppId.error ?? parsedSgdbId.error);
+      return;
+    }
+
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -263,14 +255,16 @@ export function InstallationDecision({
           : null,
         alternativeTargetIds: Array.from(alternativeIds),
         ignoredTargetIds: Array.from(ignoredIds),
-        appId: appId.trim() ? Number(appId) : null,
-        sgdbGameId: sgdbId.trim() ? Number(sgdbId) : null,
+        appId: parsedAppId.id,
+        sgdbGameId: parsedSgdbId.id,
         sgdbName: sgdbName.trim() || null,
         confirmed,
       });
       setMessage("Saved.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(
+        errorMessage(caught, "Could not save installation decisions."),
+      );
     } finally {
       setBusy(false);
     }
@@ -281,6 +275,11 @@ export function InstallationDecision({
       setError("Enter a local App ID before PICS validation.");
       return;
     }
+    const parsedAppId = parseOptionalId(appId, "local App ID");
+    if (parsedAppId.error || parsedAppId.id === null) {
+      setError(parsedAppId.error ?? "Enter a numeric local App ID.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -288,7 +287,7 @@ export function InstallationDecision({
       const validations = await onValidate([
         {
           installationId: installation.id,
-          appId: Number(appId),
+          appId: parsedAppId.id,
           installationRoot: installation.root,
           targets: targets.map((candidate) => ({
             id: candidate.id,
@@ -303,7 +302,7 @@ export function InstallationDecision({
           : "PICS did not validate this App ID.",
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(errorMessage(caught, "PICS validation failed."));
     } finally {
       setBusy(false);
     }

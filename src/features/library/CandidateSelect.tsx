@@ -1,5 +1,6 @@
 import { Icon } from "../../components/Icon";
-import { isSelectable, statusMeta } from "./libraryFilters";
+import { statusMeta } from "../../lib/libraryPresentation";
+import { isSelectable } from "./libraryFilters";
 import type { Candidate } from "../../types/library";
 
 type CandidateSelectProps = {

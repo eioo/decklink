@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import { formatBatchSummary } from "../../lib/batchSummary";
 import { errorMessage } from "../../lib/errors";
 import { executableKey } from "../../lib/identity";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
@@ -101,13 +102,14 @@ export async function executeOfflineImport({
       total: itemsToImport.length,
     });
     const parts = [
-      `Added ${outcome.added.length} of ${itemsToImport.length} ${
-        itemsToImport.length === 1 ? "game" : "games"
-      }.`,
+      formatBatchSummary({
+        action: "Added",
+        completed: outcome.added.length,
+        total: itemsToImport.length,
+        extra:
+          outcome.warnings.length > 0 ? ["Review the warnings below."] : [],
+      }),
     ];
-    if (outcome.warnings.length > 0) {
-      parts.push("Review the warnings below.");
-    }
     setSummary(parts.join(" "));
   } catch (caught) {
     const message = errorMessage(caught, "Offline import failed.");

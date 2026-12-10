@@ -2,6 +2,7 @@ import { useId, type RefObject } from "react";
 import { Button } from "../../components/Button";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
+import { SearchField } from "../../components/SearchField";
 import type {
   ArtworkGame,
   ArtworkKeyStatus,
@@ -72,24 +73,16 @@ export function ArtworkMatchSearch({
 
       {keyReady ? (
         <>
-          <div className="relative mt-2">
-            <label htmlFor={searchId} className="sr-only">
-              Search SteamGridDB games
-            </label>
-            <Icon
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-faint"
-            />
-            <input
-              ref={searchRef}
-              id={searchId}
-              type="search"
-              value={query}
-              onChange={(event) => onQueryChange(event.currentTarget.value)}
-              placeholder="Search by game title"
-              className="h-10 w-full rounded-md border border-line bg-window pr-3 pl-8 text-[13px] text-fg placeholder:text-fg-faint hover:border-line-hover focus:border-accent"
-            />
-          </div>
+          <SearchField
+            id={searchId}
+            label="Search SteamGridDB games"
+            placeholder="Search by game title"
+            value={query}
+            onChange={onQueryChange}
+            inputRef={searchRef}
+            className="relative mt-2 w-full"
+            surface="window"
+          />
 
           {game ? (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-accent/10 px-3 py-2">

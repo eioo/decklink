@@ -1,5 +1,5 @@
 import { GameCover } from "../../components/GameCover";
-import { kindLabel } from "../library/libraryFilters";
+import { kindLabel } from "../../lib/libraryPresentation";
 import { ImportState } from "./ImportState";
 import type { ImportOutcome } from "./outcomes";
 import type { ReviewItem } from "./useImportReview";

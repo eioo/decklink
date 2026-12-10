@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { formatBatchSummary } from "../../lib/batchSummary";
 import { errorMessage } from "../../lib/errors";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import type { OfflineImportPlan } from "../../types/steam";
@@ -302,25 +303,25 @@ export function useImportRunner({
     await Promise.all(artworkTasks);
 
     onImported(new Set(imported));
-    const parts = [
-      `Added ${added + warnings} of ${total} ${
-        total === 1 ? "game" : "games"
-      }.`,
-    ];
-    if (artworkGames > 0) {
-      parts.push(
-        `Artwork applied to ${artworkApplied} of ${artworkGames} ${
-          artworkGames === 1 ? "game" : "games"
-        }.`,
-      );
-    }
-    if (warnings > 0) {
-      parts.push(`${warnings} with warnings.`);
-    }
-    if (failed > 0) {
-      parts.push(`${failed} failed.`);
-    }
-    setSummary(parts.join(" "));
+    setSummary(
+      formatBatchSummary({
+        action: "Added",
+        completed: added + warnings,
+        total,
+        extra:
+          artworkGames > 0
+            ? [
+                formatBatchSummary({
+                  action: "Artwork applied to",
+                  completed: artworkApplied,
+                  total: artworkGames,
+                }),
+              ]
+            : [],
+        warnings,
+        failed,
+      }),
+    );
     setProgress(null);
     setImporting(false);
   }
@@ -413,18 +414,15 @@ export function useImportRunner({
       ),
     );
 
-    const parts = [
-      `Updated artwork for ${updated} of ${total} ${
-        total === 1 ? "game" : "games"
-      }.`,
-    ];
-    if (warnings > 0) {
-      parts.push(`${warnings} with warnings.`);
-    }
-    if (failed > 0) {
-      parts.push(`${failed} failed.`);
-    }
-    setSummary(parts.join(" "));
+    setSummary(
+      formatBatchSummary({
+        action: "Updated artwork for",
+        completed: updated,
+        total,
+        warnings,
+        failed,
+      }),
+    );
     setProgress(null);
     setArtworkUpdating(false);
   }
