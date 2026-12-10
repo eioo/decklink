@@ -130,7 +130,7 @@ One authored SVG set, 1.5px stroke, round joins, 16/18/20px sizes: library grid,
 └───────────────┴──────────────────────────────────────────────┘
 ```
 
-- **Sidebar:** 200px at desktop; collapses to a compact top bar under 768px. Brand mark plus wordmark; Library and Settings at 40px height. Selected item is a raised surface with accent icon and text, not a pill. No separate build-status block; the status rail owns read-only state.
+- **Sidebar:** 200px at desktop; collapses to a compact top bar under 768px. Horizontal Orbit Refined lockup; Library and Settings at 40px height. Selected item is a raised surface with accent icon and text, not a pill. No separate build-status block; the status rail owns read-only state.
 - **Header:** compact page title and context line on the left; actions on the right. `Add folder` and `Add executable` secondary; `Scan games` primary blue. Actions wrap at narrow widths rather than shrinking below 40px.
 - **Toolbar:** search, segmented filter and grid/list switch on one row. `Select all new` is a quiet text action at the right. At narrow widths the search takes the full row and filters scroll horizontally or wrap.
 - **Content:** independently scrollable; footer never overlays it.

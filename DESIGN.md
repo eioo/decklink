@@ -158,15 +158,16 @@ components:
 
 DeckLink is a quiet desktop library companion that sits beside KDE Plasma and
 SteamOS. The game library is the interface; DeckLink is the frame around it. The
-visual world is cool graphite, one Steam-like blue, system typography and
-portrait game art. It should feel like a native utility that belongs on a Steam
-Deck desktop, not a web dashboard wearing dark colours.
+visual world is cool graphite, one Steam-like blue, the supplied Orbit Refined
+lockup, system typography and portrait game art. It should feel like a native
+utility that belongs on a Steam Deck desktop, not a web dashboard wearing dark
+colours.
 
 The system is built on restraint. Surfaces are flat, separators are hairlines,
-and a single accent does the work of action, selection and focus. Game covers are
-the only saturated, image-led surface; the chrome stays neutral so the library
-carries the identity. Depth comes from tonal layering, not shadows. Every state
-is named with text, not colour alone.
+and a single accent does the work of action, selection and focus. Game covers and
+the brand lockup are the only saturated, image-led surfaces; the chrome stays
+neutral so the library carries the identity. Depth comes from tonal layering,
+not shadows. Every state is named with text, not colour alone.
 
 The shell is a full-height flex layout with a 200px sidebar, a precise header and
 toolbar, an independently scrolling library shelf and a persistent 44px status
@@ -195,7 +196,8 @@ This document is the usage contract; it does not introduce a second palette.
 
 **Key Characteristics:**
 - Native OS title bar and a compact desktop shell.
-- One blue accent for primary action, selection, focus and the brand mark.
+- One blue accent for primary action, selection and focus; the Orbit Refined
+  lockup is the only other colour in the interface.
 - Flat graphite surfaces, 1px separators and modest 6px corners.
 - Portrait 2:3 covers, a neutral cover slot and one status line per card.
 - A persistent, non-overlapping 44px status rail.
@@ -220,8 +222,8 @@ describe state.
 
 - **Steam Signal Blue** (`accent`, `#3DAEE9`): Primary actions, selected card
   borders, checked controls, active filter and view segments, selected
-  navigation icons, the link mark and the `New` status. Hover is
-  `#5CC0F2`; pressed is `#2A96CE`.
+  navigation icons and the `New` status. Hover is `#5CC0F2`; pressed is
+  `#2A96CE`.
 - **Accent Ink** (`accentInk`, `#0B1116`): Text, checkmarks and icons placed
   directly on the accent.
 
@@ -255,6 +257,16 @@ describe state.
 - **Unavailable Red** (`danger`, `#E07979`): Unreadable or unavailable items,
   destructive actions and errors.
 
+### Brand
+
+- **Orbit Refined lockup:** the supplied horizontal, dark-surface SVG. Its
+  violet-to-blue circle, ink chain and near-white wordmark are fixed artwork.
+  Use the dark lockup on graphite, the light lockup on light surfaces and the
+  standalone symbol for app icons. Never recolour, stretch, rotate or rebuild
+  the lockup from interface type.
+- The brand gradient is not an interface accent. Do not use it for buttons,
+  selection, focus, borders or decoration outside the supplied artwork.
+
 ### Semantic Usage
 
 | Meaning | Token | Appearance |
@@ -272,12 +284,13 @@ describe state.
 ### Named Rules
 
 **The One Accent Rule.** Steam blue is the only interface accent. Use it for
-primary actions, selection, focus and the brand mark; never add a second accent
-for decoration. Status green, amber and red are semantic only.
+primary actions, selection and focus; never add a second accent for decoration.
+The Orbit Refined lockup keeps its supplied gradient, but it is artwork rather
+than a reusable interface accent. Status green, amber and red are semantic only.
 
-**The Game Art Leads Rule.** Covers are the only saturated, image-led surface.
-Chrome stays graphite, and the fallback cover is a neutral slot rather than a
-colourful placeholder.
+**The Game Art Leads Rule.** Covers and the brand lockup are the only saturated,
+image-led surfaces. Chrome stays graphite, and the fallback cover is a neutral
+slot rather than a colourful placeholder.
 
 **The Status Is Never Color-Only Rule.** Every state pairs its dot or icon with
 a label: `New`, `In Steam`, `Needs review` or `Unavailable`. Selection and focus
@@ -301,10 +314,11 @@ controls never do.
   tracking, no uppercase.
 - **Dialog title** (600, 18px, 1.556): The edit, artwork picker and import review
   dialogs.
-- **Section title** (600, 16px, 1.5): Settings sections, empty-state headings and
-  the DeckLink wordmark.
-- **Compact text** (400, 14px, 1.625): Empty-state descriptions and the compact
-  mobile wordmark.
+- **Section title** (600, 16px, 1.5): Settings sections and empty-state headings.
+- **Compact text** (400, 14px, 1.625): Empty-state descriptions and compact
+  supporting copy.
+- **Brand lockup:** supplied outlined SVG artwork. It is never re-set in system
+  type or styled as a text heading.
 - **Body / control** (400–500, 13px, 1.5): Buttons, inputs, list rows and
   descriptive copy.
 - **Card title** (600, 13px, 1.3): One line with ellipsis; the full title lives
@@ -324,8 +338,9 @@ launch arguments. It is never a costume for "technical".
 ## Layout
 
 The app is a full-height flex shell with a native OS title bar. At 768px and
-wider, a 200px sidebar carries the link mark, the DeckLink wordmark and the
-Library and Settings navigation. Below 768px, a compact top bar replaces it.
+wider, a 200px sidebar carries the horizontal Orbit Refined lockup at 160px and
+the Library and Settings navigation. Below 768px, a compact top bar replaces it
+and the lockup scales to 96px.
 
 The main column has four fixed bands: header, toolbar, an independently
 scrollable content area and a 44px status rail. The rail takes its own row and
@@ -372,7 +387,7 @@ the accent; text selection is accent at 32% with primary text.
 | 1280×800 (primary) | 200px sidebar, five covers, full header and toolbar, all status-rail text |
 | 960×600 (window minimum) | 200px sidebar, four covers, header actions may wrap below the title |
 | 768–959px | sidebar remains; header and toolbar wrap; grid reflows by the 160px minimum |
-| below 768px | sidebar becomes a compact top bar with the mark, wordmark and visible nav labels |
+| below 768px | sidebar becomes a compact top bar with the 96px lockup and visible nav labels |
 | below 640px | search becomes full width; `Confirmation required` and the secondary warning hide; diagnostics collapse to one column |
 
 ### Steam Deck Compatibility
@@ -496,11 +511,11 @@ secondary actions.
 
 ### Navigation
 
-- **Desktop:** a 200px flat sidebar with a 1px right border. The mark is a link
-  icon in a 28px accent-tinted square. Nav items are 40px high with 6px radius;
+- **Desktop:** a 200px flat sidebar with a 1px right border. The header carries
+  the horizontal dark lockup at 160px. Nav items are 40px high with 6px radius;
   selected items use raised graphite, primary text and an accent icon.
-- **Mobile:** a top bar under 768px with a 24px mark, the wordmark and two 40px
-  nav buttons. Labels stay visible; no icon-only navigation.
+- **Mobile:** a top bar under 768px with the horizontal dark lockup at 96px and
+  two 40px nav buttons. Labels stay visible; no icon-only navigation.
 
 ### Library Card
 

@@ -1,4 +1,5 @@
 import type { AppScreen } from "../app/navigation";
+import brandLogo from "../assets/brand/horizontal-dark.svg";
 import { Icon, type IconName } from "./Icon";
 
 type NavRailProps = {
@@ -15,29 +16,22 @@ const items: ReadonlyArray<{
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 
-export function BrandMark({ className = "size-7" }: { className?: string }) {
+export function BrandLogo({ className = "" }: { className?: string }) {
   return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-md border border-accent/25 bg-accent/10 text-accent ${className}`}
-    >
-      <Icon name="link" className="size-[17px]" strokeWidth={1.8} />
-    </span>
+    <img
+      src={brandLogo}
+      alt="DeckLink"
+      className={`shrink-0 select-none ${className}`}
+      draggable={false}
+    />
   );
 }
 
 export function NavRail({ active, onChange }: NavRailProps) {
   return (
     <aside className="hidden w-[200px] shrink-0 flex-col border-r border-line bg-window md:flex">
-      <div className="flex items-center gap-2.5 px-4 pt-5 pb-7">
-        <BrandMark />
-        <div className="min-w-0">
-          <p className="truncate text-base font-semibold tracking-tight text-fg">
-            DeckLink
-          </p>
-          <p className="truncate text-[11px] text-fg-faint">
-            Steam companion
-          </p>
-        </div>
+      <div className="px-4 pt-5 pb-6">
+        <BrandLogo className="h-auto w-40" />
       </div>
 
       <nav aria-label="Main" className="space-y-0.5 px-2">
@@ -73,10 +67,7 @@ export function NavRail({ active, onChange }: NavRailProps) {
 export function MobileNav({ active, onChange }: NavRailProps) {
   return (
     <header className="flex items-center gap-2 border-b border-line bg-window px-4 py-2.5 md:hidden">
-      <BrandMark className="size-6" />
-      <span className="text-sm font-semibold tracking-tight text-fg">
-        DeckLink
-      </span>
+      <BrandLogo className="h-auto w-24" />
       <nav aria-label="Main mobile" className="ml-auto flex gap-1">
         {items.map((item) => {
           const selected = active === item.id;

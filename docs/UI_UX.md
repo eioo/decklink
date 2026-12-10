@@ -3,9 +3,10 @@
 The implemented visual system lives in [../DESIGN.md](../DESIGN.md). This file
 defines the screens, interaction rules and copy commitments. DeckLink should
 look like a quiet desktop game library, not a developer configuration panel.
-Use graphite surfaces, one Steam-blue accent, system typography, authored line
-icons and portrait covers. React + Tailwind; use accessible native HTML controls
-or headless primitives instead of building inaccessible widgets.
+Use graphite surfaces, one Steam-blue accent, the supplied Orbit Refined lockup,
+system typography, authored line icons and portrait covers. React + Tailwind; use
+accessible native HTML controls or headless primitives instead of building
+inaccessible widgets.
 
 ## Screens
 
@@ -31,9 +32,10 @@ when it is not.
 ## Layout
 
 - Keep the native operating-system title bar. Do not recreate window controls.
-- At 1280×800, use a 200px sidebar with the DeckLink mark, Library and Settings.
-  Under 768px, replace it with a compact top bar. The Tauri window minimum is
-  960×600, so the desktop composition is the shipping target.
+- At 1280×800, use a 200px sidebar with the horizontal Orbit Refined lockup,
+  Library and Settings. Under 768px, replace it with a compact top bar. The
+  Tauri window minimum is 960×600, so the desktop composition is the shipping
+  target.
 - The main column has a fixed header, a fixed toolbar, an independently
   scrollable content area and a 44px status rail. The rail takes its own row and
   never overlays cards or hides recovery actions.

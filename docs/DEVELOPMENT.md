@@ -219,8 +219,10 @@ Official links: https://v2.tauri.app/start/create-project/ ; https://v2.tauri.ap
 
 - The bundle identifier `com.eioo.decklink` is the scaffold default. The owner
   must confirm a stable reverse-DNS identifier before packaging.
-- The application licence, final branding and production icon set are not
-  chosen. The current icon and favicon are placeholders.
+- The application licence is not chosen.
+- Branding uses the Orbit Refined asset set under `assets/`, including the
+  horizontal lockup and generated Tauri icons. Trademark clearance has not been
+  performed.
 - The AppID convention is verified against BoilR's implementation and
   independent CRC-32 vectors, but not against a sanitised real Steam-generated
   `shortcuts.vdf`. Quoting of the stored executable still needs confirmation
