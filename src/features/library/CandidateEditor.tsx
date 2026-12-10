@@ -4,9 +4,9 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { Select } from "../../components/Select";
 import { Icon } from "../../components/Icon";
@@ -50,9 +50,6 @@ export function CandidateEditor({
   const launchOptionsId = useId();
   const compatibilityId = useId();
   const titleRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const artworkOpenRef = useRef(false);
-  const onCloseRef = useRef(onClose);
   const [title, setTitle] = useState(candidate.title);
   const [executable, setExecutable] = useState(candidate.executable);
   const [workingDirectory, setWorkingDirectory] = useState(
@@ -78,10 +75,6 @@ export function CandidateEditor({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
   const windowsExecutable = executable.trim().toLocaleLowerCase().endsWith(".exe");
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
 
   useEffect(() => {
     if (!windowsExecutable) {
@@ -110,32 +103,11 @@ export function CandidateEditor({
     };
   }, [api, windowsExecutable]);
 
-  useEffect(() => {
-    const previous = document.activeElement;
-    titleRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !artworkOpenRef.current) {
-        onCloseRef.current();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      if (previous instanceof HTMLElement) {
-        previous.focus();
-      }
-    };
-  }, []);
-
   function openArtwork() {
-    artworkOpenRef.current = true;
     setArtworkOpen(true);
   }
 
   function closeArtwork() {
-    artworkOpenRef.current = false;
     setArtworkOpen(false);
   }
 
@@ -257,31 +229,6 @@ export function CandidateEditor({
     }
   }
 
-  function trapFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Tab" || !dialogRef.current) {
-      return;
-    }
-
-    const focusable = Array.from(
-      dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), [href], select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    ).filter((element) => !element.hasAttribute("hidden"));
-    if (focusable.length === 0) {
-      return;
-    }
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   const kindLabel =
     candidate.kind === "windows-pe"
       ? "Windows executable"
@@ -300,54 +247,81 @@ export function CandidateEditor({
       : compatibilityTools;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-window/85 p-4"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        onKeyDown={trapFocus}
-        className="max-h-[calc(100vh-2rem)] w-full max-w-[720px] overflow-y-auto rounded-lg border border-line bg-raised shadow-[0_18px_48px_rgba(0,0,0,0.5)]"
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-line-subtle px-5 py-3">
-          <div className="min-w-0">
-            <h2
-              id={headingId}
-              className="truncate text-lg font-semibold text-fg"
-            >
-              Edit {candidate.title}
-            </h2>
-            <p className="mt-0.5 text-xs text-fg-muted">
-              {kindLabel}
-              {candidate.manual ? " · Manual selection" : ""}
-            </p>
-            {candidate.reasons.length > 0 ? (
-              <p className="mt-1 text-[11px] leading-relaxed text-fg-faint">
-                {candidate.reasons.join(" · ")}
+    <>
+      <Dialog
+        labelledBy={headingId}
+        onClose={onClose}
+        initialFocusRef={titleRef}
+        className="max-w-[720px] overflow-y-auto"
+        header={
+          <div className="flex items-start justify-between gap-4 border-b border-line-subtle px-5 py-3">
+            <div className="min-w-0">
+              <h2
+                id={headingId}
+                className="truncate text-lg font-semibold text-fg"
+              >
+                Edit {candidate.title}
+              </h2>
+              <p className="mt-0.5 text-xs text-fg-muted">
+                {kindLabel}
+                {candidate.manual ? " · Manual selection" : ""}
               </p>
-            ) : null}
+              {candidate.reasons.length > 0 ? (
+                <p className="mt-1 text-[11px] leading-relaxed text-fg-faint">
+                  {candidate.reasons.join(" · ")}
+                </p>
+              ) : null}
+            </div>
+            <Button
+              variant="ghost"
+              iconOnly
+              onClick={onClose}
+              aria-label="Close game details"
+              title="Close"
+            >
+              <Icon name="close" className="size-4" />
+            </Button>
           </div>
-          <Button
-            variant="ghost"
-            iconOnly
-            onClick={onClose}
-            aria-label="Close game details"
-            title="Close"
-          >
-            <Icon name="close" className="size-4" />
-          </Button>
-        </div>
+        }
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle px-5 pb-3.5 pt-2.5">
+            {candidate.manual ? (
+              <Button
+                variant={confirmRemove ? "danger" : "ghost"}
+                onClick={() => void removeManual()}
+                disabled={saving}
+              >
+                {confirmRemove
+                  ? "Confirm remove manual selection"
+                  : "Remove manual selection"}
+              </Button>
+            ) : (
+              <span />
+            )}
 
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={onClose}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form="candidate-editor-form"
+                variant="primary"
+                disabled={saving}
+              >
+                {saving ? "Saving…" : "Save changes"}
+              </Button>
+            </div>
+          </div>
+        }
+      >
         <form
-          className="space-y-2.5 px-5 py-3.5"
+          id="candidate-editor-form"
+          className="space-y-2.5 px-5 pb-2.5 pt-3.5"
           onSubmit={(event) => void submit(event)}
         >
           <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_200px]">
@@ -490,37 +464,8 @@ export function CandidateEditor({
           {error ? (
             <ErrorBanner variant="inline" message={error} />
           ) : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-2.5">
-            {candidate.manual ? (
-              <Button
-                variant={confirmRemove ? "danger" : "ghost"}
-                onClick={() => void removeManual()}
-                disabled={saving}
-              >
-                {confirmRemove
-                  ? "Confirm remove manual selection"
-                  : "Remove manual selection"}
-              </Button>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                onClick={onClose}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? "Saving…" : "Save changes"}
-              </Button>
-            </div>
-          </div>
         </form>
-      </div>
+      </Dialog>
 
       {artworkOpen ? (
         <ArtworkPicker
@@ -540,6 +485,6 @@ export function CandidateEditor({
           onClose={() => setSteamMatches([])}
         />
       ) : null}
-    </div>
+    </>
   );
 }

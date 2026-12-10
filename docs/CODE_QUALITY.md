@@ -91,7 +91,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q3 — define candidate vs installation title precedence
 - [x] Q4 — decompose `ImportReviewDialog`
 - [x] Q5 — decompose `offline_import`
-- [ ] Q6 — shared dialog shell and focus trap
+- [x] Q6 — shared dialog shell and focus trap
 - [x] Q7 — one IPC bridge/fake; lazy-load preview; remove release mocks
 - [ ] Q8 — one owner for scan roots and catalog status; shared async hook
 - [x] Q9 — stop rebuilding the library for id checks
