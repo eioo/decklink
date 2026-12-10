@@ -298,13 +298,11 @@ paths become testable without building a full plan.
 
 ### Additional findings from Q5
 
-- The post-write verification read still uses `?`: if reading the newly written
-  file fails, `commit()` returns without rolling back, leaving the journal at
-  `prepared` and the written file in place. The split keeps this behavior
-  unchanged; it needs its own fix and regression test.
-- Backup ids are `created_at_ms` + process id. Two commits in the same process
-  within one millisecond reuse the backup directory and overwrite its journal
-  and original file.
+- Fixed: a failed post-write verification read now takes the same rollback path
+  as a failed verification instead of leaving the journal at `prepared`.
+- Fixed: backup ids include a process-local sequence in addition to the
+  millisecond and process id, so two commits in the same millisecond cannot
+  reuse one backup directory. A regression test covers the id collision.
 
 ### Q6. Four modal shells and focus traps
 

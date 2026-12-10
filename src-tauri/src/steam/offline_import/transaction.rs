@@ -7,6 +7,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
@@ -153,8 +154,21 @@ fn commit(
         ));
     }
 
-    let written = read_bounded(target_path, MAX_SHORTCUTS_BYTES)
-        .map_err(|error| format!("Could not verify the written shortcuts file: {error}"))?;
+    let written = match read_bounded(target_path, MAX_SHORTCUTS_BYTES) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return Err(fail_and_roll_back(
+                backup_root,
+                &backup,
+                target_path,
+                new_fingerprint,
+                original,
+                FailureKind::VerificationRead(format!(
+                    "Could not verify the written shortcuts file: {error}"
+                )),
+            ));
+        }
+    };
     let verified =
         read_shortcuts(&written).is_ok() && fingerprint(Some(&written)) == new_fingerprint;
     if !verified {
@@ -174,6 +188,7 @@ fn commit(
 enum FailureKind<'a> {
     Write(&'a str),
     Verification,
+    VerificationRead(String),
 }
 
 /// Roll back a partially applied import, persist the resulting journal status
@@ -207,6 +222,12 @@ fn fail_and_roll_back(
         }
         (FailureKind::Verification, Err(error)) => {
             format!("The written shortcuts file failed verification and rollback failed: {error}")
+        }
+        (FailureKind::VerificationRead(error), Ok(())) => {
+            format!("{error}. The original was restored.")
+        }
+        (FailureKind::VerificationRead(error), Err(rollback_error)) => {
+            format!("{error}. Rollback failed: {rollback_error}")
         }
     };
     match journal_error {
@@ -319,6 +340,15 @@ fn rollback_if_matching(
     }
 }
 
+fn next_backup_id(created_at_ms: u64) -> String {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "{created_at_ms}-{}-{}",
+        std::process::id(),
+        NEXT_ID.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
 fn create_backup(
     backup_root: &Path,
     target_path: &Path,
@@ -329,7 +359,7 @@ fn create_backup(
         .duration_since(UNIX_EPOCH)
         .map_err(|error| format!("Could not read the system clock: {error}"))?
         .as_millis() as u64;
-    let id = format!("{created_at_ms}-{}", std::process::id());
+    let id = next_backup_id(created_at_ms);
     let directory = backup_root.join("imports").join(&id);
     fs::create_dir_all(&directory)
         .map_err(|error| format!("Could not create the backup directory: {error}"))?;
@@ -652,5 +682,12 @@ mod tests {
         let listing = list_import_backups(backups.path()).expect("list");
         assert_eq!(listing.backups.len(), 1);
         assert_eq!(listing.backups[0].id, outcome.backup_id.expect("backup id"));
+    }
+    #[test]
+    fn backup_ids_stay_unique_within_the_same_millisecond() {
+        let first = next_backup_id(1_700_000_000_000);
+        let second = next_backup_id(1_700_000_000_000);
+        assert_ne!(first, second);
+        assert!(first.starts_with("1700000000000-"));
     }
 }
