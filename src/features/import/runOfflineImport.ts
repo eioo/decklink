@@ -1,0 +1,125 @@
+import type { Dispatch, SetStateAction } from "react";
+import { errorMessage } from "../../lib/errors";
+import { executableKey } from "../../lib/identity";
+import type { DeckLinkApi } from "../../lib/ipc/contract";
+import type { OfflineImportPlan } from "../../types/steam";
+import { importDraft } from "./draft";
+import type { ImportOutcome } from "./outcomes";
+import type { ReviewItem } from "./useImportReview";
+
+type RunOfflineImportArgs = {
+  api: DeckLinkApi;
+  items: ReviewItem[];
+  targetIds: string[];
+  setOfflinePlan: (plan: OfflineImportPlan) => void;
+  setOutcomes: Dispatch<SetStateAction<Record<string, ImportOutcome>>>;
+  setProgress: Dispatch<
+    SetStateAction<{ completed: number; total: number } | null>
+  >;
+  setImporting: Dispatch<SetStateAction<boolean>>;
+  setSummary: Dispatch<SetStateAction<string | null>>;
+  onImported: (ids: ReadonlySet<string>) => void;
+};
+
+export async function executeOfflineImport({
+  api,
+  items,
+  targetIds,
+  setOfflinePlan,
+  setOutcomes,
+  setProgress,
+  setImporting,
+  setSummary,
+  onImported,
+}: RunOfflineImportArgs) {
+  const itemsToImport = targetIds
+    .map((id) => items.find((item) => item.candidate.id === id))
+    .filter((item): item is ReviewItem => item !== undefined);
+  if (itemsToImport.length === 0) {
+    return;
+  }
+
+  setImporting(true);
+  setSummary(null);
+  setProgress({ completed: 0, total: itemsToImport.length });
+  try {
+    const plan = await api.planOfflineImport(
+      itemsToImport.map((item) => importDraft(item.candidate)),
+    );
+    setOfflinePlan(plan);
+    if (plan.shortcuts.length === 0) {
+      setSummary("Nothing new to add.");
+      return;
+    }
+
+    const outcome = await api.applyOfflineImport(plan, true);
+    const addedByPath = new Map(
+      outcome.added.map((shortcut) => [
+        executableKey(shortcut.executable),
+        shortcut,
+      ]),
+    );
+    const skippedByPath = new Map(
+      outcome.skipped.map((shortcut) => [
+        executableKey(shortcut.executable),
+        shortcut,
+      ]),
+    );
+    const imported = new Set<string>();
+    for (const item of itemsToImport) {
+      const executable = executableKey(item.candidate.executable);
+      const added = addedByPath.get(executable);
+      if (added) {
+        imported.add(item.candidate.id);
+        setOutcomes((previous) => ({
+          ...previous,
+          [item.candidate.id]:
+            outcome.warnings.length > 0
+              ? {
+                  state: "addedWithWarnings",
+                  appId: added.appId,
+                  warnings: outcome.warnings,
+                }
+              : { state: "added", appId: added.appId, warnings: [] },
+        }));
+        continue;
+      }
+      const skipped = skippedByPath.get(executable);
+      setOutcomes((previous) => ({
+        ...previous,
+        [item.candidate.id]: {
+          state: "failed",
+          message: skipped
+            ? `Not added: ${skipped.reason.replaceAll("_", " ")}.`
+            : "Steam did not confirm this shortcut.",
+        },
+      }));
+    }
+    onImported(imported);
+    setProgress({
+      completed: itemsToImport.length,
+      total: itemsToImport.length,
+    });
+    const parts = [
+      `Added ${outcome.added.length} of ${itemsToImport.length} ${
+        itemsToImport.length === 1 ? "game" : "games"
+      }.`,
+    ];
+    if (outcome.warnings.length > 0) {
+      parts.push("Review the warnings below.");
+    }
+    setSummary(parts.join(" "));
+  } catch (caught) {
+    const message = errorMessage(caught, "Offline import failed.");
+    for (const item of itemsToImport) {
+      setOutcomes((previous) => ({
+        ...previous,
+        [item.candidate.id]: { state: "failed", message },
+      }));
+    }
+    setSummary(message);
+  } finally {
+    setProgress(null);
+    setImporting(false);
+  }
+}
