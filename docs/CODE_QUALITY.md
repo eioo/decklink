@@ -114,7 +114,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q26 — remove the `libraryRef` mirror
 - [x] Q27 — wire real retry actions or label them Dismiss
 - [x] Q28 — consolidate presentation maps and batch summaries
-- [ ] Q29 — tighten optional/duplicated wire types
+- [x] Q29 — tighten optional/duplicated wire types
 - [ ] Q30 — extract artwork-picker state
 
 ---
@@ -729,6 +729,14 @@ A shared control set should not import a feature's filtering module.
 
 Remedy: normalize required arrays at the IPC boundary, use one draft type and
 one target type, and choose one source of truth for installation membership.
+
+### Additional findings from Q29
+
+- `types/discovery.ts:30` still marks `DiscoverySnapshot.installations`
+  optional even though `discovery/scanner.rs:75-85` always serializes it.
+  `useLibrary` therefore keeps the `snapshot.installations ?? previous?...
+  ?? []` fallback. Tighten that wire type separately so scan snapshots get the
+  same treatment as library snapshots.
 
 ### Q30. `ArtworkPicker` resets ten state fields by hand across effects
 

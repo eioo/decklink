@@ -1,3 +1,5 @@
+import type { SteamTargetSelection } from "./steam";
+
 export type ExecutableKind = "windows-pe" | "linux-elf" | "appimage" | "script";
 
 export type Confidence = "high" | "medium" | "low" | "unknown";
@@ -124,10 +126,7 @@ export type CandidateEdit = {
   compatibilityTool: string;
 };
 
-export type SteamTarget = {
-  installationId: string;
-  accountId: string;
-  label: string;
+export type SteamTarget = SteamTargetSelection & {
   confirmed: boolean;
 };
 
@@ -153,9 +152,9 @@ export type ShortcutMatch = {
 export type LibrarySnapshot = {
   target: SteamTarget;
   candidates: Candidate[];
-  installations?: Installation[];
-  shortcuts?: LibraryShortcut[];
-  shortcutMatches?: ShortcutMatch[];
+  installations: Installation[];
+  shortcuts: LibraryShortcut[];
+  shortcutMatches: ShortcutMatch[];
   scannedAt: string | null;
   warnings: string[];
 };

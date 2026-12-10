@@ -7,7 +7,7 @@ import type { Candidate } from "../../types/library";
 import type {
   LiveArtworkResult,
   OfflineImportPlan,
-  OfflineShortcutDraft,
+  ShortcutDraft,
 } from "../../types/steam";
 import { importDraft } from "./draft";
 import type { ReviewItem } from "./useImportReview";
@@ -31,7 +31,7 @@ function reviewItem(
   return { candidate: value, duplicate: null, artwork };
 }
 
-function offlinePlan(drafts: OfflineShortcutDraft[]): OfflineImportPlan {
+function offlinePlan(drafts: ShortcutDraft[]): OfflineImportPlan {
   return {
     targetPath: "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
     expectedFingerprint: "offline-plan",

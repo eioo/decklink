@@ -22,12 +22,11 @@ import type {
   ImportBackupList,
   ImportBackupSummary,
   LiveArtworkResult,
-  LiveShortcutDraft,
   LiveShortcutList,
   LiveShortcutWriteResult,
   OfflineImportOutcome,
   OfflineImportPlan,
-  OfflineShortcutDraft,
+  ShortcutDraft,
   SteamCatalogStatus,
   SteamLiveStatus,
   SteamOverview,
@@ -50,7 +49,7 @@ export type DeckLinkApi = {
   getSteamLiveStatus(): Promise<SteamLiveStatus>;
   listLiveShortcuts(): Promise<LiveShortcutList>;
   createLiveShortcut(
-    draft: LiveShortcutDraft,
+    draft: ShortcutDraft,
     confirm: boolean,
   ): Promise<LiveShortcutWriteResult>;
   applyLiveArtwork(
@@ -59,7 +58,7 @@ export type DeckLinkApi = {
     confirm: boolean,
   ): Promise<LiveArtworkResult>;
   planOfflineImport(
-    drafts: OfflineShortcutDraft[],
+    drafts: ShortcutDraft[],
   ): Promise<OfflineImportPlan>;
   applyOfflineImport(
     plan: OfflineImportPlan,

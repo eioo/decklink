@@ -214,7 +214,7 @@ describe("LibraryScreen", () => {
     const library: LibrarySnapshot = {
       ...mockLibrary,
       candidates: [...mockLibrary.candidates, alternate],
-      installations: mockLibrary.installations?.map((installation) =>
+      installations: mockLibrary.installations.map((installation) =>
         installation.id === "aster"
           ? {
               ...installation,
@@ -282,7 +282,7 @@ describe("LibraryScreen", () => {
     const library: LibrarySnapshot = {
       ...mockLibrary,
       candidates: [...mockLibrary.candidates, ignored],
-      installations: mockLibrary.installations?.map((installation) =>
+      installations: mockLibrary.installations.map((installation) =>
         installation.id === "aster"
           ? {
               ...installation,
@@ -375,7 +375,7 @@ describe("LibraryScreen", () => {
     const library: LibrarySnapshot = {
       ...mockLibrary,
       candidates: [...mockLibrary.candidates, alternate],
-      installations: mockLibrary.installations?.map((installation) =>
+      installations: mockLibrary.installations.map((installation) =>
         installation.id === "aster"
           ? {
               ...installation,
@@ -913,7 +913,7 @@ describe("LibraryScreen", () => {
     const library: LibrarySnapshot = {
       ...mockLibrary,
       candidates: [...mockLibrary.candidates, alternate],
-      installations: mockLibrary.installations?.map((installation) =>
+      installations: mockLibrary.installations.map((installation) =>
         installation.id === "aster"
           ? {
               ...installation,

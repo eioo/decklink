@@ -24,12 +24,11 @@ import type {
   ImportBackupList,
   ImportBackupSummary,
   LiveArtworkResult,
-  LiveShortcutDraft,
   LiveShortcutList,
   LiveShortcutWriteResult,
   OfflineImportOutcome,
   OfflineImportPlan,
-  OfflineShortcutDraft,
+  ShortcutDraft,
   SteamCatalogStatus,
   SteamLiveStatus,
   SteamOverview,
@@ -37,6 +36,7 @@ import type {
   SteamTargetSelection,
 } from "../../types/steam";
 import type { DeckLinkApi } from "./contract";
+import { normalizeLibrarySnapshot, type LibrarySnapshotWire } from "./normalize";
 
 let previewApi: Promise<DeckLinkApi> | undefined;
 
@@ -63,9 +63,11 @@ export const api: DeckLinkApi = {
 
   async listLibrary(): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return (await preview()).listLibrary();
+      return normalizeLibrarySnapshot(await (await preview()).listLibrary());
     }
-    return invoke<LibrarySnapshot>("list_library");
+    return normalizeLibrarySnapshot(
+      await invoke<LibrarySnapshotWire>("list_library"),
+    );
   },
 
   async listSteamTargets(): Promise<SteamOverview> {
@@ -99,7 +101,7 @@ export const api: DeckLinkApi = {
   },
 
   async createLiveShortcut(
-    draft: LiveShortcutDraft,
+    draft: ShortcutDraft,
     confirm: boolean,
   ): Promise<LiveShortcutWriteResult> {
     if (!isTauri()) {
@@ -126,7 +128,7 @@ export const api: DeckLinkApi = {
   },
 
   async planOfflineImport(
-    drafts: OfflineShortcutDraft[],
+    drafts: ShortcutDraft[],
   ): Promise<OfflineImportPlan> {
     if (!isTauri()) {
       return (await preview()).planOfflineImport(drafts);
@@ -282,23 +284,35 @@ export const api: DeckLinkApi = {
 
   async addManualExecutable(path: string): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return (await preview()).addManualExecutable(path);
+      return normalizeLibrarySnapshot(
+        await (await preview()).addManualExecutable(path),
+      );
     }
-    return invoke<LibrarySnapshot>("add_manual_executable", { path });
+    return normalizeLibrarySnapshot(
+      await invoke<LibrarySnapshotWire>("add_manual_executable", { path }),
+    );
   },
 
   async updateCandidate(edit: CandidateEdit): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return (await preview()).updateCandidate(edit);
+      return normalizeLibrarySnapshot(
+        await (await preview()).updateCandidate(edit),
+      );
     }
-    return invoke<LibrarySnapshot>("update_candidate", { edit });
+    return normalizeLibrarySnapshot(
+      await invoke<LibrarySnapshotWire>("update_candidate", { edit }),
+    );
   },
 
   async updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return (await preview()).updateInstallation(edit);
+      return normalizeLibrarySnapshot(
+        await (await preview()).updateInstallation(edit),
+      );
     }
-    return invoke<LibrarySnapshot>("update_installation", { edit });
+    return normalizeLibrarySnapshot(
+      await invoke<LibrarySnapshotWire>("update_installation", { edit }),
+    );
   },
 
   async validateSteamIdentities(
@@ -314,9 +328,13 @@ export const api: DeckLinkApi = {
 
   async removeManualCandidate(id: string): Promise<LibrarySnapshot> {
     if (!isTauri()) {
-      return (await preview()).removeManualCandidate(id);
+      return normalizeLibrarySnapshot(
+        await (await preview()).removeManualCandidate(id),
+      );
     }
-    return invoke<LibrarySnapshot>("remove_manual_candidate", { id });
+    return normalizeLibrarySnapshot(
+      await invoke<LibrarySnapshotWire>("remove_manual_candidate", { id }),
+    );
   },
 
   async getArtworkPreferences(): Promise<ArtworkPreferences> {

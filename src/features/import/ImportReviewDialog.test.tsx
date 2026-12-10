@@ -9,7 +9,7 @@ import type { Candidate } from "../../types/library";
 import type {
   LiveShortcut,
   OfflineImportPlan,
-  OfflineShortcutDraft,
+  ShortcutDraft,
   SteamLiveStatus,
 } from "../../types/steam";
 import { ImportReviewDialog } from "./ImportReviewDialog";
@@ -43,7 +43,7 @@ const offlineStatus: SteamLiveStatus = {
 };
 
 function offlinePlan(
-  drafts: OfflineShortcutDraft[],
+  drafts: ShortcutDraft[],
   skipped: OfflineImportPlan["skipped"] = [],
 ): OfflineImportPlan {
   return {
@@ -150,7 +150,7 @@ describe("ImportReviewDialog", () => {
     const user = userEvent.setup();
     const onImported = vi.fn();
     const planOfflineImport = vi.fn(
-      async (drafts: OfflineShortcutDraft[]) => offlinePlan(drafts),
+      async (drafts: ShortcutDraft[]) => offlinePlan(drafts),
     );
     const applyOfflineImport = vi.fn(async (plan: OfflineImportPlan) => ({
       backupId: "backup-1",
@@ -200,7 +200,7 @@ describe("ImportReviewDialog", () => {
   it("shows offline duplicate status and only plans new games", async () => {
     const user = userEvent.setup();
     const planOfflineImport = vi.fn(
-      async (drafts: OfflineShortcutDraft[]) =>
+      async (drafts: ShortcutDraft[]) =>
         offlinePlan(drafts.filter((draft) => draft.name !== "Aster"), [
           {
             name: "Aster",
