@@ -1,5 +1,6 @@
 import { GameCover } from "../../components/GameCover";
 import { kindLabel } from "../../lib/libraryPresentation";
+import { shortcutNeedsUpdate } from "./draft";
 import { ImportState } from "./ImportState";
 import type { ImportOutcome } from "./outcomes";
 import type { ReviewItem } from "./useImportReview";
@@ -12,6 +13,11 @@ export function ImportReviewRow({
   outcome?: ImportOutcome;
 }) {
   const { candidate, duplicate, artwork } = item;
+  const updateReady =
+    duplicate?.kind === "executable" &&
+    duplicate.shortcut !== null &&
+    (shortcutNeedsUpdate(candidate, duplicate.shortcut) ||
+      (artwork !== undefined && artwork.choices.length > 0));
 
   return (
     <li className="px-3 py-2.5">
@@ -34,9 +40,15 @@ export function ImportReviewRow({
             ) : null}
           </p>
         </div>
-        <ImportState duplicate={duplicate} outcome={outcome} />
+        <ImportState
+          duplicate={duplicate}
+          outcome={outcome}
+          updateReady={updateReady}
+        />
       </div>
-      {outcome?.state === "failed" || outcome?.state === "artworkFailed" ? (
+      {outcome?.state === "failed" ||
+      outcome?.state === "updateFailed" ||
+      outcome?.state === "artworkFailed" ? (
         <p className="mt-1.5 text-[11px] leading-relaxed text-danger">
           {outcome.message}
         </p>

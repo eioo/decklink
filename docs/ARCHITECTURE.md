@@ -70,7 +70,7 @@ type SteamCapabilities = {
   resetCompatibilityTool: boolean; setArtwork: boolean; removeArtwork: boolean;
 };
 type SteamLiveStatus = {
-  mode: SteamIntegrationMode; steamRunning: boolean; debuggingEnabled: boolean;
+  mode: SteamIntegrationMode; steamRunning: boolean;
   endpoint: string | null; targetTitle: string | null;
   capabilities: SteamCapabilities | null; warnings: string[]; message: string;
 };

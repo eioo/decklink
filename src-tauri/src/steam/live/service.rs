@@ -73,13 +73,6 @@ pub async fn status(home: &Path) -> SteamLiveStatus {
 
     let discovery = discovery::discover().await;
     let Some(discovered) = discovery.discovered else {
-        let mut warnings = discovery.warnings;
-        if !flag_present {
-            warnings.push(
-                "CEF remote debugging is not enabled. Enable it in Steam's developer settings (or create the .cef-enable-remote-debugging flag file), then restart Steam once."
-                    .to_owned(),
-            );
-        }
         return SteamLiveStatus {
             mode: SteamIntegrationMode::RunningDisconnected,
             steam_running: true,
@@ -87,13 +80,11 @@ pub async fn status(home: &Path) -> SteamLiveStatus {
             endpoint: None,
             target_title: None,
             capabilities: None,
-            warnings,
+            warnings: discovery.warnings,
             message: if discovery.reachable_ports.is_empty() {
-                "Steam is running, but its debugging interface is not reachable. A one-time restart with CEF remote debugging may be needed."
-                    .to_owned()
+                "Steam is running. Close Steam to import or update shortcuts offline.".to_owned()
             } else {
-                "Steam's debugger is reachable, but its shared UI context is not ready yet. Try again in a moment."
-                    .to_owned()
+                "Steam is still starting. Try again in a moment.".to_owned()
             },
         };
     };
@@ -117,8 +108,7 @@ pub async fn status(home: &Path) -> SteamLiveStatus {
             target_title: Some(discovered.target.title),
             capabilities: Some(capabilities),
             warnings: discovery.warnings,
-            message: "Steam's debugging interface is present, but the APIs DeckLink needs are missing or incomplete."
-                .to_owned(),
+            message: "This Steam client is missing one or more APIs DeckLink needs.".to_owned(),
         },
         Err(error) => SteamLiveStatus {
             mode: SteamIntegrationMode::Incompatible,

@@ -25,6 +25,7 @@ import type {
   ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcutList,
+  LiveShortcutUpdate,
   LiveShortcutWriteResult,
   OfflineImportOutcome,
   OfflineImportPlan,
@@ -125,6 +126,18 @@ export const api: DeckLinkApi = {
     }
     return invoke<LiveShortcutWriteResult>("create_live_shortcut", {
       draft: { ...draft, confirm },
+    });
+  },
+
+  async updateLiveShortcut(
+    update: LiveShortcutUpdate,
+    confirm: boolean,
+  ): Promise<LiveShortcutWriteResult> {
+    if (!isTauri()) {
+      return (await preview()).updateLiveShortcut(update, confirm);
+    }
+    return invoke<LiveShortcutWriteResult>("update_live_shortcut", {
+      update: { ...update, confirm },
     });
   },
 

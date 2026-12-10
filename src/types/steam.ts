@@ -53,7 +53,6 @@ export type SteamCapabilities = {
 export type SteamLiveStatus = {
   mode: SteamIntegrationMode;
   steamRunning: boolean;
-  debuggingEnabled: boolean;
   endpoint: string | null;
   targetTitle: string | null;
   capabilities: SteamCapabilities | null;
@@ -85,6 +84,19 @@ export type ShortcutDraft = {
   launchOptions: string;
   compatibilityTool: string;
   candidateId?: string;
+  /** Plan an existing executable match even when its fields already agree. */
+  updateExisting?: boolean;
+};
+
+export type LiveShortcutUpdate = {
+  appId: number;
+  /** The display name the caller last loaded. A mismatch aborts the update. */
+  expectedName: string;
+  name: string;
+  executable: string;
+  startDir: string;
+  launchOptions: string;
+  compatibilityTool: string;
 };
 
 export type SteamLifecycleOutcome = {
@@ -106,6 +118,18 @@ export type PlannedShortcut = {
   storedExecutable: string;
   appId: number;
   candidateId?: string;
+};
+
+export type PlannedShortcutUpdate = {
+  order: string;
+  appId: number;
+  expectedName: string;
+  name: string;
+  executable: string;
+  startDir: string;
+  launchOptions: string;
+  storedExecutable: string;
+  candidateId: string;
 };
 
 export type SkipReason =
@@ -131,6 +155,7 @@ export type OfflineImportPlan = {
   targetPath: string;
   expectedFingerprint: string;
   shortcuts: PlannedShortcut[];
+  updates: PlannedShortcutUpdate[];
   skipped: OfflineSkippedShortcut[];
   warnings: string[];
 };
@@ -147,6 +172,7 @@ export type OfflineImportOutcome = {
   backupId: string | null;
   targetPath: string;
   added: PlannedShortcut[];
+  updated: PlannedShortcutUpdate[];
   skipped: OfflineSkippedShortcut[];
   warnings: string[];
   artwork: OfflineArtworkOutcome[];

@@ -41,7 +41,7 @@ describe("ImportReviewDialog live import and artwork", () => {
         api={createTestApi({
           listLiveShortcuts: async () => ({
             endpoint: "http://127.0.0.1:8080",
-            targetTitle: "SharedJSContext",
+            targetTitle: "Steam",
             shortcuts: [duplicate],
             warnings: [],
           }),
@@ -226,7 +226,7 @@ describe("ImportReviewDialog live import and artwork", () => {
         api={createTestApi({
           listLiveShortcuts: async () => ({
             endpoint: "http://127.0.0.1:8080",
-            targetTitle: "SharedJSContext",
+            targetTitle: "Steam",
             shortcuts: [duplicate],
             warnings: [],
           }),
@@ -257,6 +257,85 @@ describe("ImportReviewDialog live import and artwork", () => {
       await screen.findAllByText("Updated artwork for 1 of 1 game."),
     ).not.toHaveLength(0);
     expect(screen.getByText("Artwork updated")).toBeInTheDocument();
+  });
+
+  it("updates the existing shortcut name and artwork without adding a duplicate", async () => {
+    const user = userEvent.setup();
+    const renamed = { ...aster, title: "Aster Prime" };
+    const duplicate = liveShortcutFor(aster);
+    const createLiveShortcut = vi.fn();
+    const closeSteam = vi.fn();
+    const updateLiveShortcut = vi.fn(async () => ({
+      appId: 7,
+      verified: true,
+      shortcut: liveShortcutFor(renamed),
+      warnings: [],
+    }));
+    const applyLiveArtwork = vi.fn(
+      async (_candidateId: string, appId: number) => ({
+        appId,
+        applied: ["Portrait", "Wide", "Hero", "Logo", "Icon"],
+        failed: [],
+        verified: true,
+        warnings: [],
+      }),
+    );
+    const onImported = vi.fn();
+
+    render(
+      <ImportReviewDialog
+        api={createTestApi({
+          listLiveShortcuts: async () => ({
+            endpoint: "http://127.0.0.1:8080",
+            targetTitle: "Steam",
+            shortcuts: [duplicate],
+            warnings: [],
+          }),
+          createLiveShortcut,
+          closeSteam,
+          updateLiveShortcut,
+          applyLiveArtwork,
+        })}
+        candidates={[renamed]}
+        artworkByCandidateId={artworkMap([
+          [renamed.id, mockOfficialArtwork(renamed.id, renamed.title)],
+        ])}
+        onImported={onImported}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(await screen.findByText("Ready to update")).toBeVisible();
+    const update = screen.getByRole("button", {
+      name: "Update 1 game in Steam",
+    });
+    await waitFor(() => expect(update).toBeEnabled());
+    await user.click(update);
+
+    await waitFor(() =>
+      expect(updateLiveShortcut).toHaveBeenCalledWith(
+        {
+          appId: 7,
+          expectedName: "Aster",
+          name: "Aster Prime",
+          executable: renamed.executable,
+          startDir: renamed.workingDirectory,
+          launchOptions: "",
+          compatibilityTool: "",
+        },
+        true,
+      ),
+    );
+    expect(applyLiveArtwork).toHaveBeenCalledWith("candidate-aster", 7, true);
+    expect(createLiveShortcut).not.toHaveBeenCalled();
+    expect(closeSteam).not.toHaveBeenCalled();
+    expect(onImported).not.toHaveBeenCalled();
+    expect(
+      await screen.findAllByText(
+        "Updated 1 of 1 game. Artwork applied to 1 of 1 game.",
+      ),
+    ).not.toHaveLength(0);
+    expect(screen.getByText("Updated")).toBeInTheDocument();
   });
 
   it("keeps a created shortcut when artwork fails and reports a warning", async () => {
@@ -359,6 +438,7 @@ describe("ImportReviewDialog live import and artwork", () => {
         backupId: "backup-1",
         targetPath: plan.targetPath,
         added: plan.shortcuts,
+        updated: plan.updates,
         skipped: plan.skipped,
         warnings: [],
         artwork: [],
@@ -377,7 +457,7 @@ describe("ImportReviewDialog live import and artwork", () => {
                   capabilities: null,
                   endpoint: null,
                   targetTitle: null,
-                  message: "Steam is running without debugging.",
+                  message: "Steam is running.",
                 }
               : offlineStatus,
           closeSteam,
@@ -417,7 +497,7 @@ describe("ImportReviewDialog live import and artwork", () => {
             capabilities: null,
             endpoint: null,
             targetTitle: null,
-            message: "Steam is running without debugging.",
+            message: "Steam is running.",
           }),
           closeSteam,
         })}
@@ -428,9 +508,7 @@ describe("ImportReviewDialog live import and artwork", () => {
       />,
     );
 
-    expect(
-      await screen.findByText("Steam is running without its debugger"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Steam is running")).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: "Close Steam and import" }),
     );

@@ -27,15 +27,15 @@ import review, artwork picker, discovery report and save semantics are reused.
 | Results | Per-game outcome, deduplicated warning details, batch summary | Implemented in import review |
 
 Live shortcut, compatibility and artwork writes are enabled only while Steam is
-running with its debugging interface available. Every change requires an
+running and its live client is reachable. Every change requires an
 explicit confirmation; shortcut and artwork operations read their result back
 where Steam exposes it. Saved artwork is applied after the shortcut is created.
 Artwork selections are stored in DeckLink's config directory and rendered in the
 library. When Steam is closed, import review uses the existing offline fallback
-that writes one backed-up, verified transaction and does not apply artwork.
-Direct ad-hoc VDF writes are not implemented. The SteamGridDB key is saved in
-the system keyring when available, with a disclosed owner-only file fallback
-when it is not.
+that writes one backed-up, verified transaction for additions and
+existing-shortcut updates, including saved artwork. Direct ad-hoc VDF writes are
+not implemented. The SteamGridDB key is saved in the system keyring when
+available, with a disclosed owner-only file fallback when it is not.
 
 ## Shell and layout
 
@@ -117,10 +117,12 @@ when it is not.
 - Header: `Game details` and a close button. Hero: saved hero, landscape or
   portrait art where available, otherwise the cover-tone ground with the
   controller motif. Then the full title, status and primary action.
-- Primary action: `Add to Steam` for a new game, `Manage shortcut` for an
-  existing game and `Review in Steam` for a name conflict. It opens the existing
-  import review workflow; it does not write on click. An unavailable executable
-  keeps a disabled `Executable unavailable` action with an explanation.
+- Primary action: `Import to Steam` for a new game, `Update in Steam library`
+  for an existing game and `Review in Steam` for a name conflict. For an existing
+  game it first saves pending DeckLink edits, then opens the update review
+  workflow where the shortcut name and artwork can be updated; it does not
+  write to Steam on click. An unavailable executable keeps a disabled
+  `Executable unavailable` action with an explanation.
 - When a shortcut match exists, a quiet row names the existing shortcut and its
   App ID.
 - Launch target: a select when the installation has alternatives, the full
@@ -213,18 +215,21 @@ when it is not.
   the live shortcut during import; a failed artwork slot is reported without
   removing the shortcut.
 - Import review checks the running Steam client before enabling `Add N games to
-  Steam`. Duplicate executables are skipped as already in Steam; duplicate names
-  stay visible but are not added. An executable match with saved art offers
-  `Update artwork for N games` and never creates a second shortcut. New games are
-  created sequentially, then saved artwork is applied with bounded concurrency.
-  A determinate progress bar reports finished games out of the batch. Official
-  Steam artwork supplies the game's actual icon; DeckLink does not synthesize one
-  from a logo or cover. Shortcut success survives an artwork failure, and failed
-  shortcuts offer `Retry failed`. Closing after a partial import keeps the
-  successful results.
-- The header connection indicator distinguishes live, running with debugging
-  unavailable, closed with offline imports available, unsupported and unknown.
-  Do not present the offline fallback as a live write.
+  Steam`. Duplicate executables are skipped from the add set; changed saved
+  names, launch details or artwork offer `Update N games in Steam` (or `Update
+  artwork for N games`) and never create a second shortcut. Duplicate names
+  stay visible but are not added. New games are created sequentially, then
+  saved artwork is applied with bounded concurrency. A determinate progress bar
+  reports finished games out of the batch. Official Steam artwork supplies the
+  game's actual icon; DeckLink does not synthesize one from a logo or cover.
+  Shortcut success survives an artwork failure, and failed shortcuts offer
+  `Retry failed`. Closing after a partial import keeps the successful results.
+  When Steam must be closed first, additions and existing-shortcut updates run
+  automatically in one backed-up offline transaction, Steam is reopened, and the
+  dialog finishes with `Done` / `Close` even when there was nothing new.
+- The header connection indicator distinguishes live, running with offline
+  changes available, closed with offline imports available, unsupported and
+  unknown. Do not present the offline fallback as a live write.
 - Unavailable cover art drops to 55% opacity; the title, status and inspector
   action stay visible. Status is always an icon or dot plus text, never colour
   alone.
@@ -248,8 +253,9 @@ when it is not.
 
 ## Copy
 
-Primary actions: `Rescan`, `Add games`, `Add to Steam`, `Manage shortcut`,
-`Review import`, `Add N games to Steam` and `Done`. Secondary and contextual
+Primary actions: `Rescan`, `Add games`, `Import to Steam`, `Update in Steam
+library`, `Review import`, `Review update`, `Add N games to Steam`, `Update N
+games in Steam` and `Done`. Secondary and contextual
 actions: `Select games`, `Cancel selection`, `Add folder`, `Add executable`,
 `Select visible`, `Select unimported`, `Apply official artwork`, `Review in
 Steam`, `Choose artwork`, `Use official artwork`, `Delete artwork`, `Save
@@ -259,11 +265,11 @@ Statuses: `Not imported`, `In Steam`, `Needs review`, `Executable unavailable`,
 `Steam connected`, `Steam running`, `Steam closed`, `Steam unsupported` and
 `Steam status unavailable`.
 
-Use specific recovery copy such as `Steam import is not available` with
-instructions to enable debugging, not a generic failure. Say `Game files are not
-deleted.` during manual removal and `Saved locally; not written to Steam.` in the
-artwork section. Clearly say no artwork key is required to import games. Never
-imply DeckLink is an official Valve application.
+Use specific recovery copy such as `Steam import or update is not available`
+with the close-Steam fallback, not a generic failure. Say `Game files are not deleted.`
+during manual removal and `Saved locally; not written to Steam.` in the artwork
+section. Clearly say no artwork key is required to import games. Never imply
+DeckLink is an official Valve application.
 
 Live writes are confirmation-gated. Put `Protected writes` in the Library status
 rail and one contextual live-import notice in Settings; do not repeat the

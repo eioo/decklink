@@ -3,6 +3,7 @@ import type { Candidate } from "../../types/library";
 import type {
   LiveShortcut,
   OfflineSkippedShortcut,
+  PlannedShortcutUpdate,
 } from "../../types/steam";
 
 export type DuplicateKind = "executable" | "name" | "conflict";
@@ -34,8 +35,28 @@ export function duplicateFor(
 export function offlineDuplicateFor(
   candidate: Candidate,
   skipped: readonly OfflineSkippedShortcut[],
+  updates: readonly PlannedShortcutUpdate[] = [],
 ): Duplicate | null {
   const executable = executableKey(candidate.executable);
+  const update = updates.find(
+    (shortcut) =>
+      (shortcut.candidateId !== "" && shortcut.candidateId === candidate.id) ||
+      executableKey(shortcut.executable) === executable,
+  );
+  if (update) {
+    return {
+      kind: "executable",
+      shortcut: {
+        appId: update.appId,
+        appName: update.expectedName,
+        executable: update.executable,
+        storedExecutable: update.storedExecutable,
+        startDir: update.startDir,
+        launchOptions: update.launchOptions,
+        shortcutPath: "",
+      },
+    };
+  }
   const match = skipped.find(
     (shortcut) =>
       executableKey(shortcut.executable) === executable ||

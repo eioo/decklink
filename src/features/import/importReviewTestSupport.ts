@@ -44,7 +44,7 @@ export function liveShortcutFor(
 export const offlineStatus: SteamLiveStatus = {
   mode: "offline",
   steamRunning: false,
-  debuggingEnabled: false,
+
   endpoint: null,
   targetTitle: null,
   capabilities: null,
@@ -68,6 +68,7 @@ export function offlinePlan(
       appId: 100 + index,
       candidateId: draft.candidateId ?? "",
     })),
+    updates: [],
     skipped,
     warnings: [],
   };

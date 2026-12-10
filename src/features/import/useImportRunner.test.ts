@@ -43,6 +43,7 @@ function offlinePlan(drafts: ShortcutDraft[]): OfflineImportPlan {
       storedExecutable: `"${draft.executable}"`,
       appId: 100 + index,
     })),
+    updates: [],
     skipped: [],
     warnings: [],
   };
@@ -57,6 +58,7 @@ function runnerArgs(overrides: Record<string, unknown> = {}) {
     setOfflinePlan: vi.fn(),
     canCreate: true,
     canUpdateArtwork: true,
+    canUpdateShortcut: true,
     canPlanOffline: false,
     checking: false,
     checkError: null,
@@ -84,6 +86,7 @@ describe("useImportRunner", () => {
       ],
       warnings: [],
       artwork: [],
+      updated: [],
     }));
     const setOfflinePlan = vi.fn();
     const onImported = vi.fn();

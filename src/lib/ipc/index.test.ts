@@ -44,4 +44,28 @@ describe("IPC library boundary", () => {
       shortcutMatches: [],
     });
   });
+
+  it("sends an existing shortcut update with confirmation", async () => {
+    const result = {
+      appId: 7,
+      verified: true,
+      shortcut: null,
+      warnings: [],
+    };
+    tauri.invoke.mockResolvedValue(result);
+    const update = {
+      appId: 7,
+      expectedName: "Old name",
+      name: "New name",
+      executable: "/home/deck/Games/Game/Game",
+      startDir: "/home/deck/Games/Game",
+      launchOptions: "",
+      compatibilityTool: "",
+    };
+
+    await expect(api.updateLiveShortcut(update, true)).resolves.toEqual(result);
+    expect(tauri.invoke).toHaveBeenCalledWith("update_live_shortcut", {
+      update: { ...update, confirm: true },
+    });
+  });
 });

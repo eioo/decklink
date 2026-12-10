@@ -2,6 +2,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Ellipsis,
   FilePlus2,
   Folder,
@@ -12,12 +13,14 @@ import {
   LayoutGrid,
   Link2,
   List,
+  Minus,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   Settings,
   ShieldCheck,
+  Square,
   Trash2,
   TriangleAlert,
   X,
@@ -36,6 +39,9 @@ export type IconName =
   | "pencil"
   | "check"
   | "close"
+  | "minimize"
+  | "maximize"
+  | "restore-window"
   | "shield"
   | "link"
   | "controller"
@@ -60,6 +66,9 @@ const icons: Record<IconName, LucideIcon> = {
   pencil: Pencil,
   check: Check,
   close: X,
+  minimize: Minus,
+  maximize: Square,
+  "restore-window": Copy,
   shield: ShieldCheck,
   link: Link2,
   controller: Gamepad2,

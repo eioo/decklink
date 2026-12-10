@@ -39,9 +39,7 @@ impl Session {
             connect_async_with_config(target.websocket_url.as_str(), Some(config), true)
                 .await
                 .map_err(|error| {
-                    LiveError::connection_failed(format!(
-                        "Could not connect to Steam's debugging target: {error}"
-                    ))
+                    LiveError::connection_failed(format!("Could not connect to Steam: {error}"))
                 })?;
 
         Ok(Self { socket, next_id: 1 })
@@ -85,13 +83,9 @@ impl Session {
                 .socket
                 .next()
                 .await
-                .ok_or_else(|| {
-                    LiveError::connection_failed("Steam closed the debugging connection.")
-                })?
+                .ok_or_else(|| LiveError::connection_failed("Steam closed the connection."))?
                 .map_err(|error| {
-                    LiveError::connection_failed(format!(
-                        "The Steam debugging connection failed: {error}"
-                    ))
+                    LiveError::connection_failed(format!("The Steam connection failed: {error}"))
                 })?;
 
             match message {
@@ -110,14 +104,12 @@ impl Session {
                         .await
                         .map_err(|error| {
                             LiveError::connection_failed(format!(
-                                "Steam's debugging connection closed unexpectedly: {error}"
+                                "Steam's connection closed unexpectedly: {error}"
                             ))
                         })?;
                 }
                 Message::Close(_) => {
-                    return Err(LiveError::connection_failed(
-                        "Steam closed the debugging connection.",
-                    ));
+                    return Err(LiveError::connection_failed("Steam closed the connection."));
                 }
                 _ => {}
             }

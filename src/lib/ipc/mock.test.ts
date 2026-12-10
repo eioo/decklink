@@ -101,6 +101,39 @@ describe("mock IPC", () => {
     expect(artwork.applied.length).toBeGreaterThan(0);
   });
 
+  it("updates a preview live shortcut with name confirmation", async () => {
+    const api = createMockApi();
+    const created = await api.createLiveShortcut(
+      {
+        name: "Preview Rename",
+        executable: "/home/deck/Games/Preview Rename/game",
+        startDir: "/home/deck/Games/Preview Rename",
+        launchOptions: "",
+        compatibilityTool: "",
+      },
+      true,
+    );
+
+    const updated = await api.updateLiveShortcut(
+      {
+        appId: created.appId,
+        expectedName: "Preview Rename",
+        name: "Preview Renamed",
+        executable: "/home/deck/Games/Preview Rename/game",
+        startDir: "/home/deck/Games/Preview Rename",
+        launchOptions: "--renamed",
+        compatibilityTool: "",
+      },
+      true,
+    );
+    expect(updated.verified).toBe(true);
+    expect(updated.shortcut?.appName).toBe("Preview Renamed");
+    expect(updated.shortcut?.launchOptions).toBe("--renamed");
+
+    const listing = await api.listLiveShortcuts();
+    expect(listing.shortcuts[0]?.appName).toBe("Preview Renamed");
+  });
+
   it("plans, applies and restores a preview offline import", async () => {
     const api = createMockApi();
     const plan = await api.planOfflineImport([
@@ -201,6 +234,7 @@ describe("mock IPC", () => {
             appId: 901,
           },
         ],
+        updates: [],
         skipped: [],
         warnings: [],
       },

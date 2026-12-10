@@ -61,6 +61,10 @@ pub struct OfflineShortcutDraft {
     /// Links the draft to its saved artwork selection. Empty means none.
     #[serde(default)]
     pub candidate_id: String,
+    /// Also plan an existing executable match even when its editable fields
+    /// already agree, so saved artwork can be applied.
+    #[serde(default)]
+    pub update_existing: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,13 +88,35 @@ pub struct SkippedShortcut {
     pub reason: SkipReason,
 }
 
+/// One existing shortcut whose editable fields will be replaced while its
+/// AppID and unknown fields stay untouched.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedShortcutUpdate {
+    pub order: String,
+    pub app_id: u32,
+    pub expected_name: String,
+    pub name: String,
+    pub executable: String,
+    pub start_dir: String,
+    pub launch_options: String,
+    pub stored_executable: String,
+    #[serde(default)]
+    pub candidate_id: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OfflineImportPlan {
     pub target_path: String,
     pub expected_fingerprint: String,
+    #[serde(default)]
     pub shortcuts: Vec<PlannedShortcut>,
+    #[serde(default)]
+    pub updates: Vec<PlannedShortcutUpdate>,
+    #[serde(default)]
     pub skipped: Vec<SkippedShortcut>,
+    #[serde(default)]
     pub warnings: Vec<String>,
 }
 
@@ -100,6 +126,7 @@ pub struct OfflineImportOutcome {
     pub backup_id: Option<String>,
     pub target_path: String,
     pub added: Vec<PlannedShortcut>,
+    pub updated: Vec<PlannedShortcutUpdate>,
     pub skipped: Vec<SkippedShortcut>,
     pub warnings: Vec<String>,
     pub artwork: Vec<OfflineArtworkOutcome>,

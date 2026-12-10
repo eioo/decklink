@@ -64,7 +64,7 @@ export function liveShortcutList(
 ): LiveShortcutList {
   return {
     endpoint: "http://127.0.0.1:8080",
-    targetTitle: "SharedJSContext",
+    targetTitle: "Steam",
     shortcuts,
     warnings: [],
   };

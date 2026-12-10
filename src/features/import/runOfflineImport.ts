@@ -45,17 +45,34 @@ export async function executeOfflineImport({
   setProgress({ completed: 0, total: itemsToImport.length });
   try {
     const plan = await api.planOfflineImport(
-      itemsToImport.map((item) => importDraft(item.candidate)),
+      itemsToImport.map((item) =>
+        importDraft(
+          item.candidate,
+          (item.artwork?.choices.length ?? 0) > 0,
+        ),
+      ),
     );
     setOfflinePlan(plan);
-    if (plan.shortcuts.length === 0) {
-      setSummary("Nothing new to add.");
+    if (plan.shortcuts.length === 0 && plan.updates.length === 0) {
+      setSummary("Nothing new to add or update.");
       return;
     }
 
     const outcome = await api.applyOfflineImport(plan, true);
     const addedByPath = new Map(
       outcome.added.map((shortcut) => [
+        executableKey(shortcut.executable),
+        shortcut,
+      ]),
+    );
+    const updatedByCandidateId = new Map(
+      outcome.updated.map((shortcut) => [
+        shortcut.candidateId,
+        shortcut,
+      ]),
+    );
+    const updatedByPath = new Map(
+      outcome.updated.map((shortcut) => [
         executableKey(shortcut.executable),
         shortcut,
       ]),
@@ -70,6 +87,7 @@ export async function executeOfflineImport({
       outcome.artwork.map((artwork) => [artwork.appId, artwork]),
     );
     const imported = new Set<string>();
+    const updated = new Set<string>();
     let artworkGames = 0;
     let artworkApplied = 0;
     for (const item of itemsToImport) {
@@ -102,6 +120,42 @@ export async function executeOfflineImport({
         }));
         continue;
       }
+
+      const updatedShortcut =
+        updatedByCandidateId.get(item.candidate.id) ??
+        updatedByPath.get(executable);
+      if (updatedShortcut) {
+        updated.add(item.candidate.id);
+        const itemWarnings = [...outcome.warnings];
+        const artwork = artworkByAppId.get(updatedShortcut.appId);
+        if (artwork) {
+          artworkGames += 1;
+          if (artwork.applied.length > 0) {
+            artworkApplied += 1;
+          }
+          itemWarnings.push(...artwork.warnings);
+          for (const failure of artwork.failed) {
+            itemWarnings.push(`${failure.category} artwork: ${failure.message}`);
+          }
+        }
+        setOutcomes((previous) => ({
+          ...previous,
+          [item.candidate.id]:
+            itemWarnings.length > 0
+              ? {
+                  state: "updatedWithWarnings",
+                  appId: updatedShortcut.appId,
+                  warnings: itemWarnings,
+                }
+              : {
+                  state: "updated",
+                  appId: updatedShortcut.appId,
+                  warnings: [],
+                },
+        }));
+        continue;
+      }
+
       const skipped = skippedByPath.get(executable);
       setOutcomes((previous) => ({
         ...previous,
@@ -118,26 +172,47 @@ export async function executeOfflineImport({
       completed: itemsToImport.length,
       total: itemsToImport.length,
     });
-    const parts = [
-      formatBatchSummary({
-        action: "Added",
-        completed: outcome.added.length,
-        total: itemsToImport.length,
-        extra: [
-          ...(artworkGames > 0
-            ? [
-                formatBatchSummary({
-                  action: "Artwork applied to",
-                  completed: artworkApplied,
-                  total: artworkGames,
-                }),
-              ]
-            : []),
-          ...(outcome.warnings.length > 0 ? ["Review the warnings below."] : []),
-        ],
-      }),
-    ];
-    setSummary(parts.join(" "));
+    const summaries: string[] = [];
+    if (outcome.added.length > 0) {
+      summaries.push(
+        formatBatchSummary({
+          action: "Added",
+          completed: outcome.added.length,
+          total: itemsToImport.length,
+        }),
+      );
+    }
+    if (outcome.updated.length > 0) {
+      summaries.push(
+        formatBatchSummary({
+          action: "Updated",
+          completed: outcome.updated.length,
+          total: itemsToImport.length,
+        }),
+      );
+    }
+    if (artworkGames > 0) {
+      summaries.push(
+        formatBatchSummary({
+          action: "Artwork applied to",
+          completed: artworkApplied,
+          total: artworkGames,
+        }),
+      );
+    }
+    if (outcome.warnings.length > 0) {
+      summaries.push("Review the warnings below.");
+    }
+    if (summaries.length === 0) {
+      summaries.push(
+        formatBatchSummary({
+          action: updated.size > 0 ? "Updated" : "Added",
+          completed: 0,
+          total: itemsToImport.length,
+        }),
+      );
+    }
+    setSummary(summaries.join(" "));
   } catch (caught) {
     const message = errorMessage(caught, "Offline import failed.");
     for (const item of itemsToImport) {

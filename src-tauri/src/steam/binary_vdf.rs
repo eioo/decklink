@@ -30,6 +30,13 @@ impl VdfValue {
         }
     }
 
+    pub fn as_object_mut(&mut self) -> Option<&mut VdfObject> {
+        match self {
+            Self::Object(object) => Some(object),
+            _ => None,
+        }
+    }
+
     pub fn as_string(&self) -> Option<&str> {
         match self {
             Self::String(value) => Some(value),
@@ -69,10 +76,27 @@ impl VdfObject {
             .map(|(_, value)| value)
     }
 
+    /// Returns the first entry with an exact key match for in-place updates.
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut VdfValue> {
+        self.entries
+            .iter_mut()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value)
+    }
+
     /// Returns the first entry whose key matches ASCII case-insensitively.
     pub fn get_ignore_ascii_case(&self, key: &str) -> Option<&VdfValue> {
         self.entries
             .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(key))
+            .map(|(_, value)| value)
+    }
+
+    /// Returns the first entry whose key matches ASCII case-insensitively for
+    /// in-place updates.
+    pub fn get_ignore_ascii_case_mut(&mut self, key: &str) -> Option<&mut VdfValue> {
+        self.entries
+            .iter_mut()
             .find(|(name, _)| name.eq_ignore_ascii_case(key))
             .map(|(_, value)| value)
     }

@@ -118,7 +118,7 @@ type SteamLiveError = {
 | Mode | Meaning | Behaviour |
 | --- | --- | --- |
 | `live` | Steam is running and a usable CDP/`SteamClient` connection exists. | Live operations are enabled according to capabilities. |
-| `runningDisconnected` | Steam is running but CDP is unreachable, not yet ready, or lacks `SharedJSContext`. | Explain how to enable debugging or retry. The import review offers one explicit action that closes Steam, runs the offline import with artwork, and reopens Steam. Do not edit Steam files until Steam is closed. |
+| `runningDisconnected` | Steam is running but CDP is unreachable, not yet ready, or lacks `SharedJSContext`. | Retry, or use the import review's explicit action that closes Steam, runs the offline import with artwork, and reopens Steam. Do not edit Steam files until Steam is closed. |
 | `offline` | Steam is not running. | Offline VDF import remains available; no live API is assumed. |
 | `incompatible` | CDP is reachable but required `SteamClient` APIs are missing or changed. | Keep unaffected capabilities available and show the exact failure. |
 

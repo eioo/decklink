@@ -259,6 +259,56 @@ export function GameInspector({
     window.requestAnimationFrame(() => officialButtonRef.current?.focus({ preventScroll: true }));
   }
 
+  async function openReview() {
+    if (
+      candidate.status === "unavailable" ||
+      saving ||
+      officialBusy ||
+      targetBusy ||
+      confirmDiscard
+    ) {
+      return;
+    }
+    if (candidate.status !== "in-steam" || !dirty) {
+      onRequestImport(candidate);
+      return;
+    }
+    if (!title.trim()) {
+      setError("Enter a display name before updating Steam.");
+      return;
+    }
+
+    setError(null);
+    setSavedNotice("");
+    setSaving(true);
+    try {
+      const saved = await onSave({
+        id: candidate.id,
+        title,
+        executable,
+        workingDirectory,
+        launchOptions,
+        compatibilityTool: windowsExecutable ? compatibilityTool : "",
+      });
+      if (!saved) {
+        throw new Error("This game is no longer in the library.");
+      }
+      setTitle(saved.title);
+      setExecutable(saved.executable);
+      setWorkingDirectory(saved.workingDirectory);
+      setLaunchOptions(saved.launchOptions);
+      setCompatibilityTool(saved.compatibilityTool ?? "");
+      setSavedNotice("Changes saved in DeckLink.");
+      setConfirmDiscard(false);
+      finishEditing();
+      onRequestImport(saved);
+    } catch (caught) {
+      setError(errorMessage(caught, "Could not save this game."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dirty || saving || officialBusy || targetBusy || confirmDiscard || !title.trim()) return;
@@ -311,10 +361,10 @@ export function GameInspector({
 
   const primaryLabel =
     candidate.status === "in-steam"
-      ? "Manage shortcut"
+      ? "Update in Steam library"
       : candidate.status === "conflict"
         ? "Review in Steam"
-        : "Review Steam import";
+        : "Import to Steam";
 
   return (
     <Dialog
@@ -390,12 +440,22 @@ export function GameInspector({
         <Button
           variant="primary"
           className="mt-2 mb-4 min-h-11 w-full"
-          onClick={() => onRequestImport(candidate)}
-          disabled={candidate.status === "unavailable" || dirty || saving || officialBusy || targetBusy}
+          onClick={() => void openReview()}
+          disabled={
+            candidate.status === "unavailable" ||
+            saving ||
+            officialBusy ||
+            targetBusy ||
+            (candidate.status !== "in-steam" && dirty)
+          }
           title={
             candidate.status === "unavailable"
               ? "This executable is not currently readable"
-              : dirty ? "Save or discard your edits first" : "Review the shortcut before DeckLink writes to Steam"
+              : candidate.status === "in-steam"
+                ? "Save changes in DeckLink and review the existing Steam shortcut"
+                : dirty
+                  ? "Save or discard your edits first"
+                  : "Review the shortcut before DeckLink writes to Steam"
           }
         >
           <Icon

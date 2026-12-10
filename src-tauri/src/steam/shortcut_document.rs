@@ -93,6 +93,64 @@ pub fn insert_shortcut(document: &mut VdfDocument, shortcut: NewShortcut) -> Str
     next_order
 }
 
+/// Updates the editable fields of an existing shortcut in place. Unknown
+/// fields, field order and the stored AppID are preserved.
+pub fn update_shortcut(
+    document: &mut VdfDocument,
+    order: &str,
+    expected_app_id: u32,
+    expected_name: &str,
+    shortcut: &NewShortcut,
+    icon: Option<&str>,
+) -> Result<(), String> {
+    let fields = document
+        .root
+        .get_mut(order)
+        .and_then(VdfValue::as_object_mut)
+        .ok_or_else(|| format!("Shortcut entry {order:?} is no longer available."))?;
+    let stored_app_id = fields
+        .get_ignore_ascii_case("appid")
+        .and_then(VdfValue::as_integer)
+        .map(|value| value as u32);
+    if stored_app_id != Some(expected_app_id) {
+        return Err("The shortcut's AppID changed before the update was applied.".to_owned());
+    }
+    let stored_name = fields
+        .get_ignore_ascii_case("AppName")
+        .and_then(VdfValue::as_string)
+        .unwrap_or_default();
+    if stored_name != expected_name {
+        return Err(
+            "The shortcut's display name changed before the update was applied.".to_owned(),
+        );
+    }
+
+    set_string(fields, "AppName", shortcut.name.clone())?;
+    set_string(fields, "Exe", shortcut.stored_executable.clone())?;
+    set_string(fields, "StartDir", shortcut.start_dir.clone())?;
+    set_string(fields, "LaunchOptions", shortcut.launch_options.clone())?;
+    if let Some(icon) = icon {
+        set_string(fields, "icon", icon.to_owned())?;
+    }
+    Ok(())
+}
+
+fn set_string(fields: &mut VdfObject, key: &str, value: String) -> Result<(), String> {
+    match fields.get_ignore_ascii_case_mut(key) {
+        Some(VdfValue::String(current)) => {
+            *current = value;
+            Ok(())
+        }
+        Some(_) => Err(format!(
+            "Shortcut field {key:?} has an unexpected type and cannot be updated safely."
+        )),
+        None => {
+            fields.push(key, VdfValue::String(value));
+            Ok(())
+        }
+    }
+}
+
 pub fn quote_executable(executable: &str) -> Result<String, String> {
     if executable.contains('"') {
         return Err("Executable paths containing a quote cannot be stored safely.".to_owned());
@@ -158,6 +216,67 @@ mod tests {
             Some("preserve me")
         );
         assert_eq!(shortcuts[3].app_name, "My Game");
+    }
+
+    #[test]
+    fn updates_existing_fields_without_touching_identity() {
+        let fixture = include_bytes!("../../tests/fixtures/steam/shortcuts.vdf");
+        let mut document = parse_document(fixture).expect("fixture");
+        let before = read_shortcuts(fixture).expect("fixture").remove(0);
+        let app_id = before.app_id.expect("app id");
+        let updated = NewShortcut::build(
+            "Renamed Game".to_owned(),
+            before.executable_path().to_owned(),
+            before.start_dir.clone(),
+            "-updated".to_owned(),
+        )
+        .expect("shortcut");
+
+        update_shortcut(
+            &mut document,
+            &before.order,
+            app_id,
+            &before.app_name,
+            &updated,
+            None,
+        )
+        .expect("update");
+
+        let bytes = serialize_document(&document).expect("serialize");
+        let after = read_shortcuts(&bytes).expect("parse").remove(0);
+        assert_eq!(after.app_name, "Renamed Game");
+        assert_eq!(after.app_id, Some(app_id));
+        assert_eq!(after.launch_options, "-updated");
+        assert_eq!(after.tags, before.tags);
+        assert_eq!(
+            after.fields.get_string("DeckLinkFixtureUnknown"),
+            Some("preserve me")
+        );
+    }
+
+    #[test]
+    fn rejects_an_update_for_a_changed_shortcut() {
+        let fixture = include_bytes!("../../tests/fixtures/steam/shortcuts.vdf");
+        let mut document = parse_document(fixture).expect("fixture");
+        let before = read_shortcuts(fixture).expect("fixture").remove(0);
+        let updated = NewShortcut::build(
+            "Renamed Game".to_owned(),
+            before.executable_path().to_owned(),
+            before.start_dir.clone(),
+            String::new(),
+        )
+        .expect("shortcut");
+
+        let error = update_shortcut(
+            &mut document,
+            &before.order,
+            before.app_id.expect("app id"),
+            "Different Name",
+            &updated,
+            None,
+        )
+        .expect_err("name changed");
+        assert!(error.contains("display name changed"));
     }
 
     #[test]

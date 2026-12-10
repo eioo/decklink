@@ -34,6 +34,7 @@ export function ImportReviewDialog({
     checkError,
     canCreate,
     canUpdateArtwork,
+    canUpdateShortcut,
     canPlanOffline,
     canCloseSteamForImport,
     stoppingSteam,
@@ -52,18 +53,21 @@ export function ImportReviewDialog({
   const {
     outcomes,
     importing,
-    artworkUpdating,
+    updating,
     busy,
     progress,
     summary,
     failedIds,
     hasCompleted,
     readyToImport,
-    readyToUpdateArtwork,
-    artworkDuplicateIds,
+    readyToUpdate,
+    updateDuplicateIds,
+    updateChangesFields,
+    updatesArtwork,
     uniqueWarnings,
     runImport,
-    runArtworkUpdates,
+    runUpdates,
+    finishWithoutChanges,
   } = useImportRunner({
     api,
     items,
@@ -72,6 +76,7 @@ export function ImportReviewDialog({
     setOfflinePlan,
     canCreate,
     canUpdateArtwork,
+    canUpdateShortcut,
     canPlanOffline,
     checking,
     checkError,
@@ -79,6 +84,10 @@ export function ImportReviewDialog({
     onImported,
     restartSteamIfNeeded,
   });
+  const updateReview =
+    (candidates.length > 0 &&
+      candidates.every((candidate) => candidate.status === "in-steam")) ||
+    (readyIds.length === 0 && updateDuplicateIds.length > 0);
 
   async function closeSteamAndImport() {
     const closed = await closeSteamForOfflineImport();
@@ -101,7 +110,10 @@ export function ImportReviewDialog({
       return;
     }
     autoImportAfterClose.current = false;
-    if (readyIds.length === 0) {
+    if (readyIds.length === 0 && updateDuplicateIds.length === 0) {
+      finishWithoutChanges(
+        updateReview ? "Nothing new to update." : "Nothing new to add.",
+      );
       void restartSteamIfNeeded();
       return;
     }
@@ -109,16 +121,24 @@ export function ImportReviewDialog({
       return;
     }
     autoImportStarted.current = true;
-    void runImport(readyIds);
+    if (readyIds.length === 0) {
+      void runUpdates(updateDuplicateIds);
+      return;
+    }
+    void runImport([...readyIds, ...updateDuplicateIds]);
   }, [
     busy,
     canPlanOffline,
     checkError,
     checking,
+    finishWithoutChanges,
     offlinePlan,
     readyIds,
     restartSteamIfNeeded,
     runImport,
+    runUpdates,
+    updateDuplicateIds,
+    updateReview,
   ]);
 
   function close() {
@@ -156,15 +176,14 @@ export function ImportReviewDialog({
         Live Steam
       </span>
       <span className="text-fg-faint">
-        {status?.targetTitle ?? "Running client"} · changes are verified by
-        read-back
+        Steam client · changes are verified by read-back
       </span>
     </p>
   ) : canPlanOffline ? (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
       <span className="flex items-center gap-1.5 font-medium text-success">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-        Offline import
+        {updateReview ? "Offline update" : "Offline import"}
       </span>
       <span className="text-fg-faint">
         Steam is closed · shortcuts and artwork are written offline
@@ -172,13 +191,12 @@ export function ImportReviewDialog({
     </p>
   ) : canCloseSteamForImport ? (
     <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2.5">
-      <p className="text-[13px] font-medium text-warning">
-        Steam is running without its debugger
-      </p>
+      <p className="text-[13px] font-medium text-warning">Steam is running</p>
       <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
-        DeckLink can close Steam, add the selected games and artwork offline,
-        then restart Steam. Closing Steam may interrupt downloads or a running
-        game.
+        {updateReview
+          ? "DeckLink can close Steam, update the selected games and artwork offline, then restart Steam."
+          : "DeckLink can close Steam, add the selected games and artwork offline, then restart Steam."}{" "}
+        Closing Steam may interrupt downloads or a running game.
       </p>
       {steamError ? (
         <p role="alert" className="mt-2 text-xs text-danger">
@@ -189,7 +207,7 @@ export function ImportReviewDialog({
   ) : (
     <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2.5">
       <p className="text-[13px] font-medium text-warning">
-        Steam import is not available
+        {updateReview ? "Steam update is not available" : "Steam import is not available"}
       </p>
       <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
         {status?.mode === "live"
@@ -206,23 +224,44 @@ export function ImportReviewDialog({
     </div>
   );
 
-  const primaryLabel = artworkUpdating
-    ? "Updating artwork…"
+  const finished = hasCompleted || summary !== null;
+  const updateLabel = updating
+    ? "Updating…"
+    : updateChangesFields
+      ? `Update ${updateDuplicateIds.length} ${
+          updateDuplicateIds.length === 1 ? "game" : "games"
+        } in Steam`
+      : `Update artwork for ${updateDuplicateIds.length} ${
+          updateDuplicateIds.length === 1 ? "game" : "games"
+        }`;
+  const updatesOnly =
+    !finished &&
+    !canCloseSteamForImport &&
+    readyIds.length === 0 &&
+    updateDuplicateIds.length > 0;
+  const primaryLabel = updating
+    ? "Updating…"
     : importing
       ? progress
         ? `Adding ${Math.max(1, progress.completed)} of ${progress.total}…`
         : "Adding…"
-      : hasCompleted
+      : finished
         ? "Done"
-        : checking
-          ? "Checking Steam…"
-          : canCloseSteamForImport
-            ? stoppingSteam
-              ? "Closing Steam…"
-              : "Close Steam and import"
-            : readyIds.length === 0
-              ? "Nothing new to add"
-              : `Add ${readyIds.length} ${readyIds.length === 1 ? "game" : "games"} to Steam`;
+        : updatesOnly
+          ? updateLabel
+          : checking
+            ? "Checking Steam…"
+            : canCloseSteamForImport
+              ? stoppingSteam
+                ? "Closing Steam…"
+                : updateReview
+                  ? "Close Steam and update"
+                  : "Close Steam and import"
+              : readyIds.length === 0
+                ? updateReview
+                  ? "Nothing new to update"
+                  : "Nothing new to add"
+                : `Add ${readyIds.length} ${readyIds.length === 1 ? "game" : "games"} to Steam`;
 
   return (
     <Dialog
@@ -234,14 +273,20 @@ export function ImportReviewDialog({
         <div className="flex items-start justify-between gap-4 border-b border-line-subtle px-5 py-3">
           <div className="min-w-0">
             <h2 id={headingId} className="text-lg font-semibold text-fg">
-              Review import
+              {updateReview ? "Review update" : "Review import"}
             </h2>
             <p className="mt-0.5 text-xs text-fg-muted">
               {reviewMode === "offline"
-                ? "Add selected games while Steam is closed. DeckLink backs up shortcuts.vdf first."
+                ? updateReview
+                  ? "Update selected games while Steam is closed. DeckLink backs up shortcuts.vdf first."
+                  : "Add selected games while Steam is closed. DeckLink backs up shortcuts.vdf first."
                 : canCloseSteamForImport
-                  ? "Close Steam, add games and artwork offline, then reopen it."
-                  : "Add selected games and artwork to Steam. Steam stays open."}
+                  ? updateReview
+                    ? "Close Steam, update games and artwork offline, then reopen it."
+                    : "Close Steam, add games and artwork offline, then reopen it."
+                  : updateReview
+                    ? "Update selected games and artwork in Steam. Steam stays open."
+                    : "Add selected games and artwork in Steam. Steam stays open."}
             </p>
           </div>
           <Button
@@ -249,7 +294,7 @@ export function ImportReviewDialog({
             iconOnly
             onClick={close}
             disabled={busy || stoppingSteam}
-            aria-label="Close import review"
+            aria-label={updateReview ? "Close update review" : "Close import review"}
             title="Close"
           >
             <Icon name="close" className="size-4" />
@@ -262,8 +307,8 @@ export function ImportReviewDialog({
             <div className="mb-2.5 space-y-1.5">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-[11px] font-medium text-fg-muted">
-                  {artworkUpdating
-                    ? "Updating artwork"
+                  {updating
+                    ? "Updating Steam shortcuts"
                     : "Adding games to Steam"}
                 </p>
                 <p className="text-[11px] tabular-nums text-fg-faint">
@@ -272,7 +317,7 @@ export function ImportReviewDialog({
               </div>
               <ProgressBar
                 label={
-                  artworkUpdating ? "Artwork update progress" : "Import progress"
+                  updating ? "Shortcut update progress" : "Import progress"
                 }
                 value={progress.completed}
                 max={progress.total}
@@ -285,8 +330,8 @@ export function ImportReviewDialog({
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="min-w-0 text-[11px] text-fg-faint" aria-live="polite">
-              {artworkUpdating
-                ? "Updating saved artwork…"
+              {updating
+                ? "Updating saved details and artwork…"
                 : importing && progress
                   ? `Adding ${progress.completed} of ${progress.total}…`
                   : summary}
@@ -297,7 +342,7 @@ export function ImportReviewDialog({
                 onClick={close}
                 disabled={busy || stoppingSteam}
               >
-                {hasCompleted ? "Close" : "Cancel"}
+                {finished ? "Close" : "Cancel"}
               </Button>
               {hasCompleted && failedIds.length > 0 && !busy ? (
                 <Button
@@ -307,31 +352,31 @@ export function ImportReviewDialog({
                   Retry failed
                 </Button>
               ) : null}
-              {artworkDuplicateIds.length > 0 ? (
+              {updateDuplicateIds.length > 0 && !updatesOnly ? (
                 <Button
                   variant="secondary"
-                  onClick={() => void runArtworkUpdates(artworkDuplicateIds)}
-                  disabled={!readyToUpdateArtwork}
+                  onClick={() => void runUpdates(updateDuplicateIds)}
+                  disabled={!readyToUpdate}
                   title={
-                    canUpdateArtwork
-                      ? "Apply saved artwork to the existing Steam shortcut"
-                      : "This Steam client does not expose the artwork APIs DeckLink needs"
+                    updateChangesFields && !canUpdateShortcut
+                      ? "This Steam client does not expose the shortcut update APIs DeckLink needs"
+                      : updatesArtwork && !canUpdateArtwork
+                        ? "This Steam client does not expose the artwork APIs DeckLink needs"
+                        : "Update the existing Steam shortcut with the saved name and artwork"
                   }
                 >
-                  {artworkUpdating
-                    ? "Updating artwork…"
-                    : `Update artwork for ${artworkDuplicateIds.length} ${
-                        artworkDuplicateIds.length === 1 ? "game" : "games"
-                      }`}
+                  {updateLabel}
                 </Button>
               ) : null}
               <Button
                 variant="primary"
                 onClick={() => {
-                  if (hasCompleted) {
+                  if (finished) {
                     close();
                   } else if (canCloseSteamForImport) {
                     void closeSteamAndImport();
+                  } else if (updatesOnly) {
+                    void runUpdates(updateDuplicateIds);
                   } else {
                     void runImport(readyIds);
                   }
@@ -339,8 +384,10 @@ export function ImportReviewDialog({
                 disabled={
                   busy ||
                   stoppingSteam ||
-                  (!hasCompleted &&
+                  (updatesOnly && !readyToUpdate) ||
+                  (!finished &&
                     !canCloseSteamForImport &&
+                    !updatesOnly &&
                     (!readyToImport || readyIds.length === 0))
                 }
               >
@@ -366,14 +413,18 @@ export function ImportReviewDialog({
             <p className="text-xs font-medium text-fg-muted">
               {items.length} selected {items.length === 1 ? "game" : "games"}
             </p>
-            {readyIds.length > 0 && !hasCompleted ? (
+            {updateDuplicateIds.length > 0 && !hasCompleted ? (
+              <p className="text-[11px] text-fg-faint">
+                {updateDuplicateIds.length} ready to update
+              </p>
+            ) : readyIds.length > 0 && !hasCompleted ? (
               <p className="text-[11px] text-fg-faint">
                 {readyIds.length} ready to add
               </p>
             ) : null}
           </div>
           <ul
-            aria-label="Games to import"
+            aria-label={updateReview ? "Games to update" : "Games to import"}
             aria-busy={busy}
             className="mt-1.5 divide-y divide-line-subtle overflow-hidden rounded-md border border-line bg-surface"
           >

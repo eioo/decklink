@@ -46,19 +46,24 @@ export function useImportReview({
   const [steamStoppedByUs, setSteamStoppedByUs] = useState(false);
 
   // Review may include an existing shortcut when the inspector opens its
-  // "Manage shortcut" action; duplicate detection keeps it out of the add set.
+  // "Update in Steam library" action; duplicate detection keeps it out of the
+  // add set and the review can update its name and artwork.
   const reviewCandidates = candidates;
   const capabilities = status?.capabilities;
   const canCreate =
     status?.mode === "live" &&
     capabilities?.addShortcut === true &&
     capabilities.updateShortcut === true;
-  const canUpdateArtwork =
-    status?.mode === "live" &&
-    capabilities?.setArtwork === true &&
-    capabilities.removeArtwork === true;
   const canPlanOffline =
     status?.mode === "offline" && status.steamRunning === false;
+  const canUpdateArtwork =
+    (status?.mode === "live" &&
+      capabilities?.setArtwork === true &&
+      capabilities.removeArtwork === true) ||
+    canPlanOffline;
+  const canUpdateShortcut =
+    (status?.mode === "live" && capabilities?.updateShortcut === true) ||
+    canPlanOffline;
   const canCloseSteamForImport =
     status?.mode === "runningDisconnected" && status.steamRunning === true;
   const reviewMode: ReviewMode = canCreate
@@ -81,7 +86,11 @@ export function useImportReview({
         candidate,
         duplicate:
           reviewMode === "offline"
-            ? offlineDuplicateFor(candidate, offlinePlan?.skipped ?? [])
+            ? offlineDuplicateFor(
+                candidate,
+                offlinePlan?.skipped ?? [],
+                offlinePlan?.updates ?? [],
+              )
             : duplicateFor(candidate, shortcuts),
         artwork: artworkByCandidateId.get(candidate.id),
       })),
@@ -135,7 +144,13 @@ export function useImportReview({
         setShortcuts([]);
         if (nextStatus.mode === "offline" && !nextStatus.steamRunning) {
           const plan = await api.planOfflineImport(
-            reviewCandidates.map(importDraft),
+            reviewCandidates.map((candidate) =>
+              importDraft(
+                candidate,
+                (artworkByCandidateId.get(candidate.id)?.choices.length ?? 0) >
+                  0,
+              ),
+            ),
           );
           setOfflinePlan(plan);
         }
@@ -148,7 +163,7 @@ export function useImportReview({
     } finally {
       setChecking(false);
     }
-  }, [api, reviewCandidates]);
+  }, [api, artworkByCandidateId, reviewCandidates]);
 
   async function closeSteamForOfflineImport(): Promise<boolean> {
     setStoppingSteam(true);
@@ -194,6 +209,7 @@ export function useImportReview({
     checkError,
     canCreate,
     canUpdateArtwork,
+    canUpdateShortcut,
     canPlanOffline,
     canCloseSteamForImport,
     stoppingSteam,

@@ -71,7 +71,7 @@ pub async fn discover() -> Discovery {
             Err(error) if error.code == "steam_invalid_response" => {
                 reachable_ports.push(port);
                 warnings.push(format!(
-                    "A local debugger is listening on port {port}, but its target list was invalid."
+                    "A local service is using port {port}, but its target list was invalid."
                 ));
                 continue;
             }
@@ -81,7 +81,7 @@ pub async fn discover() -> Discovery {
         reachable_ports.push(port);
         let Some(target) = select_shared_target(&targets, port) else {
             warnings.push(format!(
-                "A local debugger is listening on port {port}, but no Steam SharedJSContext target is present."
+                "A local service is using port {port}, but no Steam UI target is present."
             ));
             continue;
         };
@@ -123,12 +123,12 @@ async fn list_targets(
 ) -> Result<Vec<CdpTargetWire>, LiveError> {
     let url = format!("http://127.0.0.1:{port}/json/list");
     let mut response = client.get(url).send().await.map_err(|error| {
-        LiveError::connection_failed(format!("Could not reach Steam's local debugger: {error}"))
+        LiveError::connection_failed(format!("Could not reach Steam's local service: {error}"))
     })?;
 
     if !response.status().is_success() {
         return Err(LiveError::invalid_response(format!(
-            "Steam's local debugger returned HTTP {}.",
+            "Steam's local service returned HTTP {}.",
             response.status().as_u16()
         )));
     }

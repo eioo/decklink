@@ -23,6 +23,7 @@ import type {
   ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcutList,
+  LiveShortcutUpdate,
   LiveShortcutWriteResult,
   OfflineImportOutcome,
   OfflineImportPlan,
@@ -53,6 +54,10 @@ export type DeckLinkApi = {
   listLiveShortcuts(): Promise<LiveShortcutList>;
   createLiveShortcut(
     draft: ShortcutDraft,
+    confirm: boolean,
+  ): Promise<LiveShortcutWriteResult>;
+  updateLiveShortcut(
+    update: LiveShortcutUpdate,
     confirm: boolean,
   ): Promise<LiveShortcutWriteResult>;
   applyLiveArtwork(

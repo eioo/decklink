@@ -194,7 +194,7 @@ not shadows. Every state is named with text, not colour alone.
 
 The shell is a full-height flex layout inside a frameless transparent window
 with a 12px outer radius: a 56px global header with the symbol-and-wordmark
-lockup, Steam connection state and close action; a 56px icon navigation rail; a compact
+lockup, Steam connection state and window controls; a 56px icon navigation rail; a compact
 library header and toolbar; an independently scrolling shelf; and, when a game
 is open, a 328px inspector. Browsing is the default
 activity. Import review, artwork selection and detection diagnostics are
@@ -391,8 +391,8 @@ string. Do not let one title change card height.
 
 The app is a full-height flex shell in a transparent, frameless window with a
 12px outer radius. A 56px global header spans the top, carrying the 24px Orbit
-symbol and 20px `DeckLink` wordmark, the real Steam connection indicator and a
-40×40 close button on the right. The empty header area is a drag region. Below
+symbol and 20px `DeckLink` wordmark, the real Steam connection indicator and
+40×40 window controls on the right. The empty header area is a drag region. Below
 it, a 56px icon navigation rail carries Library and Settings with 44×44 targets,
 accessible names and visible focus. The header and rail use the lighter surface
 tone; the content uses window ground. The rail has a single right border. Below
@@ -548,11 +548,13 @@ borders, add inner frames or stack a border on a border to create emphasis.
 - **Global header:** 56px high, surface ground, 1px bottom hairline; 64px at
   1536px and wider. The 24px Orbit symbol aligns with the rail icon axis and the
   20px `DeckLink` wordmark follows 12px later. The header has no secondary label,
-  and its free area starts the native window drag. A
-  40×40 close button at the far right uses a danger hover.
+  and its free area starts the native window drag. The 40×40 window controls
+  are Minimize (with a lowered glyph), Maximize/Restore, and Close. Close stays
+  at the far right and uses a danger hover. The browser preview omits Minimize
+  and Maximize/Restore.
 - **Steam connection:** a 8px status dot plus a short label on the right:
   `Steam connected` with `Live integration`, `Steam running` with
-  `Debugging unavailable`, `Steam closed` with `Offline imports available`,
+  `Offline changes available`, `Steam closed` with `Offline imports available`,
   `Steam unsupported`, `Checking Steam` or `Steam status unavailable`. The dot
   and label share the semantic tone; warnings and the status message appear in
   the title. It reports real status and does not pretend writes are available.
@@ -589,8 +591,8 @@ secondary actions.
 - **Shape:** 40px high, 6px radius, 13px medium text, 16px icon, 8px gap. The
   compact size is 36px high with 12px text.
 - **Primary:** Orbit blue fill, accent-ink text, 16px horizontal padding. One per
-  region: `Open Settings` in an empty state, `Review Steam import`, `Manage
-  shortcut`, `Review in Steam` or `Review import`.
+  region: `Open Settings` in an empty state, `Import to Steam`, `Update in
+  Steam library`, `Review in Steam` or `Review import`.
 - **Secondary:** transparent with a 1px hairline border and muted text; hover
   raises the surface. Used for `Select games`, the icon-only `Rescan`, `Select
   all shown`, `Deselect shown`, `Apply official artwork` and `Choose artwork`.
@@ -706,10 +708,11 @@ secondary actions.
 - **Hero and title:** a 112px hero from saved hero, landscape or portrait art,
   falling back to a cover-tone ground with a controller motif. The full title is
   shown as an editable Display name field, followed by the card's status line.
-- **Primary action:** `Review Steam import` for a new game, `Manage shortcut` for an
-  existing one, `Review in Steam` for a name conflict. It opens the existing
-  import review workflow and never writes on click. An unavailable executable
-  shows a disabled `Executable unavailable` action.
+- **Primary action:** `Import to Steam` for a new game, `Update in Steam
+  library` for an existing one, `Review in Steam` for a name conflict. The
+  update action first saves pending DeckLink edits, then opens the update review
+  so the existing shortcut's name and artwork can be updated. It never writes to Steam on click. An unavailable executable shows a
+  disabled `Executable unavailable` action.
 - **Existing shortcut:** when a shortcut match exists, a quiet sunken row names
   it and its App ID.
 - **Launch target:** a 40px select only when the installation has alternatives.
@@ -830,39 +833,48 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
 - **Focus:** the search field receives focus; Tab is trapped; Escape cancels.
   Confirming sets the saved Steam match and retries official artwork once.
 
-### Import Review Dialog
+### Import and Update Review Dialog
 
 - **Shape:** 640px maximum width, raised ground, 8px radius, 1px border and the
   same dialog shadow. The body scrolls independently and the footer stays fixed.
 - **Purpose:** review the selected games, skip shortcuts Steam already knows,
-  then add the remaining shortcuts through the running live client or the
+  then add or update shortcuts through the running live client or the
   closed-client offline fallback. Live import adds shortcuts one at a time while
   saved artwork downloads and applies with bounded concurrency; offline import
-  writes one backed-up transaction and does not apply artwork.
-- **Readiness:** the dialog checks Steam status and existing shortcuts first. It
-  shows `Live Steam` with the target title, or `Offline import` with
+  writes one backed-up transaction for additions and existing-shortcut updates,
+  including saved artwork.
+- **Title and readiness:** the dialog is `Review import` for new games and
+  `Review update` when only existing shortcuts change. It checks Steam status
+  and existing shortcuts first. It shows `Live Steam` when the running client
+  can be changed directly, or `Offline import` / `Offline update` with
   `Steam is closed · shortcuts are backed up and verified`, or the exact reason
   changes are unavailable and a `Check again` action. A duplicate executable
-  reads `Already in Steam`; a duplicate display name reads `Name already in
-  Steam`; an AppID or in-batch collision reads `Shortcut conflict`.
+  with changed saved details or artwork reads `Ready to update`; an unchanged
+  duplicate executable reads `Already in Steam`; a duplicate display name reads
+  `Name already in Steam`; an AppID or in-batch collision reads `Shortcut
+  conflict`.
 - **Rows:** an 8px cover thumbnail, the title, platform and a per-item state:
-  `Ready`, `Adding…`, `Added`, `Added with warnings`, `Not added` or a duplicate
-  state. A failed row shows the Steam error in red.
+  `Ready`, `Adding…`, `Added`, `Added with warnings`, `Updating…`, `Updated`,
+  `Updated with warnings`, `Not added`, `Not updated` or a duplicate state. A
+  failed row shows the Steam error in red.
 - **Artwork:** saved portrait, wide, hero, logo and icon selections are applied
   after each live shortcut is verified. Official Steam artwork includes the
   game's real icon; DeckLink does not generate an icon from a logo or cover.
   Warnings are deduplicated and shown once below the list, not under every
   affected row. A failed artwork slot adds a warning but never removes the
-  shortcut. Offline mode never writes artwork and states that it must be
-  updated after Steam starts.
-- **Footer:** `Cancel` or `Close` on the left; `Update artwork for N games`
-  when a live executable match already exists and has saved art; `Retry failed`
-  when a shortcut failed; primary `Add N games to Steam` or `Done` on the right.
-  A determinate progress bar above the footer reports finished games out of the
-  batch; it is indeterminate until the first game finishes. The batch summary
-  and progress copy appear once in the footer. Adding is disabled while the
-  client check runs, importing is in progress or nothing new is ready. Updating
-  artwork never creates a second shortcut.
+  shortcut. Offline mode writes saved artwork into the account's `grid` folder
+  as part of the backed-up transaction.
+- **Footer:** `Cancel` or `Close` on the left; `Update N games in Steam` when an
+  executable match has a changed saved name or launch details, or `Update
+  artwork for N games` when only saved art changed; `Retry failed` when a
+  shortcut failed; primary `Add N games to Steam` or `Done` on the right. After
+  `Close Steam and import` or `Close Steam and update`, updates and additions
+  run automatically, Steam is reopened, and the dialog offers `Done` / `Close`
+  instead of leaving `Cancel` active. A determinate progress bar above the footer reports finished games
+  out of the batch; it is indeterminate until the first game finishes. The batch
+  summary and progress copy appear once in the footer. Adding is disabled while
+  the client check runs, importing is in progress or nothing new is ready.
+  Updating an existing shortcut never creates a second entry.
 
 ### Discovery Report
 

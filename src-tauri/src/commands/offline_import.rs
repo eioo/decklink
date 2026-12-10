@@ -60,6 +60,11 @@ pub async fn apply_offline_import(
         .shortcuts
         .iter()
         .map(|shortcut| shortcut.candidate_id.clone())
+        .chain(
+            plan.updates
+                .iter()
+                .map(|shortcut| shortcut.candidate_id.clone()),
+        )
         .filter(|candidate_id| !candidate_id.is_empty())
         .collect();
     if !candidate_ids.is_empty() {

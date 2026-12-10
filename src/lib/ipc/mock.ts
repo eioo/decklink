@@ -32,6 +32,7 @@ import type {
   LiveArtworkResult,
   LiveShortcut,
   LiveShortcutList,
+  LiveShortcutUpdate,
   LiveShortcutWriteResult,
   OfflineImportOutcome,
   OfflineImportPlan,
@@ -188,9 +189,9 @@ const liveCapabilities: SteamCapabilities = {
 const previewLiveStatus: SteamLiveStatus = {
   mode: "live",
   steamRunning: true,
-  debuggingEnabled: true,
+
   endpoint: "http://127.0.0.1:8080",
-  targetTitle: "SharedJSContext",
+  targetTitle: "Steam",
   capabilities: liveCapabilities,
   warnings: [],
   message: "Steam live integration is ready.",
@@ -403,6 +404,71 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       };
     },
 
+    async updateLiveShortcut(
+      update: LiveShortcutUpdate,
+      confirm: boolean,
+    ): Promise<LiveShortcutWriteResult> {
+      await wait(MOCK_LATENCY_MS);
+      if (!confirm) {
+        throw {
+          code: "steam_shortcut_confirmation",
+          message: "Updating a Steam shortcut requires explicit confirmation.",
+          retryable: false,
+        };
+      }
+      const current = liveShortcuts.find(
+        (shortcut) => shortcut.appId === update.appId,
+      );
+      if (!current) {
+        throw {
+          code: "steam_shortcut_missing",
+          message: "The Steam shortcut is no longer available.",
+          retryable: false,
+        };
+      }
+      if (current.appName !== update.expectedName) {
+        throw {
+          code: "steam_shortcut_changed",
+          message:
+            "That shortcut changed since it was loaded. Refresh the list before updating it.",
+          retryable: false,
+        };
+      }
+      const duplicate = liveShortcuts.find(
+        (shortcut) =>
+          shortcut.appId !== update.appId &&
+          titleKey(shortcut.appName) === titleKey(update.name) &&
+          executableKey(shortcut.executable) ===
+            executableKey(update.executable),
+      );
+      if (duplicate) {
+        throw {
+          code: "steam_shortcut_duplicate",
+          message:
+            "That executable is already in Steam with the same display name.",
+          retryable: false,
+        };
+      }
+
+      const shortcut: LiveShortcut = {
+        ...current,
+        appName: update.name.trim(),
+        executable: update.executable.trim(),
+        storedExecutable: `"${update.executable.trim()}"`,
+        startDir: update.startDir.trim(),
+        launchOptions: update.launchOptions.trim(),
+      };
+      liveShortcuts = liveShortcuts.map((value) =>
+        value.appId === update.appId ? shortcut : value,
+      );
+      return {
+        appId: shortcut.appId,
+        verified: true,
+        shortcut: structuredClone(shortcut),
+        warnings: [],
+      };
+    },
+
     async applyLiveArtwork(
       candidateId: string,
       appId: number,
@@ -442,6 +508,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
     ): Promise<OfflineImportPlan> {
       await wait(60);
       const shortcuts: OfflineImportPlan["shortcuts"] = [];
+      const updates: OfflineImportPlan["updates"] = [];
       const skipped: OfflineImportPlan["skipped"] = [];
       for (const [index, draft] of drafts.entries()) {
         const executable = draft.executable.trim();
@@ -455,6 +522,60 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
           appId: nextLiveAppId + index,
           candidateId: draft.candidateId ?? "",
         };
+        const existingIndex = liveShortcuts.findIndex(
+          (shortcut) =>
+            executableKey(shortcut.executable) === executableKey(executable),
+        );
+        if (existingIndex >= 0) {
+          const existing = liveShortcuts[existingIndex];
+          if (!existing) {
+            continue;
+          }
+          if (
+            liveShortcuts.some(
+              (shortcut, shortcutIndex) =>
+                shortcutIndex !== existingIndex &&
+                titleKey(shortcut.appName) === titleKey(name),
+            )
+          ) {
+            skipped.push({ name, executable, reason: "name_conflict" });
+            continue;
+          }
+          const needsUpdate =
+            draft.updateExisting === true ||
+            existing.appName.trim() !== name ||
+            executableKey(existing.executable) !==
+              executableKey(planned.executable) ||
+            existing.startDir.trim().replace(/[\\/]+$/, "") !==
+              planned.startDir.replace(/[\\/]+$/, "") ||
+            existing.launchOptions.trim() !== planned.launchOptions;
+          if (!needsUpdate) {
+            skipped.push({ name, executable, reason: "already_in_steam" });
+            continue;
+          }
+          if (
+            updates.some(
+              (update) =>
+                update.appId === existing.appId ||
+                titleKey(update.name) === titleKey(name),
+            )
+          ) {
+            skipped.push({ name, executable, reason: "duplicate_in_plan" });
+            continue;
+          }
+          updates.push({
+            order: String(existingIndex),
+            appId: existing.appId,
+            expectedName: existing.appName,
+            name,
+            executable,
+            startDir: planned.startDir,
+            launchOptions: planned.launchOptions,
+            storedExecutable: planned.storedExecutable,
+            candidateId: draft.candidateId ?? "",
+          });
+          continue;
+        }
         const reason =
           existingDuplicateReason(liveShortcuts, planned) ??
           planDuplicateReason(shortcuts, planned);
@@ -468,6 +589,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         targetPath: "/preview/steam/userdata/1/config/shortcuts.vdf",
         expectedFingerprint: "preview",
         shortcuts,
+        updates,
         skipped,
         warnings: [],
       };
@@ -486,9 +608,45 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         };
       }
       const added: OfflineImportOutcome["added"] = [];
+      const updated: OfflineImportOutcome["updated"] = [];
       const artworkOutcomes: OfflineImportOutcome["artwork"] = [];
       const skipped: OfflineImportOutcome["skipped"] = [...plan.skipped];
       const existingShortcuts = [...liveShortcuts];
+      for (const update of plan.updates) {
+        const current = liveShortcuts.find(
+          (shortcut) => shortcut.appId === update.appId,
+        );
+        if (!current || current.appName !== update.expectedName) {
+          continue;
+        }
+        liveShortcuts = liveShortcuts.map((shortcut) =>
+          shortcut.appId === update.appId
+            ? {
+                ...shortcut,
+                appName: update.name,
+                executable: update.executable,
+                storedExecutable: update.storedExecutable,
+                startDir: update.startDir,
+                launchOptions: update.launchOptions,
+              }
+            : shortcut,
+        );
+        updated.push(update);
+        const artwork = artworkSelections.find(
+          (value) => value.candidateId === update.candidateId,
+        );
+        if (artwork && artwork.choices.length > 0) {
+          artworkOutcomes.push({
+            appId: update.appId,
+            applied: artwork.choices.map(
+              (choice) => artworkCategoryLabels[choice.category],
+            ),
+            failed: [],
+            verified: true,
+            warnings: [],
+          });
+        }
+      }
       for (const planned of plan.shortcuts) {
         const reason =
           existingDuplicateReason(existingShortcuts, planned) ??
@@ -540,7 +698,9 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         };
       }
       const backupId =
-        added.length > 0 ? `preview-${Date.now().toString(36)}` : null;
+        added.length > 0 || updated.length > 0
+          ? `preview-${Date.now().toString(36)}`
+          : null;
       if (backupId) {
         importBackups.unshift({
           id: backupId,
@@ -554,6 +714,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
         backupId,
         targetPath: plan.targetPath,
         added,
+        updated,
         skipped,
         warnings: plan.warnings,
         artwork: artworkOutcomes,

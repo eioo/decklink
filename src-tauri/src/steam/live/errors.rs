@@ -35,7 +35,7 @@ impl LiveError {
     pub fn debugging_unavailable() -> Self {
         Self::new(
             "steam_debugging_unavailable",
-            "Steam is running, but its debugging interface is not available. Enable CEF remote debugging and restart Steam once, or close Steam and use offline import.",
+            "Steam is running, but live changes are unavailable. Close Steam and use offline import.",
             false,
         )
     }
@@ -43,7 +43,7 @@ impl LiveError {
     pub fn target_unavailable() -> Self {
         Self::new(
             "steam_target_unavailable",
-            "Steam is still starting, or its SharedJSContext debugging target is not available. Try again in a moment.",
+            "Steam is still starting. Try again in a moment.",
             true,
         )
     }
@@ -59,7 +59,7 @@ impl LiveError {
     pub fn timeout() -> Self {
         Self::new(
             "steam_timeout",
-            "Steam did not answer in time. Try again; if it keeps timing out, restart Steam with remote debugging enabled.",
+            "Steam did not answer in time. Try again, or close Steam and use offline import.",
             true,
         )
     }

@@ -3,7 +3,7 @@ import { formatBatchSummary } from "../../lib/batchSummary";
 import { errorMessage } from "../../lib/errors";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import type { OfflineImportPlan } from "../../types/steam";
-import { importDraft } from "./draft";
+import { importDraft, shortcutNeedsUpdate, shortcutUpdateDraft } from "./draft";
 import type { ImportOutcome } from "./outcomes";
 import { executeOfflineImport } from "./runOfflineImport";
 import type { ReviewItem, ReviewMode } from "./useImportReview";
@@ -45,6 +45,7 @@ type UseImportRunnerArgs = {
   setOfflinePlan: (plan: OfflineImportPlan) => void;
   canCreate: boolean;
   canUpdateArtwork: boolean;
+  canUpdateShortcut: boolean;
   canPlanOffline: boolean;
   checking: boolean;
   checkError: string | null;
@@ -61,6 +62,7 @@ export function useImportRunner({
   setOfflinePlan,
   canCreate,
   canUpdateArtwork,
+  canUpdateShortcut,
   canPlanOffline,
   checking,
   checkError,
@@ -70,14 +72,14 @@ export function useImportRunner({
 }: UseImportRunnerArgs) {
   const [outcomes, setOutcomes] = useState<Record<string, ImportOutcome>>({});
   const [importing, setImporting] = useState(false);
-  const [artworkUpdating, setArtworkUpdating] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [progress, setProgress] = useState<{
     completed: number;
     total: number;
   } | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
 
-  const busy = importing || artworkUpdating;
+  const busy = importing || updating;
   const failedIds = useMemo(
     () =>
       Object.entries(outcomes)
@@ -93,24 +95,47 @@ export function useImportRunner({
     !checking &&
     checkError === null &&
     !busy;
-  const readyToUpdateArtwork =
-    canUpdateArtwork && !checking && checkError === null && !busy;
-  const artworkDuplicateIds = useMemo(
-    () =>
-      reviewMode === "live"
-        ? items
-            .filter(
-              (item) =>
-                item.duplicate?.kind === "executable" &&
-                item.duplicate.shortcut !== null &&
-                item.artwork !== undefined &&
-                item.artwork.choices.length > 0 &&
-                outcomes[item.candidate.id]?.state !== "artworkUpdated",
-            )
-            .map((item) => item.candidate.id)
-        : [],
-    [items, outcomes, reviewMode],
-  );
+  const { updateDuplicateIds, updateChangesFields } = useMemo(() => {
+    const ids: string[] = [];
+    let changesFields = false;
+    if (reviewMode === "live" || reviewMode === "offline") {
+      for (const item of items) {
+        const shortcut =
+          item.duplicate?.kind === "executable"
+            ? item.duplicate.shortcut
+            : null;
+        if (!shortcut) {
+          continue;
+        }
+        const needsFieldUpdate = shortcutNeedsUpdate(item.candidate, shortcut);
+        const hasArtwork =
+          item.artwork !== undefined && item.artwork.choices.length > 0;
+        const state = outcomes[item.candidate.id]?.state;
+        if (
+          (!needsFieldUpdate && !hasArtwork) ||
+          state === "updated" ||
+          state === "updatedWithWarnings" ||
+          state === "artworkUpdated"
+        ) {
+          continue;
+        }
+        ids.push(item.candidate.id);
+        changesFields ||= needsFieldUpdate;
+      }
+    }
+    return { updateDuplicateIds: ids, updateChangesFields: changesFields };
+  }, [items, outcomes, reviewMode]);
+  const updatesArtwork = updateDuplicateIds.some((id) => {
+    const item = items.find((value) => value.candidate.id === id);
+    return item?.artwork !== undefined && item.artwork.choices.length > 0;
+  });
+  const readyToUpdate =
+    (reviewMode === "live" || reviewMode === "offline") &&
+    !checking &&
+    checkError === null &&
+    !busy &&
+    (!updateChangesFields || canUpdateShortcut) &&
+    (!updatesArtwork || canUpdateArtwork);
   const uniqueWarnings = useMemo(() => {
     const seen = new Set(planWarnings);
     const warnings = [...planWarnings];
@@ -147,6 +172,10 @@ export function useImportRunner({
       setSummary,
       onImported,
     });
+  }
+
+  function finishWithoutChanges(message: string) {
+    setSummary(message);
   }
 
   async function runImport(targetIds: string[]) {
@@ -329,12 +358,37 @@ export function useImportRunner({
     setImporting(false);
   }
 
-  async function runArtworkUpdates(targetIds: string[]) {
-    if (!readyToUpdateArtwork || targetIds.length === 0) {
+  async function runUpdates(targetIds: string[]) {
+    if (!readyToUpdate || targetIds.length === 0) {
+      return;
+    }
+    if (reviewMode === "offline") {
+      setUpdating(true);
+      try {
+        await runOfflineImport(targetIds);
+      } finally {
+        await restartSteamIfNeeded();
+        setUpdating(false);
+      }
       return;
     }
 
-    setArtworkUpdating(true);
+    const updatesFields = targetIds.some((id) => {
+      const item = items.find((value) => value.candidate.id === id);
+      const shortcut =
+        item?.duplicate?.kind === "executable"
+          ? item.duplicate.shortcut
+          : null;
+      return item && shortcut
+        ? shortcutNeedsUpdate(item.candidate, shortcut)
+        : false;
+    });
+    const artworkTotal = targetIds.filter((id) => {
+      const item = items.find((value) => value.candidate.id === id);
+      return item?.artwork !== undefined && item.artwork.choices.length > 0;
+    }).length;
+
+    setUpdating(true);
     setSummary(null);
     const total = targetIds.length;
     let completed = 0;
@@ -342,108 +396,183 @@ export function useImportRunner({
     let updated = 0;
     let warnings = 0;
     let failed = 0;
-    const limitArtwork = createLimiter(ARTWORK_CONCURRENCY);
+    let artworkApplied = 0;
 
-    await Promise.all(
-      targetIds.map((id) =>
-        limitArtwork(async () => {
-          const item = items.find((value) => value.candidate.id === id);
-          const shortcut =
-            item?.duplicate?.kind === "executable"
-              ? item.duplicate.shortcut
-              : null;
-          if (!item || !shortcut) {
-            completed += 1;
-            setProgress({ completed, total });
-            return;
+    function finish() {
+      completed += 1;
+      setProgress({ completed, total });
+    }
+
+    // Shortcut updates stay sequential so Steam's list and duplicate checks
+    // remain consistent. Artwork is applied to the same entry afterwards.
+    for (const id of targetIds) {
+      const item = items.find((value) => value.candidate.id === id);
+      const shortcut =
+        item?.duplicate?.kind === "executable"
+          ? item.duplicate.shortcut
+          : null;
+      if (!item || !shortcut) {
+        failed += 1;
+        setOutcomes((previous) => ({
+          ...previous,
+          [id]: {
+            state: "updateFailed",
+            message: "The existing Steam shortcut is no longer available.",
+          },
+        }));
+        finish();
+        continue;
+      }
+
+      const needsFieldUpdate = shortcutNeedsUpdate(item.candidate, shortcut);
+      const hasArtwork =
+        item.artwork !== undefined && item.artwork.choices.length > 0;
+      setOutcomes((previous) => ({
+        ...previous,
+        [id]: { state: "updating", fields: needsFieldUpdate },
+      }));
+
+      const itemWarnings: string[] = [];
+      let appId = shortcut.appId;
+      let shortcutVerified = true;
+
+      if (needsFieldUpdate) {
+        try {
+          const result = await api.updateLiveShortcut(
+            shortcutUpdateDraft(item.candidate, shortcut),
+            true,
+          );
+          appId = result.appId;
+          shortcutVerified = result.verified;
+          itemWarnings.push(...result.warnings);
+          if (!result.verified && result.warnings.length === 0) {
+            itemWarnings.push("Steam did not confirm the updated shortcut fields.");
           }
-
+        } catch (caught) {
+          failed += 1;
           setOutcomes((previous) => ({
             ...previous,
-            [id]: { state: "artworkUpdating" },
+            [id]: {
+              state: "updateFailed",
+              message: errorMessage(caught, "Steam could not update this game."),
+            },
           }));
+          finish();
+          continue;
+        }
+      }
 
-          try {
-            const artwork = await api.applyLiveArtwork(
-              item.candidate.id,
-              shortcut.appId,
-              true,
-            );
-            const artworkWarnings = [
-              ...artwork.warnings,
-              ...artwork.failed.map(
-                (failure) => `${failure.category} artwork: ${failure.message}`,
-              ),
-            ];
-            if (artwork.applied.length === 0) {
-              failed += 1;
-              setOutcomes((previous) => ({
-                ...previous,
-                [id]: {
-                  state: "artworkFailed",
-                  message:
-                    artworkWarnings.join(" ") ||
-                    "Steam did not apply any artwork.",
-                },
-              }));
-            } else {
-              updated += 1;
-              if (artworkWarnings.length > 0) {
-                warnings += 1;
-              }
-              setOutcomes((previous) => ({
-                ...previous,
-                [id]: {
-                  state: "artworkUpdated",
-                  appId: item.duplicate?.shortcut?.appId ?? artwork.appId,
-                  warnings: artworkWarnings,
-                },
-              }));
-            }
-          } catch (caught) {
-            failed += 1;
-            setOutcomes((previous) => ({
-              ...previous,
-              [id]: {
-                state: "artworkFailed",
-                message: errorMessage(caught, "Artwork could not be updated."),
-              },
-            }));
+      let artworkUpdated = false;
+      if (hasArtwork) {
+        try {
+          const artwork = await api.applyLiveArtwork(
+            item.candidate.id,
+            appId,
+            true,
+          );
+          artworkUpdated = artwork.applied.length > 0;
+          if (artworkUpdated) {
+            artworkApplied += 1;
+          } else {
+            itemWarnings.push("Steam did not confirm any artwork.");
           }
+          itemWarnings.push(...artwork.warnings);
+          for (const failure of artwork.failed) {
+            itemWarnings.push(`${failure.category} artwork: ${failure.message}`);
+          }
+        } catch (caught) {
+          itemWarnings.push(
+            errorMessage(caught, "Artwork could not be updated."),
+          );
+        }
+      }
 
-          completed += 1;
-          setProgress({ completed, total });
-        }),
-      ),
-    );
+      if (!needsFieldUpdate) {
+        if (!artworkUpdated) {
+          failed += 1;
+          setOutcomes((previous) => ({
+            ...previous,
+            [id]: {
+              state: "artworkFailed",
+              message:
+                itemWarnings.join(" ") || "Steam did not apply any artwork.",
+            },
+          }));
+        } else {
+          updated += 1;
+          if (itemWarnings.length > 0) {
+            warnings += 1;
+          }
+          setOutcomes((previous) => ({
+            ...previous,
+            [id]: {
+              state: "artworkUpdated",
+              appId,
+              warnings: itemWarnings,
+            },
+          }));
+        }
+      } else if (shortcutVerified && itemWarnings.length === 0) {
+        updated += 1;
+        setOutcomes((previous) => ({
+          ...previous,
+          [id]: { state: "updated", appId, warnings: [] },
+        }));
+      } else {
+        warnings += 1;
+        setOutcomes((previous) => ({
+          ...previous,
+          [id]: {
+            state: "updatedWithWarnings",
+            appId,
+            warnings: itemWarnings,
+          },
+        }));
+      }
+
+      finish();
+    }
 
     setSummary(
       formatBatchSummary({
-        action: "Updated artwork for",
+        action: updatesFields ? "Updated" : "Updated artwork for",
         completed: updated,
         total,
+        extra:
+          updatesFields && artworkTotal > 0
+            ? [
+                formatBatchSummary({
+                  action: "Artwork applied to",
+                  completed: artworkApplied,
+                  total: artworkTotal,
+                }),
+              ]
+            : [],
         warnings,
         failed,
       }),
     );
     setProgress(null);
-    setArtworkUpdating(false);
+    setUpdating(false);
   }
 
   return {
     outcomes,
     importing,
-    artworkUpdating,
+    updating,
     busy,
     progress,
     summary,
     failedIds,
     hasCompleted,
     readyToImport,
-    readyToUpdateArtwork,
-    artworkDuplicateIds,
+    readyToUpdate,
+    updateDuplicateIds,
+    updateChangesFields,
+    updatesArtwork,
     uniqueWarnings,
     runImport,
-    runArtworkUpdates,
+    runUpdates,
+    finishWithoutChanges,
   };
 }

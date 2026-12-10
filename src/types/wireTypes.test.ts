@@ -11,6 +11,7 @@ describe("wire type contracts", () => {
       launchOptions: string;
       compatibilityTool: string;
       candidateId?: string;
+      updateExisting?: boolean;
     }>();
 
     const draft: ShortcutDraft = {

@@ -1,5 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useState } from "react";
 import type { SteamLiveStatus } from "../types/steam";
 import { BrandLogo } from "./BrandLogo";
 import { Button } from "./Button";
@@ -46,8 +47,8 @@ function connectionMeta({
     case "runningDisconnected":
       return {
         label: "Steam running",
-        detail: "Debugging unavailable",
-        tone: "text-warning",
+        detail: "Offline changes available",
+        tone: "text-fg-muted",
       };
     case "offline":
       return {
@@ -98,6 +99,56 @@ async function closeWindow() {
   window.close();
 }
 
+function NativeWindowControls() {
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    const appWindow = getCurrentWindow();
+    let active = true;
+    function syncMaximized() {
+      void appWindow.isMaximized().then((value) => {
+        if (active) setMaximized(value);
+      }).catch(console.error);
+    }
+
+    const listener = appWindow.onResized(syncMaximized);
+    void listener.then(() => {
+      if (active) syncMaximized();
+    }).catch(console.error);
+    return () => {
+      active = false;
+      void listener.then((unlisten) => unlisten()).catch(console.error);
+    };
+  }, []);
+
+  const sizeAction = maximized ? "Restore DeckLink" : "Maximize DeckLink";
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        iconOnly
+        aria-label="Minimize DeckLink"
+        title="Minimize DeckLink"
+        onClick={() => void getCurrentWindow().minimize().catch(console.error)}
+        className="text-fg-faint hover:bg-raised"
+      >
+        <Icon name="minimize" className="size-5 translate-y-1" />
+      </Button>
+      <Button
+        variant="ghost"
+        iconOnly
+        aria-label={sizeAction}
+        title={sizeAction}
+        onClick={() => void getCurrentWindow().toggleMaximize().catch(console.error)}
+        className="text-fg-faint hover:bg-raised"
+      >
+        <Icon name={maximized ? "restore-window" : "maximize"} className="size-4" />
+      </Button>
+    </>
+  );
+}
+
 export function AppHeader(props: SteamConnectionStatusProps) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-surface pl-0 pr-5 2xl:h-16">
@@ -109,16 +160,19 @@ export function AppHeader(props: SteamConnectionStatusProps) {
       </div>
       <div className="flex min-w-0 items-center gap-3">
         <SteamConnectionStatus {...props} />
-        <Button
-          variant="ghost"
-          iconOnly
-          aria-label="Close DeckLink"
-          title="Close DeckLink"
-          onClick={() => void closeWindow()}
-          className="text-fg-faint hover:bg-danger/15 hover:text-danger"
-        >
-          <Icon name="close" className="size-5" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          {isTauri() ? <NativeWindowControls /> : null}
+          <Button
+            variant="ghost"
+            iconOnly
+            aria-label="Close DeckLink"
+            title="Close DeckLink"
+            onClick={() => void closeWindow()}
+            className="text-fg-faint hover:bg-danger/15 hover:text-danger"
+          >
+            <Icon name="close" className="size-5" />
+          </Button>
+        </div>
       </div>
     </header>
   );

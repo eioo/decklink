@@ -17,7 +17,7 @@ use crate::steam::binary_vdf::{VdfDocument, parse_document, serialize_document};
 use crate::steam::files::read_bounded;
 use crate::steam::identity::{executable_key, title_key};
 use crate::steam::offline_artwork::{self, OfflineArtworkOutcome, PreparedOfflineArtwork};
-use crate::steam::shortcut_document::{empty_document, insert_shortcut};
+use crate::steam::shortcut_document::{empty_document, insert_shortcut, update_shortcut};
 use crate::steam::shortcuts::read_shortcuts;
 use crate::steam::targets::{SteamTargetSelection, shortcuts_path_for_target};
 
@@ -25,9 +25,9 @@ use super::duplicate_reason;
 use super::journal::{update_journal_status, write_journal};
 use super::model::{
     ABSENT_FINGERPRINT, BACKUP_VERSION, ImportJournal, ImportStatus, MAX_SHORTCUTS_BYTES,
-    OfflineImportOutcome, OfflineImportPlan, PlannedShortcut,
+    OfflineImportOutcome, OfflineImportPlan, PlannedShortcut, PlannedShortcutUpdate,
 };
-use super::planner::validate_planned;
+use super::planner::{validate_planned, validate_planned_update};
 
 pub(super) struct TargetFile {
     pub(super) path: PathBuf,
@@ -77,11 +77,12 @@ pub fn apply_offline_import_with_artwork(
                 .to_owned(),
         );
     }
-    if plan.shortcuts.is_empty() {
+    if plan.shortcuts.is_empty() && plan.updates.is_empty() {
         return Ok(OfflineImportOutcome {
             backup_id: None,
             target_path: plan.target_path.clone(),
             added: Vec::new(),
+            updated: Vec::new(),
             skipped: plan.skipped.clone(),
             warnings: plan.warnings.clone(),
             artwork: Vec::new(),
@@ -95,9 +96,76 @@ pub fn apply_offline_import_with_artwork(
     .map_err(|error| format!("Could not inspect the current shortcuts: {error}"))?;
     let mut document = target.document;
     let mut added = Vec::new();
+    let mut updated: Vec<PlannedShortcutUpdate> = Vec::new();
     let mut warnings = plan.warnings.clone();
     let mut artwork_outcomes: Vec<OfflineArtworkOutcome> = Vec::new();
     let grid = offline_artwork::grid_directory(&target.path);
+
+    for planned in &plan.updates {
+        let new_shortcut = validate_planned_update(planned)?;
+        let current = existing
+            .iter()
+            .find(|shortcut| shortcut.order == planned.order)
+            .ok_or_else(|| {
+                format!(
+                    "The shortcut {:?} is no longer in the shortcuts file.",
+                    planned.expected_name
+                )
+            })?;
+        if current.app_id != Some(planned.app_id) {
+            return Err("The shortcut's AppID changed before the update was applied.".to_owned());
+        }
+        if current.app_name != planned.expected_name {
+            return Err(
+                "A shortcut's display name changed before the update was applied.".to_owned(),
+            );
+        }
+        if existing.iter().any(|shortcut| {
+            shortcut.order != current.order
+                && title_key(&shortcut.app_name) == title_key(&new_shortcut.name)
+        }) {
+            return Err(format!(
+                "{} is already used by another Steam shortcut.",
+                new_shortcut.name
+            ));
+        }
+        if updated.iter().any(|value| {
+            title_key(&value.name) == title_key(&new_shortcut.name)
+                || executable_key(&value.stored_executable)
+                    == executable_key(&new_shortcut.stored_executable)
+        }) {
+            return Err("The import plan contains conflicting shortcut updates.".to_owned());
+        }
+
+        let mut icon = None;
+        if let Some(grid) = grid.as_deref()
+            && let Some(prepared) = artwork.remove(&planned.candidate_id)
+        {
+            let written = offline_artwork::write(grid, planned.app_id, prepared);
+            icon = written.icon_path;
+            if let Some(outcome) = written.outcome {
+                for failed in &outcome.failed {
+                    warnings.push(format!(
+                        "{} {} artwork: {}",
+                        new_shortcut.name, failed.category, failed.message
+                    ));
+                }
+                warnings.extend(outcome.warnings.iter().cloned());
+                artwork_outcomes.push(outcome);
+            }
+        }
+
+        update_shortcut(
+            &mut document,
+            &planned.order,
+            planned.app_id,
+            &planned.expected_name,
+            &new_shortcut,
+            icon.as_deref(),
+        )?;
+        updated.push(planned.clone());
+    }
+
     for planned in &plan.shortcuts {
         let mut new_shortcut = validate_planned(planned)?;
         if let Some(reason) = duplicate_reason(&existing, &new_shortcut) {
@@ -112,6 +180,10 @@ pub fn apply_offline_import_with_artwork(
                 == executable_key(&new_shortcut.stored_executable)
                 || title_key(&value.name) == title_key(&new_shortcut.name)
                 || value.app_id == new_shortcut.app_id
+        }) || updated.iter().any(|value| {
+            executable_key(&value.stored_executable)
+                == executable_key(&new_shortcut.stored_executable)
+                || title_key(&value.name) == title_key(&new_shortcut.name)
         }) {
             warnings.push(format!(
                 "{} was not added because the plan contains a duplicate.",
@@ -143,11 +215,12 @@ pub fn apply_offline_import_with_artwork(
         added.push(planned.clone());
     }
 
-    if added.is_empty() {
+    if added.is_empty() && updated.is_empty() {
         return Ok(OfflineImportOutcome {
             backup_id: None,
             target_path: plan.target_path.clone(),
             added,
+            updated,
             skipped: plan.skipped.clone(),
             warnings,
             artwork: artwork_outcomes,
@@ -174,6 +247,7 @@ pub fn apply_offline_import_with_artwork(
         backup_id: Some(backup.id),
         target_path: plan.target_path.clone(),
         added,
+        updated,
         skipped: plan.skipped.clone(),
         warnings,
         artwork: artwork_outcomes,

@@ -51,6 +51,7 @@ pub fn setup() -> (
         launch_options: "-windowed".to_owned(),
         compatibility_tool: String::new(),
         candidate_id: String::new(),
+        update_existing: false,
     };
     (home, backups, selection, games, draft)
 }

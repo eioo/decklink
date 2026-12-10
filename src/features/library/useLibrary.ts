@@ -110,7 +110,7 @@ async function withLiveSteamStatus(
     return changed ? { ...library, candidates } : library;
   } catch {
     // Live Steam is optional. Keep the library usable when it is closed or
-    // its debugging interface is unavailable.
+    // live changes are unavailable.
     return library;
   }
 }
