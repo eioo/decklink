@@ -8,9 +8,10 @@ use tauri::{AppHandle, Manager, State};
 use crate::commands::discovery::{home_directory, load_selected_steam_target};
 use crate::steam::live::process::steam_is_running;
 use crate::steam::offline_import::{
-    ImportBackupSummary, OfflineImportOutcome, OfflineImportPlan, OfflineShortcutDraft,
-    apply_offline_import as apply_import, list_import_backups as list_backups,
-    plan_offline_import as plan_import, restore_import_backup as restore_backup,
+    ImportBackupList, ImportBackupSummary, OfflineImportOutcome, OfflineImportPlan,
+    OfflineShortcutDraft, apply_offline_import as apply_import,
+    list_import_backups as list_backups, plan_offline_import as plan_import,
+    restore_import_backup as restore_backup,
 };
 
 #[derive(Default)]
@@ -51,7 +52,7 @@ pub fn apply_offline_import(
 }
 
 #[tauri::command]
-pub fn list_import_backups(app: AppHandle) -> Result<Vec<ImportBackupSummary>, String> {
+pub fn list_import_backups(app: AppHandle) -> Result<ImportBackupList, String> {
     list_backups(&backup_root(&app)?)
 }
 

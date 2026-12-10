@@ -6,32 +6,46 @@ use std::path::Path;
 use crate::steam::targets::{SteamTargetSelection, shortcuts_path_for_target};
 use crate::storage::atomic::write_atomic;
 
-use super::model::{BACKUP_VERSION, ImportBackupSummary, ImportJournal, ImportStatus};
+use super::model::{
+    BACKUP_VERSION, ImportBackupList, ImportBackupSummary, ImportJournal, ImportStatus,
+    UnreadableImportBackup,
+};
 use super::transaction::{ensure_steam_closed, fingerprint, read_optional, replace_target};
 
-pub fn list_import_backups(backup_root: &Path) -> Result<Vec<ImportBackupSummary>, String> {
+pub fn list_import_backups(backup_root: &Path) -> Result<ImportBackupList, String> {
     let directory = backup_root.join("imports");
     let entries = match fs::read_dir(&directory) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(ImportBackupList {
+                backups: Vec::new(),
+                unreadable: Vec::new(),
+            });
+        }
         Err(error) => return Err(format!("Could not read import backups: {error}")),
     };
     let mut backups = Vec::new();
+    let mut unreadable = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|error| format!("Could not read an import backup: {error}"))?;
-        let Ok(journal) = read_journal(&entry.path()) else {
-            continue;
-        };
-        backups.push(ImportBackupSummary {
-            id: journal.id,
-            created_at_ms: journal.created_at_ms,
-            target_path: journal.target_path,
-            status: journal.status,
-            has_original: journal.backup_path.is_some(),
-        });
+        let id = entry.file_name().to_string_lossy().into_owned();
+        match read_journal(&entry.path()) {
+            Ok(journal) => backups.push(ImportBackupSummary {
+                id: journal.id,
+                created_at_ms: journal.created_at_ms,
+                target_path: journal.target_path,
+                status: journal.status,
+                has_original: journal.backup_path.is_some(),
+            }),
+            Err(error) => unreadable.push(UnreadableImportBackup { id, error }),
+        }
     }
     backups.sort_by_key(|backup| std::cmp::Reverse(backup.created_at_ms));
-    Ok(backups)
+    unreadable.sort_by(|left, right| left.id.cmp(&right.id));
+    Ok(ImportBackupList {
+        backups,
+        unreadable,
+    })
 }
 
 pub fn restore_import_backup(
@@ -184,6 +198,44 @@ mod tests {
         )
         .expect("restore absent");
         assert!(!target.exists());
+    }
+
+    #[test]
+    fn lists_damaged_journals_alongside_restorable_backups() {
+        let (home, backups, selection, _games, draft) = setup();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        let outcome =
+            apply_offline_import(home.path(), &selection, &plan, true, false, backups.path())
+                .expect("apply");
+        let backup_id = outcome.backup_id.expect("backup id");
+
+        let damaged = backups.path().join("imports").join("damaged-1");
+        fs::create_dir_all(&damaged).expect("damaged directory");
+        fs::write(damaged.join("journal.json"), b"{\"version\": 1").expect("damaged journal");
+
+        let listing = list_import_backups(backups.path()).expect("list");
+        assert_eq!(listing.backups.len(), 1);
+        assert_eq!(listing.backups[0].id, backup_id);
+        assert_eq!(listing.backups[0].status, ImportStatus::Committed);
+        assert_eq!(listing.unreadable.len(), 1);
+        assert_eq!(listing.unreadable[0].id, "damaged-1");
+        assert!(
+            listing.unreadable[0].error.contains("malformed"),
+            "unexpected error: {}",
+            listing.unreadable[0].error
+        );
+
+        restore_import_backup(
+            home.path(),
+            &selection,
+            backups.path(),
+            &backup_id,
+            true,
+            false,
+        )
+        .expect("restore the readable backup");
     }
 
     #[test]

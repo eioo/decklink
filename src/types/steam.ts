@@ -153,6 +153,16 @@ export type ImportBackupSummary = {
   hasOriginal: boolean;
 };
 
+export type UnreadableImportBackup = {
+  id: string;
+  error: string;
+};
+
+export type ImportBackupList = {
+  backups: ImportBackupSummary[];
+  unreadable: UnreadableImportBackup[];
+};
+
 export type LiveArtworkFailure = {
   category: string;
   message: string;

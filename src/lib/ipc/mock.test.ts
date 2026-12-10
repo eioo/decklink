@@ -118,9 +118,10 @@ describe("mock IPC", () => {
     expect(outcome.added).toHaveLength(1);
     expect(outcome.backupId).not.toBeNull();
 
-    const backups = await api.listImportBackups();
-    expect(backups).toHaveLength(1);
-    expect(backups[0]?.status).toBe("committed");
+    const listing = await api.listImportBackups();
+    expect(listing.backups).toHaveLength(1);
+    expect(listing.backups[0]?.status).toBe("committed");
+    expect(listing.unreadable).toEqual([]);
 
     const restored = await api.restoreImportBackup(
       outcome.backupId ?? "",

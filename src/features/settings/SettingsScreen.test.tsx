@@ -289,16 +289,19 @@ describe("SettingsScreen", () => {
       <SettingsScreen
         appInfo={appInfo}
         api={createTestApi({
-          listImportBackups: async () => [
-            {
-              id: "backup-1",
-              createdAtMs: Date.UTC(2026, 0, 2, 3, 4),
-              targetPath:
-                "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
-              status: "committed",
-              hasOriginal: true,
-            },
-          ],
+          listImportBackups: async () => ({
+            backups: [
+              {
+                id: "backup-1",
+                createdAtMs: Date.UTC(2026, 0, 2, 3, 4),
+                targetPath:
+                  "/home/deck/.local/share/Steam/userdata/1/config/shortcuts.vdf",
+                status: "committed",
+                hasOriginal: true,
+              },
+            ],
+            unreadable: [],
+          }),
           restoreImportBackup,
         })}
       />,
@@ -315,6 +318,38 @@ describe("SettingsScreen", () => {
       expect(restoreImportBackup).toHaveBeenCalledWith("backup-1", true),
     );
     expect(await screen.findByText("Backup restored.")).toBeInTheDocument();
+  });
+
+  it("shows damaged recovery journals without offering a restore", async () => {
+    render(
+      <SettingsScreen
+        appInfo={appInfo}
+        api={createTestApi({
+          listImportBackups: async () => ({
+            backups: [],
+            unreadable: [
+              {
+                id: "damaged-1",
+                error: "The import journal is malformed.",
+              },
+            ],
+          }),
+        })}
+      />,
+    );
+
+    expect(
+      await screen.findByText("Damaged import backup: damaged-1"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/The import journal is malformed/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Restore" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/No import backups yet/),
+    ).not.toBeInTheDocument();
   });
 
   it("shows an empty backup state", async () => {

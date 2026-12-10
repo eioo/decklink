@@ -3,7 +3,11 @@ import { Button } from "../../components/Button";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
-import type { ImportBackupSummary, ImportStatus } from "../../types/steam";
+import type {
+  ImportBackupSummary,
+  ImportStatus,
+  UnreadableImportBackup,
+} from "../../types/steam";
 
 type ImportBackupsProps = {
   api: DeckLinkApi;
@@ -47,6 +51,7 @@ function statusTone(status: ImportStatus): string {
 
 export function ImportBackups({ api }: ImportBackupsProps) {
   const [backups, setBackups] = useState<ImportBackupSummary[]>([]);
+  const [unreadable, setUnreadable] = useState<UnreadableImportBackup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -57,7 +62,9 @@ export function ImportBackups({ api }: ImportBackupsProps) {
     setLoading(true);
     setError(null);
     try {
-      setBackups(await api.listImportBackups());
+      const listing = await api.listImportBackups();
+      setBackups(listing.backups);
+      setUnreadable(listing.unreadable);
     } catch (caught) {
       setError(errorMessage(caught, "Could not read import backups."));
     } finally {
@@ -69,9 +76,10 @@ export function ImportBackups({ api }: ImportBackupsProps) {
     let cancelled = false;
     api
       .listImportBackups()
-      .then((value) => {
+      .then((listing) => {
         if (!cancelled) {
-          setBackups(value);
+          setBackups(listing.backups);
+          setUnreadable(listing.unreadable);
         }
       })
       .catch((caught) => {
@@ -139,90 +147,114 @@ export function ImportBackups({ api }: ImportBackupsProps) {
       ) : null}
 
       <div className="mt-3">
-        {loading && backups.length === 0 ? (
+        {loading && backups.length === 0 && unreadable.length === 0 ? (
           <p role="status" className="text-xs text-fg-faint">
             Loading import backups…
           </p>
-        ) : backups.length === 0 ? (
+        ) : backups.length === 0 && unreadable.length === 0 ? (
           <p className="text-xs leading-relaxed text-fg-muted">
             No import backups yet. Offline imports create one automatically
             before writing.
           </p>
         ) : (
-          <ul className="divide-y divide-line-subtle overflow-hidden rounded-md border border-line bg-surface">
-            {backups.map((backup) => (
-              <li key={backup.id} className="px-3.5 py-2.5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-fg">
-                      {formatCreatedAt(backup.createdAtMs)}
-                    </p>
-                    <p className="mt-0.5 text-[11px] break-all text-fg-faint">
-                      {backup.targetPath}
-                    </p>
-                    <p
-                      className={`mt-1 flex items-center gap-1.5 text-[11px] font-medium ${statusTone(
-                        backup.status,
-                      )}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 rounded-full bg-current"
-                      />
-                      {statusLabel(backup.status)}
-                    </p>
-                    {!backup.hasOriginal ? (
-                      <p className="mt-1 text-[11px] text-fg-faint">
-                        No earlier file existed. Restoring removes the imported
-                        shortcuts file.
-                      </p>
-                    ) : null}
-                  </div>
+          <>
+            {unreadable.length > 0 ? (
+              <div className="space-y-2">
+                {unreadable.map((entry) => (
+                  <ErrorBanner
+                    key={entry.id}
+                    title={`Damaged import backup: ${entry.id}`}
+                    message={`${entry.error} This backup cannot be restored.`}
+                  />
+                ))}
+              </div>
+            ) : null}
 
-                  {confirmingId === backup.id ? (
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <p className="text-[11px] text-warning">
-                        Replace current shortcuts?
-                      </p>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setConfirmingId(null)}
-                        disabled={busy}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => void restore(backup.id)}
-                        disabled={busy}
-                      >
-                        {restoringId === backup.id ? "Restoring…" : "Restore"}
-                      </Button>
+            {backups.length > 0 ? (
+              <ul
+                className={`divide-y divide-line-subtle overflow-hidden rounded-md border border-line bg-surface${
+                  unreadable.length > 0 ? " mt-3" : ""
+                }`}
+              >
+                {backups.map((backup) => (
+                  <li key={backup.id} className="px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-medium text-fg">
+                          {formatCreatedAt(backup.createdAtMs)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] break-all text-fg-faint">
+                          {backup.targetPath}
+                        </p>
+                        <p
+                          className={`mt-1 flex items-center gap-1.5 text-[11px] font-medium ${statusTone(
+                            backup.status,
+                          )}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-current"
+                          />
+                          {statusLabel(backup.status)}
+                        </p>
+                        {!backup.hasOriginal ? (
+                          <p className="mt-1 text-[11px] text-fg-faint">
+                            No earlier file existed. Restoring removes the
+                            imported shortcuts file.
+                          </p>
+                        ) : null}
+                      </div>
+
+                      {confirmingId === backup.id ? (
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <p className="text-[11px] text-warning">
+                            Replace current shortcuts?
+                          </p>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setConfirmingId(null)}
+                            disabled={busy}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => void restore(backup.id)}
+                            disabled={busy}
+                          >
+                            {restoringId === backup.id
+                              ? "Restoring…"
+                              : "Restore"}
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setMessage(null);
+                            setConfirmingId(backup.id);
+                          }}
+                          disabled={busy || backup.status === "restored"}
+                          title={
+                            backup.status === "restored"
+                              ? "This backup was already restored"
+                              : "Restore this backup. Steam must be closed."
+                          }
+                        >
+                          {backup.status === "restored"
+                            ? "Restored"
+                            : "Restore"}
+                        </Button>
+                      )}
                     </div>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setMessage(null);
-                        setConfirmingId(backup.id);
-                      }}
-                      disabled={busy || backup.status === "restored"}
-                      title={
-                        backup.status === "restored"
-                          ? "This backup was already restored"
-                          : "Restore this backup. Steam must be closed."
-                      }
-                    >
-                      {backup.status === "restored" ? "Restored" : "Restore"}
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
         )}
       </div>
     </div>

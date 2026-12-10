@@ -27,6 +27,7 @@ import type {
 } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  ImportBackupList,
   ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcut,
@@ -519,9 +520,12 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       };
     },
 
-    async listImportBackups(): Promise<ImportBackupSummary[]> {
+    async listImportBackups(): Promise<ImportBackupList> {
       await wait(60);
-      return structuredClone(importBackups);
+      return {
+        backups: structuredClone(importBackups),
+        unreadable: [],
+      };
     },
 
     async restoreImportBackup(

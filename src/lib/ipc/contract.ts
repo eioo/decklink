@@ -19,6 +19,7 @@ import type {
 import type { ScanJob, ScanRoot } from "../../types/discovery";
 import type {
   CompatibilityTool,
+  ImportBackupList,
   ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcutDraft,
@@ -64,7 +65,7 @@ export type DeckLinkApi = {
     plan: OfflineImportPlan,
     confirm: boolean,
   ): Promise<OfflineImportOutcome>;
-  listImportBackups(): Promise<ImportBackupSummary[]>;
+  listImportBackups(): Promise<ImportBackupList>;
   restoreImportBackup(
     backupId: string,
     confirm: boolean,

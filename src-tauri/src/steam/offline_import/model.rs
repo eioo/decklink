@@ -107,6 +107,22 @@ pub struct ImportBackupSummary {
     pub has_original: bool,
 }
 
+/// A backup directory whose journal could not be read. The UI must show this
+/// as a damaged recovery record instead of omitting it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadableImportBackup {
+    pub id: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportBackupList {
+    pub backups: Vec<ImportBackupSummary>,
+    pub unreadable: Vec<UnreadableImportBackup>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ImportJournal {
