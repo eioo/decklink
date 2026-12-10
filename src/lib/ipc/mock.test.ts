@@ -260,7 +260,7 @@ describe("mock IPC", () => {
       alternativeTargetIds: ["candidate-aster-alt"],
       ignoredTargetIds: [],
     });
-    const alternativeInstallation = alternative.installations?.find(
+    const alternativeInstallation = alternative.installations.find(
       (value) => value.id === "aster",
     );
     expect(alternativeInstallation?.targets).toEqual(
@@ -286,6 +286,45 @@ describe("mock IPC", () => {
     expect(
       ignored.candidates.find((value) => value.id === "candidate-aster-alt"),
     ).toMatchObject({ ignored: true, auxiliary: true, recommended: false });
+  });
+
+  it("derives installation membership and recommendation from candidates", async () => {
+    const api = createMockApi();
+    const library = await api.updateInstallation({
+      id: "aster",
+      title: "Aster",
+      preferredTarget: {
+        id: "candidate-aster-alt",
+        executable: "/home/deck/Games/Aster/AsterAlt.exe",
+        workingDirectory: "/home/deck/Games/Aster",
+        kind: "windows-pe",
+        title: "Aster Alt",
+      },
+      alternativeTargetIds: [],
+      ignoredTargetIds: [],
+      appId: null,
+      sgdbGameId: null,
+      sgdbName: null,
+      confirmed: true,
+    });
+
+    const installation = library.installations.find(
+      (value) => value.id === "aster",
+    );
+    const targets = library.candidates.filter(
+      (candidate) => candidate.installationId === "aster",
+    );
+
+    expect(installation?.targets).toEqual(targets.map((value) => value.id));
+    expect(installation?.recommendedTarget).toBe("candidate-aster-alt");
+    expect(
+      targets
+        .filter((candidate) => candidate.recommended)
+        .map((candidate) => candidate.id),
+    ).toEqual(["candidate-aster-alt"]);
+    expect(
+      targets.find((candidate) => candidate.id === "candidate-aster"),
+    ).toMatchObject({ recommended: false });
   });
 
   it("adds, edits and removes a manual executable in the preview", async () => {

@@ -1,8 +1,8 @@
 import type { Candidate } from "../../types/library";
-import type { LiveShortcutDraft } from "../../types/steam";
+import type { ShortcutDraft } from "../../types/steam";
 
 /** Build the Steam shortcut draft for a candidate. */
-export function importDraft(candidate: Candidate): LiveShortcutDraft {
+export function importDraft(candidate: Candidate): ShortcutDraft {
   return {
     name: candidate.title,
     executable: candidate.executable,

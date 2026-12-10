@@ -78,7 +78,7 @@ export type LiveShortcutList = {
   warnings: string[];
 };
 
-export type LiveShortcutDraft = {
+export type ShortcutDraft = {
   name: string;
   executable: string;
   startDir: string;
@@ -91,14 +91,6 @@ export type LiveShortcutWriteResult = {
   verified: boolean;
   shortcut: LiveShortcut | null;
   warnings: string[];
-};
-
-export type OfflineShortcutDraft = {
-  name: string;
-  executable: string;
-  startDir: string;
-  launchOptions: string;
-  compatibilityTool: string;
 };
 
 export type PlannedShortcut = {

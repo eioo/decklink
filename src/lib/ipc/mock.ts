@@ -31,13 +31,12 @@ import type {
   ImportBackupSummary,
   LiveArtworkResult,
   LiveShortcut,
-  LiveShortcutDraft,
   LiveShortcutList,
   LiveShortcutWriteResult,
   OfflineImportOutcome,
   OfflineImportPlan,
-  OfflineShortcutDraft,
   PlannedShortcut,
+  ShortcutDraft,
   SkipReason,
   SteamCatalogStatus,
   SteamCapabilities,
@@ -326,7 +325,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
     },
 
     async createLiveShortcut(
-      draft: LiveShortcutDraft,
+      draft: ShortcutDraft,
       confirm: boolean,
     ): Promise<LiveShortcutWriteResult> {
       await wait(MOCK_LATENCY_MS);
@@ -415,7 +414,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
     },
 
     async planOfflineImport(
-      drafts: OfflineShortcutDraft[],
+      drafts: ShortcutDraft[],
     ): Promise<OfflineImportPlan> {
       await wait(60);
       const shortcuts: OfflineImportPlan["shortcuts"] = [];
@@ -719,24 +718,68 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
 
     async updateInstallation(edit: InstallationEdit): Promise<LibrarySnapshot> {
       await wait(MOCK_LATENCY_MS);
-      const installation = (library.installations ?? []).find(
+      const installation = library.installations.find(
         (value) => value.id === edit.id,
       );
       if (!installation) {
         throw new Error("The installation is no longer in the library.");
       }
       const preferredId = edit.preferredTarget?.id ?? null;
-      const targets = library.candidates
+      // Candidates are the source of truth for membership (`installationId`)
+      // and recommendation (`recommended`). The installation summary below is
+      // derived from them so both views stay consistent in the preview.
+      const candidates = library.candidates.map((candidate) => {
+        if (candidate.installationId !== edit.id) {
+          return candidate;
+        }
+        if (candidate.id === preferredId) {
+          return {
+            ...candidate,
+            recommended: true,
+            auxiliary: false,
+            ignored: false,
+          };
+        }
+        if (edit.ignoredTargetIds.includes(candidate.id)) {
+          return {
+            ...candidate,
+            recommended: false,
+            auxiliary: true,
+            ignored: true,
+          };
+        }
+        if (edit.alternativeTargetIds.includes(candidate.id)) {
+          return {
+            ...candidate,
+            recommended: false,
+            auxiliary: false,
+            ignored: false,
+          };
+        }
+        if (preferredId !== null) {
+          return {
+            ...candidate,
+            recommended: false,
+          };
+        }
+        return candidate;
+      });
+      const targets = candidates
         .filter((candidate) => candidate.installationId === edit.id)
         .map((candidate) => candidate.id);
+      const recommendedTarget =
+        candidates.find(
+          (candidate) =>
+            candidate.installationId === edit.id && candidate.recommended,
+        )?.id ?? null;
       library = {
         ...library,
-        installations: (library.installations ?? []).map((value) =>
+        installations: library.installations.map((value) =>
           value.id === edit.id
             ? {
                 ...value,
                 title: edit.title?.trim() || value.title,
-                recommendedTarget: preferredId,
+                recommendedTarget,
                 targets,
                 identity: {
                   ...value.identity,
@@ -753,36 +796,7 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
               }
             : value,
         ),
-        candidates: library.candidates.map((candidate) => {
-          if (candidate.installationId !== edit.id) {
-            return candidate;
-          }
-          if (candidate.id === preferredId) {
-            return {
-              ...candidate,
-              recommended: true,
-              auxiliary: false,
-              ignored: false,
-            };
-          }
-          if (edit.ignoredTargetIds.includes(candidate.id)) {
-            return {
-              ...candidate,
-              recommended: false,
-              auxiliary: true,
-              ignored: true,
-            };
-          }
-          if (edit.alternativeTargetIds.includes(candidate.id)) {
-            return {
-              ...candidate,
-              recommended: false,
-              auxiliary: false,
-              ignored: false,
-            };
-          }
-          return candidate;
-        }),
+        candidates,
       };
       return structuredClone(library);
     },
