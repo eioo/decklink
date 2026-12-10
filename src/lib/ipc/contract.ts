@@ -113,6 +113,7 @@ export type DeckLinkApi = {
     candidateId: string,
     title: string,
     reviewMatch?: boolean,
+    useSteam?: boolean,
   ): Promise<OfficialArtworkOutcome>;
   listCandidateArtwork(): Promise<CandidateArtwork[]>;
   saveCandidateArtwork(artwork: CandidateArtwork): Promise<CandidateArtwork[]>;

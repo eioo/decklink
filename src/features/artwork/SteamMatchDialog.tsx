@@ -7,6 +7,7 @@ import { SearchField } from "../../components/SearchField";
 import type { SteamCandidate } from "../../types/steam";
 
 type SteamMatchDialogProps = {
+  gameName?: string;
   candidates: SteamCandidate[];
   busy: boolean;
   initialQuery: string;
@@ -17,6 +18,7 @@ type SteamMatchDialogProps = {
 };
 
 export function SteamMatchDialog({
+  gameName,
   candidates,
   busy,
   initialQuery,
@@ -51,8 +53,7 @@ export function SteamMatchDialog({
               Choose Steam match
             </h2>
             <p className="mt-0.5 text-[11px] leading-relaxed text-fg-faint">
-              Pick the exact Steam Store game. DeckLink will save the match and
-              use its official artwork.
+              {gameName ? <>Choose a Steam Store match for <strong className="break-words text-fg">{gameName}</strong>.</> : "Pick the exact Steam Store game. DeckLink will save the match and use its official artwork."}
             </p>
           </div>
           <Button
@@ -81,10 +82,10 @@ export function SteamMatchDialog({
         setSearchedQuery(query.trim());
         onSearch(query.trim());
       }}>
-        <fieldset disabled={busy} className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <SearchField id={searchId} label="Search Steam by game name" inputRef={searchRef} value={query} onChange={setQuery} className="relative min-w-0 flex-1" />
-          <Button type="submit" disabled={!query.trim()}>Search</Button>
-        </fieldset>
+          <Button type="submit" disabled={busy || !query.trim()}>Search</Button>
+        </div>
       </form>
       <label className={`flex min-h-11 items-center gap-3 rounded-md border border-line-subtle bg-surface px-3 py-2 ${busy ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-line-hover"}`}>
         <span className="relative grid size-5 shrink-0 place-items-center">

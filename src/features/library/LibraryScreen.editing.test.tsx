@@ -63,7 +63,9 @@ describe("LibraryScreen editing, artwork and report", () => {
     await user.click(screen.getByRole("button", { name: "Apply to 8 games" }));
     await waitFor(() => expect(applyOfficialArtwork).toHaveBeenCalledTimes(8));
     expect(applyOfficialArtwork).not.toHaveBeenCalledWith("candidate-aster", "Aster");
-    expect(await screen.findByText(/Failed: Lanternfall/)).toBeVisible();
+    expect(await screen.findByText("7 of 8 saved · 0 need a match · 1 failed")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Steam official artwork for Lanternfall" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Done" }));
     await user.clear(screen.getByRole("searchbox", { name: "Search library" }));
     expect(screen.getByText("1 shown")).toBeVisible();
     expect(screen.getByRole("article", { name: "Lanternfall" })).toBeVisible();
@@ -287,8 +289,11 @@ describe("LibraryScreen editing, artwork and report", () => {
     const aster = mockOfficialArtwork("candidate-aster", "Aster");
     const lanternfall = mockOfficialArtwork("candidate-lanternfall", "Lanternfall");
     const applied: CandidateArtwork[] = [];
+    let finishAster!: () => void;
+    const firstRequest = new Promise<void>((resolve) => { finishAster = resolve; });
     const applyOfficialArtwork = vi.fn(async (candidateId: string) => {
       if (candidateId === "candidate-aster") {
+        await firstRequest;
         applied.push(aster);
       } else {
         applied.push(lanternfall);
@@ -306,7 +311,15 @@ describe("LibraryScreen editing, artwork and report", () => {
       screen.getByRole("button", { name: "Apply official artwork" }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Apply to 2 games" }));
+    const dialog = screen.getByRole("dialog", { name: "Apply official artwork" });
+    await user.click(within(dialog).getByRole("button", { name: "Apply to 2 games" }));
+    const [first, second] = within(dialog).getAllByRole("listitem");
+    expect(first).toHaveTextContent("AsterFetching artwork");
+    expect(second).toHaveTextContent("LanternfallWaiting");
+    expect(within(dialog).getByRole("progressbar", { name: "Artwork progress" })).toHaveAttribute("aria-valuetext", "0 of 2 checked");
+    await user.keyboard("{Escape}");
+    expect(dialog).toBeVisible();
+    finishAster();
     await waitFor(() =>
       expect(applyOfficialArtwork).toHaveBeenCalledTimes(2),
     );
@@ -321,8 +334,13 @@ describe("LibraryScreen editing, artwork and report", () => {
       "Lanternfall",
     );
     expect(
-      await screen.findByText("Applied official artwork to 2 games."),
+      await within(dialog).findByText("2 of 2 saved · 0 need a match · 0 failed"),
     ).toBeInTheDocument();
+    expect(within(dialog).getAllByText("Artwork saved")).toHaveLength(2);
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(dialog).not.toBeInTheDocument();
+    expect(screen.queryByText(/2 of 2 saved|Applying artwork/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Apply official artwork" })).toHaveFocus());
   });
 
   it("reports ambiguous games after a bulk official artwork pass", async () => {
@@ -350,10 +368,57 @@ describe("LibraryScreen editing, artwork and report", () => {
     await user.click(screen.getByRole("button", { name: "Apply to 1 game" }));
 
     expect(
-      await screen.findByText(
-        "No official artwork was applied. Needs a Steam match: Aster.",
-      ),
+      await screen.findByText("0 of 1 saved · 1 need a match · 0 failed"),
     ).toBeInTheDocument();
+    const recovery = screen.getByRole("button", { name: "Steam official artwork for Aster" });
+    await user.click(recovery);
+    const chooser = screen.getByRole("dialog", { name: "Choose Steam match" });
+    expect(within(chooser).getByRole("button", { name: /App ID 1145360/ })).toBeVisible();
+    expect(applyOfficialArtwork).toHaveBeenCalledTimes(1);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(recovery).toHaveFocus());
+    expect(screen.getByText("Needs a Steam match")).toBeVisible();
+  });
+
+  it("recovers a failed row by searching for another name and confirming only that game", async () => {
+    const user = userEvent.setup();
+    const match = { appId: 1145360, name: "Aster Steam Title", score: 1, reason: "Exact title" };
+    const applyOfficialArtwork = vi.fn(async (id: string, title: string, review?: boolean) => {
+      if (review) return { kind: "needsMatch" as const, candidates: title === match.name ? [match] : [] };
+      if (title !== match.name) throw new Error("Store request timed out.");
+      return { kind: "applied" as const, artworks: [mockOfficialArtwork(id, title)] };
+    });
+    const api = createTestApi({ applyOfficialArtwork });
+    const confirm = vi.spyOn(api, "steamConfirmMatch");
+    const save = vi.spyOn(api, "updateCandidate");
+    render(<LibraryScreen api={api} />);
+
+    await screen.findByRole("article", { name: "Aster" });
+    await user.click(screen.getByRole("button", { name: "Select games" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Aster" }));
+    await user.click(screen.getByRole("button", { name: "Apply official artwork" }));
+    await user.click(screen.getByRole("button", { name: "Apply to 1 game" }));
+    expect(await screen.findByText("Store request timed out.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Steam official artwork for Aster" }));
+    const chooser = screen.getByRole("dialog", { name: "Choose Steam match" });
+    await within(chooser).findByText("No plausible Steam matches were found.");
+    const field = within(chooser).getByRole("searchbox", { name: "Search Steam by game name" });
+    expect(field).toHaveValue("Aster");
+    expect(field).toHaveFocus();
+    await user.clear(field);
+    await user.type(field, match.name);
+    await user.click(within(chooser).getByRole("button", { name: "Search" }));
+    expect(confirm).not.toHaveBeenCalled();
+    await user.click(await within(chooser).findByRole("button", { name: /App ID 1145360/ }));
+
+    expect(await screen.findByText("1 of 1 saved · 0 need a match · 0 failed")).toBeVisible();
+    expect(chooser).not.toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Game artwork status" })).getByText(match.name)).toBeVisible();
+    expect(applyOfficialArtwork).toHaveBeenCalledTimes(4);
+    expect(applyOfficialArtwork).toHaveBeenNthCalledWith(3, "candidate-aster", match.name, true, true);
+    expect(applyOfficialArtwork).toHaveBeenLastCalledWith("candidate-aster", match.name, false, true);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith("candidate-aster", match.appId);
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: "candidate-aster", title: match.name }));
   });
 
   it("deletes artwork from the inspector", async () => {

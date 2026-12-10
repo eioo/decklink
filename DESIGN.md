@@ -765,8 +765,18 @@ artwork). Global options ignore search and filters. No changes are made in Steam
   amber text state `N selected games are hidden by filters`, with a `Show all`
   action that resets search and filters without discarding selection.
 - **Header actions:** Review import opens the existing preview, never writes on
-  click, and is disabled in selection mode until a game is selected. Bulk
-  artwork reports successes, ambiguous matches and failures.
+  click, and is disabled in selection mode until a game is selected.
+
+### Bulk Official Artwork Dialog
+
+After scope confirmation, the dialog stays open. It uses the shared progress
+bar and a scrollable list with one row per game. Rows stay in order and label
+waiting, fetching, saved, needs-match and failed states with an icon and text.
+Counts stay in the dialog, not the Library header. Rows show a compact preview
+of saved artwork, preferring the portrait. Once the pass finishes, each row
+offers `Steam official` and `SteamGridDB`, reusing the inspector's title chooser
+and artwork picker. Saving updates only that row without changing the default
+provider. Closing either picker keeps the batch results.
 
 ### Library Header Status
 

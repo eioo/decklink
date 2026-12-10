@@ -1,100 +1,46 @@
 import { useState } from "react";
-import {
-  formatBatchSummary,
-  formatNamedBatchItems,
-} from "../../lib/batchSummary";
+import { errorMessage } from "../../lib/errors";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import type { CandidateArtwork } from "../../types/artwork";
 import type { Candidate } from "../../types/library";
+import type { SteamCandidate } from "../../types/steam";
 
-export type ArtworkProgress = {
-  completed: number;
-  total: number;
-};
+export type ArtworkResult = { candidate: Candidate } & (
+  | { status: "queued" | "fetching" }
+  | { status: "saved"; detail?: string }
+  | { status: "needsMatch"; matches: SteamCandidate[]; detail?: string }
+  | { status: "failed"; detail: string }
+);
 
-/**
- * Applies official artwork to every selected game, preserving the existing
- * per-game success, ambiguity and failure reporting.
- */
 export function useBulkOfficialArtwork(
   api: DeckLinkApi,
   onArtworkSaved: (artworks: CandidateArtwork[]) => void,
 ) {
-  const [applyingArtwork, setApplyingArtwork] = useState(false);
-  const [artworkProgress, setArtworkProgress] =
-    useState<ArtworkProgress | null>(null);
-  const [artworkMessage, setArtworkMessage] = useState<string | null>(null);
+  const [results, setResults] = useState<ArtworkResult[]>([]);
+  const running = results.some(({ status }) => status === "queued" || status === "fetching");
 
-  async function applyOfficialArtwork(targets: readonly Candidate[]) {
-    if (targets.length === 0) {
-      return;
-    }
-
-    setApplyingArtwork(true);
-    setArtworkMessage(null);
-    setArtworkProgress({ completed: 0, total: targets.length });
-    let applied = 0;
-    let latest: CandidateArtwork[] | null = null;
-    const ambiguous: string[] = [];
-    const failed: string[] = [];
-
-    for (let index = 0; index < targets.length; index += 1) {
-      const candidate = targets[index];
-      try {
-        const outcome = await api.applyOfficialArtwork(
-          candidate.id,
-          candidate.title,
-        );
-        if (outcome.kind === "applied") {
-          applied += 1;
-          latest = outcome.artworks;
-        } else {
-          ambiguous.push(candidate.title);
-        }
-      } catch {
-        failed.push(candidate.title);
-      }
-      setArtworkProgress({
-        completed: index + 1,
-        total: targets.length,
-      });
-    }
-
-    if (latest) {
-      onArtworkSaved(latest);
-    }
-
-    const parts = [
-      applied === 0
-        ? "No official artwork was applied."
-        : formatBatchSummary({
-            action: "Applied official artwork to",
-            completed: applied,
-            total: targets.length,
-            includeTotal: applied !== targets.length,
-          }),
-    ];
-    const ambiguousSummary = formatNamedBatchItems(
-      "Needs a Steam match",
-      ambiguous,
-    );
-    if (ambiguousSummary) {
-      parts.push(ambiguousSummary);
-    }
-    const failedSummary = formatNamedBatchItems("Failed", failed);
-    if (failedSummary) {
-      parts.push(failedSummary);
-    }
-    setArtworkMessage(parts.join(" "));
-    setApplyingArtwork(false);
-    setArtworkProgress(null);
+  function updateResult(result: ArtworkResult) {
+    setResults((current) => current.map((row) => row.candidate.id === result.candidate.id ? result : row));
   }
 
-  return {
-    applyingArtwork,
-    artworkProgress,
-    artworkMessage,
-    applyOfficialArtwork,
-    clearArtworkMessage: () => setArtworkMessage(null),
-  };
+  async function apply(targets: readonly Candidate[]) {
+    if (results.length || !targets.length) return;
+    setResults(targets.map((candidate) => ({ candidate, status: "queued" })));
+    for (const candidate of targets) {
+      updateResult({ candidate, status: "fetching" });
+      try {
+        const outcome = await api.applyOfficialArtwork(candidate.id, candidate.title);
+        if (outcome.kind === "applied") {
+          onArtworkSaved(outcome.artworks);
+          updateResult({ candidate, status: "saved" });
+        } else {
+          updateResult({ candidate, status: "needsMatch", matches: outcome.candidates, detail: outcome.error });
+        }
+      } catch (caught) {
+        updateResult({ candidate, status: "failed", detail: errorMessage(caught, "Could not load official artwork.") });
+      }
+    }
+  }
+
+  return { results, running, apply, updateResult };
 }

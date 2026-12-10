@@ -956,12 +956,13 @@ export function createMockApi(options: MockApiOptions = {}): DeckLinkApi {
       candidateId: string,
       title: string,
       reviewMatch?: boolean,
+      useSteam?: boolean,
     ): Promise<OfficialArtworkOutcome> {
       await wait(MOCK_LATENCY_MS);
       if (!library.candidates.some((value) => value.id === candidateId)) {
         throw new Error("The candidate is no longer in the library.");
       }
-      if (reviewMatch && artworkPreferences.officialSource === "steam") {
+      if (reviewMatch && (useSteam || artworkPreferences.officialSource === "steam")) {
         const { game } = mockOfficialArtwork(candidateId, title.trim());
         return { kind: "needsMatch", candidates: [{ appId: game.id, name: game.name, score: 1, reason: "Preview match" }] };
       }

@@ -8,6 +8,7 @@ type GameCoverProps = {
   candidate: Candidate;
   artwork?: CandidateArtwork | null;
   compact?: boolean;
+  allowOtherArtwork?: boolean;
   className?: string;
   loading?: boolean;
 };
@@ -74,6 +75,7 @@ export function GameCover({
   candidate,
   artwork = null,
   compact = false,
+  allowOtherArtwork = false,
   className = "",
   loading = false,
 }: GameCoverProps) {
@@ -81,7 +83,8 @@ export function GameCover({
   const portrait = artwork?.choices.find(
     (choice) => choice.category === "portrait",
   )?.asset;
-  const imageUrl = portrait ? (compact ? portrait.thumbUrl : portrait.url) : null;
+  const asset = portrait ?? (allowOtherArtwork ? artwork?.choices[0]?.asset : undefined);
+  const imageUrl = asset ? (compact ? asset.thumbUrl : asset.url) : null;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showImage = imageUrl !== null && failedUrl !== imageUrl;
 
@@ -97,7 +100,7 @@ export function GameCover({
           loading="lazy"
           decoding="async"
           onError={() => setFailedUrl(imageUrl)}
-          className={`absolute inset-0 size-full object-cover ${
+          className={`absolute inset-0 size-full ${portrait ? "object-cover" : "object-contain"} ${
             unavailable ? "opacity-55" : ""
           }`}
         />

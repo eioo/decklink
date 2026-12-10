@@ -27,6 +27,7 @@ type ArtworkPickerProps = {
   api: DeckLinkApi;
   candidate: Candidate;
   existing: CandidateArtwork | null;
+  allowClear?: boolean;
   onSaved: (artwork: CandidateArtwork[]) => void;
   onClose: () => void;
 };
@@ -46,6 +47,7 @@ export function ArtworkPicker({
   api,
   candidate,
   existing,
+  allowClear = true,
   onSaved,
   onClose,
 }: ArtworkPickerProps) {
@@ -192,6 +194,7 @@ export function ArtworkPicker({
     <Dialog
       labelledBy={headingId}
       onClose={onClose}
+      closeDisabled={saving}
       initialFocusRef={searchRef}
       overlayTint="90"
       layer={60}
@@ -214,6 +217,7 @@ export function ArtworkPicker({
             variant="ghost"
             iconOnly
             onClick={onClose}
+            disabled={saving}
             aria-label="Close artwork picker"
             title="Close"
           >
@@ -231,7 +235,7 @@ export function ArtworkPicker({
             />
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {existing ? (
+            {existing && allowClear ? (
               <Button
                 variant="danger"
                 onClick={() => void clearArtwork()}

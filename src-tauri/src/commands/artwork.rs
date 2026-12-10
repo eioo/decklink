@@ -279,6 +279,7 @@ pub async fn apply_official_artwork(
     candidate_id: String,
     title: String,
     review_match: Option<bool>,
+    use_steam: Option<bool>,
 ) -> Result<OfficialArtworkOutcome, String> {
     validate_candidate_id(&candidate_id)?;
     let query = validate_title(&title)?;
@@ -287,7 +288,12 @@ pub async fn apply_official_artwork(
         return Err("The candidate is no longer in the library.".to_owned());
     }
 
-    let source = load_artwork_preferences(&preferences_path(&app)?)?.official_source;
+    // Explicit recovery from the Steam chooser is independent of the batch preference.
+    let source = if use_steam == Some(true) {
+        OfficialArtworkSource::Steam
+    } else {
+        load_artwork_preferences(&preferences_path(&app)?)?.official_source
+    };
     match source {
         OfficialArtworkSource::Steam => {
             if review_match == Some(true) {

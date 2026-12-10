@@ -21,7 +21,6 @@ import {
   sortGroups,
 } from "./libraryGroups";
 import { useLibraryViewPreferences } from "./libraryViewPreferences";
-import { useBulkOfficialArtwork } from "./useBulkOfficialArtwork";
 import { useLibrary } from "./useLibrary";
 import { useLibrarySelection } from "./useLibrarySelection";
 import { useLibraryTargetSave } from "./useLibraryTargetSave";
@@ -94,13 +93,6 @@ export function LibraryScreen({
   const artworkUnavailable = candidateArtwork.loading || candidateArtwork.error !== null;
   const { preferences, setView, setDensity, setSort } =
     useLibraryViewPreferences();
-  const {
-    applyingArtwork,
-    artworkProgress,
-    artworkMessage,
-    applyOfficialArtwork,
-    clearArtworkMessage,
-  } = useBulkOfficialArtwork(api, candidateArtwork.replace);
   const [artworkConfirmation, setArtworkConfirmation] = useState(false);
   const [inspectorId, setInspectorId] = useState<string | null>(null);
   const [importCandidates, setImportCandidates] = useState<Candidate[]>([]);
@@ -157,9 +149,6 @@ export function LibraryScreen({
     return groups.map((group) => group.target);
   }, [showAuxiliary, installations, candidates, targetChoices, displayGroups]);
   const missingArtworkTargets = allArtworkTargets.filter(({ id }) => hasNoSavedArtwork(candidateArtwork.byCandidateId.get(id)));
-  const artworkStatus = applyingArtwork && artworkProgress
-    ? `Applying artwork · ${artworkProgress.completed}/${artworkProgress.total}`
-    : artworkMessage ?? notice;
   const { targetError, setTargetError, changeTarget } = useLibraryTargetSave({
     candidates,
     selected,
@@ -248,7 +237,6 @@ export function LibraryScreen({
 
   function cancelSelectionMode() {
     resetSelectionMode();
-    clearArtworkMessage();
     selectionButtonRef.current?.focus({ preventScroll: true });
   }
 
@@ -321,19 +309,19 @@ export function LibraryScreen({
         selectionMode={selectionMode}
         selectionButtonRef={selectionButtonRef}
         reviewCount={reviewTargets.length}
-        artworkLoading={candidateArtwork.loading || applyingArtwork}
+        artworkLoading={candidateArtwork.loading}
         reviewHint={reportOpen ? "Close the discovery report to review games" : selectionMode
           ? "Review selected games before adding to Steam"
           : "Review eligible games shown before adding to Steam"}
         onReviewImport={() => requestImport(reviewTargets)}
-        artworkDisabled={(allArtworkTargets.length === 0 && selectedCandidates.length === 0) || applyingArtwork || loading || artworkUnavailable}
+        artworkDisabled={(allArtworkTargets.length === 0 && selectedCandidates.length === 0) || loading || artworkUnavailable}
         artworkButtonRef={artworkButtonRef}
         onApplyArtwork={() => setArtworkConfirmation(true)}
         scanning={scanning}
         cancellingScan={cancellingScan}
         status={
           <LibraryHeaderStatus
-            message={artworkStatus}
+            message={notice}
             warning={warningMessage}
             scanning={scanning}
             cancellingScan={cancellingScan}
@@ -345,10 +333,7 @@ export function LibraryScreen({
         onToggleSelection={() =>
           selectionMode ? cancelSelectionMode() : enterSelectionMode()
         }
-        onRescan={() => {
-          clearArtworkMessage();
-          void startScan();
-        }}
+        onRescan={() => void startScan()}
         onCancelScan={() => void cancelScan()}
       />
       <LibraryToolbar
@@ -430,10 +415,7 @@ export function LibraryScreen({
               allVisibleSelected={allVisibleSelected}
               visibleSelectableCount={visibleSelectable.length}
               onToggleVisible={toggleVisibleSelection}
-              onClear={() => {
-                clearSelection();
-                clearArtworkMessage();
-              }}
+              onClear={clearSelection}
               onResetFilters={resetFilters}
             />
           ) : null}
@@ -465,6 +447,8 @@ export function LibraryScreen({
 
       {artworkConfirmation ? (
         <BulkArtworkDialog
+          api={api}
+          artworkByCandidateId={candidateArtwork.byCandidateId}
           all={allArtworkTargets}
           missing={missingArtworkTargets}
           selected={selectedCandidates}
@@ -472,10 +456,8 @@ export function LibraryScreen({
             setArtworkConfirmation(false);
             window.requestAnimationFrame(() => artworkButtonRef.current?.focus({ preventScroll: true }));
           }}
-          onConfirm={(targets) => {
-            setArtworkConfirmation(false);
-            if (!artworkUnavailable) void applyOfficialArtwork(targets);
-          }}
+          onArtworkSaved={candidateArtwork.replace}
+          onSave={saveCandidate}
         />
       ) : null}
 

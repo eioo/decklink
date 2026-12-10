@@ -418,14 +418,16 @@ export const api: DeckLinkApi = {
     candidateId: string,
     title: string,
     reviewMatch?: boolean,
+    useSteam?: boolean,
   ): Promise<OfficialArtworkOutcome> {
     if (!isTauri()) {
-      return (await preview()).applyOfficialArtwork(candidateId, title, reviewMatch);
+      return (await preview()).applyOfficialArtwork(candidateId, title, reviewMatch, useSteam);
     }
     return invoke<OfficialArtworkOutcome>("apply_official_artwork", {
       candidateId,
       title,
       reviewMatch,
+      useSteam,
     });
   },
 
