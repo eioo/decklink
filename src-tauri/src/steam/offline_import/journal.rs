@@ -265,4 +265,89 @@ mod tests {
             .contains("newer data")
         );
     }
+
+    #[test]
+    fn restore_fails_when_the_backup_file_is_missing() {
+        let (home, backups, selection, _games, draft) = setup();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        let outcome =
+            apply_offline_import(home.path(), &selection, &plan, true, false, backups.path())
+                .expect("apply");
+        let backup_id = outcome.backup_id.expect("backup id");
+        let target = shortcuts_path_for_target(home.path(), &selection).expect("target");
+        let imported = fs::read(&target).expect("imported bytes");
+        fs::remove_file(
+            backups
+                .path()
+                .join("imports")
+                .join(&backup_id)
+                .join("shortcuts.vdf"),
+        )
+        .expect("remove backup file");
+
+        let error = restore_import_backup(
+            home.path(),
+            &selection,
+            backups.path(),
+            &backup_id,
+            true,
+            false,
+        )
+        .expect_err("missing backup file");
+
+        assert!(
+            error.contains("Could not read the backup file"),
+            "unexpected error: {error}"
+        );
+        assert_eq!(
+            fs::read(&target).expect("untouched target"),
+            imported,
+            "a missing backup must not overwrite the imported file"
+        );
+    }
+
+    #[test]
+    fn restore_rejects_a_changed_backup_file() {
+        let (home, backups, selection, _games, draft) = setup();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        let outcome =
+            apply_offline_import(home.path(), &selection, &plan, true, false, backups.path())
+                .expect("apply");
+        let backup_id = outcome.backup_id.expect("backup id");
+        let target = shortcuts_path_for_target(home.path(), &selection).expect("target");
+        let imported = fs::read(&target).expect("imported bytes");
+        fs::write(
+            backups
+                .path()
+                .join("imports")
+                .join(&backup_id)
+                .join("shortcuts.vdf"),
+            b"tampered backup",
+        )
+        .expect("tamper backup file");
+
+        let error = restore_import_backup(
+            home.path(),
+            &selection,
+            backups.path(),
+            &backup_id,
+            true,
+            false,
+        )
+        .expect_err("changed backup file");
+
+        assert!(
+            error.contains("failed its integrity check"),
+            "unexpected error: {error}"
+        );
+        assert_eq!(
+            fs::read(&target).expect("untouched target"),
+            imported,
+            "a changed backup must not overwrite the imported file"
+        );
+    }
 }

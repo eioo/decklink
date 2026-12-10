@@ -560,7 +560,7 @@ pub async fn apply_live_artwork(
     )
     .await?;
 
-    if result.stale_metadata && artwork.provider == ArtworkProvider::SteamStore {
+    if should_refresh_stale_artwork(&result, artwork.provider) {
         match refresh_official_artwork(&app, state.inner(), &artwork).await {
             Ok(refreshed) => {
                 let mut retry = live_service::apply_artwork(
@@ -586,6 +586,13 @@ pub async fn apply_live_artwork(
     }
 
     Ok(result)
+}
+
+/// Steam Store image URLs go stale when the app's official assets change, so
+/// a 404 triggers one metadata refresh and reapply. SteamGridDB URLs are not
+/// refreshed from Steam metadata.
+fn should_refresh_stale_artwork(result: &LiveArtworkResult, provider: ArtworkProvider) -> bool {
+    result.stale_metadata && provider == ArtworkProvider::SteamStore
 }
 
 async fn refresh_official_artwork(
@@ -776,6 +783,32 @@ mod tests {
         assert!(validate_key("short").is_err());
         assert!(validate_key("0123456789abcdef\n0123456789abcdef").is_err());
         assert!(validate_key(&"a".repeat(KEY_MAX_LENGTH + 1)).is_err());
+    }
+
+    #[test]
+    fn refreshes_only_stale_steam_store_artwork() {
+        let mut result = LiveArtworkResult {
+            app_id: 7,
+            applied: Vec::new(),
+            failed: Vec::new(),
+            verified: false,
+            stale_metadata: true,
+            warnings: Vec::new(),
+        };
+        assert!(should_refresh_stale_artwork(
+            &result,
+            ArtworkProvider::SteamStore
+        ));
+        assert!(!should_refresh_stale_artwork(
+            &result,
+            ArtworkProvider::SteamGridDb
+        ));
+
+        result.stale_metadata = false;
+        assert!(!should_refresh_stale_artwork(
+            &result,
+            ArtworkProvider::SteamStore
+        ));
     }
 
     #[test]

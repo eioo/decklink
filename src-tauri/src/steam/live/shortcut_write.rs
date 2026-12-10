@@ -410,8 +410,15 @@ fn matches_draft(shortcut: &LiveShortcut, draft: &ValidatedShortcut) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::{Value, json};
+
     use super::*;
     use crate::steam::live::models::LiveShortcut;
+    use crate::steam::live::test_support::{next_request_id, respond_value, target_with_server};
 
     fn draft() -> ValidatedShortcut {
         ValidatedShortcut {
@@ -422,6 +429,196 @@ mod tests {
             compatibility_tool: None,
             warnings: Vec::new(),
         }
+    }
+
+    fn write_draft() -> ValidatedShortcut {
+        ValidatedShortcut {
+            name: "My Game".to_owned(),
+            executable: "/games/game".to_owned(),
+            start_dir: "/games".to_owned(),
+            launch_options: "-windowed".to_owned(),
+            compatibility_tool: None,
+            warnings: Vec::new(),
+        }
+    }
+
+    fn shortcut_payload(app_id: u32, app_name: &str, executable: &str, start_dir: &str) -> Value {
+        json!({
+            "appid": app_id,
+            "appName": app_name,
+            "exe": executable,
+            "startDir": start_dir,
+            "launchOptions": "",
+            "shortcutPath": ""
+        })
+    }
+
+    fn read_one_payload(app_name: &str, start_dir: &str) -> Value {
+        json!({
+            "found": true,
+            "appName": app_name,
+            "exe": "\"/games/game\"",
+            "startDir": start_dir,
+            "launchOptions": "-windowed",
+            "shortcutPath": ""
+        })
+    }
+
+    async fn serve_shortcuts(shortcuts: Vec<Value>) -> (CdpTarget, tokio::task::JoinHandle<()>) {
+        target_with_server(move |mut socket| {
+            let shortcuts = shortcuts.clone();
+            async move {
+                let id = next_request_id(&mut socket).await.expect("request");
+                respond_value(
+                    &mut socket,
+                    id,
+                    json!({"shortcuts": shortcuts, "truncated": false}),
+                )
+                .await;
+            }
+        })
+        .await
+    }
+
+    async fn serve_read_one_sequence(
+        values: Vec<Value>,
+    ) -> (CdpTarget, tokio::task::JoinHandle<()>, Arc<AtomicUsize>) {
+        let queue = Arc::new(Mutex::new(VecDeque::from(values)));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (target, join) = target_with_server({
+            let queue = Arc::clone(&queue);
+            let calls = Arc::clone(&calls);
+            move |mut socket| {
+                let queue = Arc::clone(&queue);
+                let calls = Arc::clone(&calls);
+                async move {
+                    while let Some(id) = next_request_id(&mut socket).await {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                        let value = queue
+                            .lock()
+                            .expect("mock queue")
+                            .pop_front()
+                            .expect("mock response");
+                        respond_value(&mut socket, id, value).await;
+                    }
+                }
+            }
+        })
+        .await;
+        (target, join, calls)
+    }
+
+    #[tokio::test]
+    async fn duplicate_identity_rejects_a_new_app_id() {
+        let (target, join) = serve_shortcuts(vec![shortcut_payload(
+            7,
+            "cairn 2",
+            "\"/games/Cairn 2/cairn2\"",
+            "/games/Cairn 2",
+        )])
+        .await;
+        let draft = ValidatedShortcut {
+            name: "Cairn 2".to_owned(),
+            executable: "/games/Cairn 2/cairn2".to_owned(),
+            start_dir: "/games/Cairn 2".to_owned(),
+            launch_options: String::new(),
+            compatibility_tool: None,
+            warnings: Vec::new(),
+        };
+
+        let error = ensure_no_duplicate(&target, None, &draft)
+            .await
+            .expect_err("matching identity");
+        assert_eq!(error.code, "steam_shortcut_duplicate");
+        join.abort();
+    }
+
+    #[tokio::test]
+    async fn duplicate_identity_allows_a_different_shortcut_or_the_same_app_id() {
+        let different = ValidatedShortcut {
+            name: "Cairn 2".to_owned(),
+            executable: "/games/Cairn 2/cairn2".to_owned(),
+            start_dir: "/games/Cairn 2".to_owned(),
+            launch_options: String::new(),
+            compatibility_tool: None,
+            warnings: Vec::new(),
+        };
+
+        let (target, join) = serve_shortcuts(vec![shortcut_payload(
+            8,
+            "Cairn 2",
+            "\"/games/Cairn 3/cairn3\"",
+            "/games/Cairn 3",
+        )])
+        .await;
+        ensure_no_duplicate(&target, None, &different)
+            .await
+            .expect("different executable");
+        join.abort();
+
+        let (target, join) = serve_shortcuts(vec![shortcut_payload(
+            7,
+            "Cairn 2",
+            "\"/games/Cairn 2/cairn2\"",
+            "/games/Cairn 2",
+        )])
+        .await;
+        ensure_no_duplicate(&target, Some(7), &different)
+            .await
+            .expect("the shortcut being updated is not a duplicate of itself");
+        join.abort();
+    }
+
+    #[tokio::test]
+    async fn verify_loop_accepts_an_immediate_match() {
+        let draft = write_draft();
+        let (target, join, calls) =
+            serve_read_one_sequence(vec![read_one_payload("My Game", "/games")]).await;
+
+        let shortcut = wait_for_matching_shortcut(&target, 1, &draft)
+            .await
+            .expect("verification")
+            .expect("visible shortcut");
+
+        assert!(matches_draft(&shortcut, &draft));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        join.abort();
+    }
+
+    #[tokio::test]
+    async fn verify_loop_retries_until_the_write_is_visible() {
+        let draft = write_draft();
+        let (target, join, calls) = serve_read_one_sequence(vec![
+            read_one_payload("My Game", "/elsewhere"),
+            read_one_payload("My Game", "/games"),
+        ])
+        .await;
+
+        let shortcut = wait_for_matching_shortcut(&target, 1, &draft)
+            .await
+            .expect("verification")
+            .expect("visible shortcut");
+
+        assert!(matches_draft(&shortcut, &draft));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        join.abort();
+    }
+
+    #[tokio::test]
+    async fn verify_loop_returns_the_last_visible_shortcut_after_all_attempts() {
+        let draft = write_draft();
+        let (target, join, calls) =
+            serve_read_one_sequence(vec![read_one_payload("Other", "/games"); 15]).await;
+
+        let shortcut = wait_for_matching_shortcut(&target, 1, &draft)
+            .await
+            .expect("verification")
+            .expect("last visible shortcut");
+
+        assert_eq!(shortcut.app_name, "Other");
+        assert!(!matches_draft(&shortcut, &draft));
+        assert_eq!(calls.load(Ordering::SeqCst), 15);
+        join.abort();
     }
 
     #[test]

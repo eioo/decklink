@@ -377,6 +377,7 @@ mod tests {
     use crate::steam::offline_import::{
         list_import_backups, plan_offline_import, restore_import_backup,
     };
+    use std::sync::{Arc, Barrier};
     use tempfile::TempDir;
 
     #[test]
@@ -530,5 +531,126 @@ mod tests {
         let stored = read_journal(&backup_root.path().join("imports").join(&journal.id))
             .expect("stored journal");
         assert_eq!(stored.status, ImportStatus::NeedsRecovery);
+    }
+
+    /// Occupies the exact temporary path `replace_target` uses so the restore
+    /// write fails while the target still matches the intended new bytes.
+    fn block_replace_target(target: &Path) {
+        let parent = target.parent().expect("target parent");
+        let temporary = parent.join(format!(".shortcuts.vdf.{}.tmp", std::process::id()));
+        fs::create_dir(&temporary).expect("blocking temporary path");
+    }
+
+    #[test]
+    fn rollback_helper_marks_needs_recovery_when_the_original_cannot_be_restored() {
+        let backup_root = TempDir::new().expect("backups");
+        let target_directory = TempDir::new().expect("target");
+        let target = target_directory.path().join("shortcuts.vdf");
+        let original = b"original".to_vec();
+        let written = b"written".to_vec();
+        fs::write(&target, &written).expect("written target");
+        let journal = rollback_journal(backup_root.path(), &original, &written);
+        block_replace_target(&target);
+
+        let message = fail_and_roll_back(
+            backup_root.path(),
+            &journal,
+            &target,
+            &journal.expected_new_fingerprint,
+            Some(&original),
+            FailureKind::Write("disk full"),
+        );
+
+        assert_eq!(fs::read(&target).expect("still written"), written);
+        assert!(
+            message.contains("Automatic rollback also failed"),
+            "unexpected message: {message}"
+        );
+        let stored = read_journal(&backup_root.path().join("imports").join(&journal.id))
+            .expect("stored journal");
+        assert_eq!(stored.status, ImportStatus::NeedsRecovery);
+    }
+
+    #[test]
+    fn rollback_reports_an_unwritable_journal_even_when_the_original_was_restored() {
+        let backup_root = TempDir::new().expect("backups");
+        let target_directory = TempDir::new().expect("target");
+        let target = target_directory.path().join("shortcuts.vdf");
+        let original = b"original".to_vec();
+        let written = b"written".to_vec();
+        fs::write(&target, &written).expect("written target");
+        let journal = rollback_journal(backup_root.path(), &original, &written);
+
+        // A directory at journal.json makes the atomic rename fail, so the
+        // rollback status cannot be persisted even though the target was restored.
+        let journal_directory = backup_root.path().join("imports").join(&journal.id);
+        let journal_path = journal_directory.join("journal.json");
+        fs::remove_file(&journal_path).expect("remove journal");
+        fs::create_dir(&journal_path).expect("block journal path");
+
+        let message = fail_and_roll_back(
+            backup_root.path(),
+            &journal,
+            &target,
+            &journal.expected_new_fingerprint,
+            Some(&original),
+            FailureKind::Write("disk full"),
+        );
+
+        assert_eq!(fs::read(&target).expect("restored"), original);
+        assert!(
+            message.starts_with("Offline import failed and the original was restored: disk full"),
+            "unexpected message: {message}"
+        );
+        assert!(
+            message.contains("The recovery journal could not be updated"),
+            "unexpected message: {message}"
+        );
+        assert!(journal_path.is_dir(), "the journal path must stay occupied");
+    }
+
+    #[test]
+    fn concurrent_reapply_is_rejected_without_corrupting_the_target() {
+        let (home, backups, selection, _games, draft) = setup();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        let outcome =
+            apply_offline_import(home.path(), &selection, &plan, true, false, backups.path())
+                .expect("apply");
+        let target = shortcuts_path_for_target(home.path(), &selection).expect("target");
+        let committed = fs::read(&target).expect("committed bytes");
+        let workers = 4;
+        let barrier = Arc::new(Barrier::new(workers));
+        let mut handles = Vec::new();
+        for _ in 0..workers {
+            let home = home.path().to_path_buf();
+            let backups = backups.path().to_path_buf();
+            let selection = selection.clone();
+            let plan = plan.clone();
+            let barrier = Arc::clone(&barrier);
+            handles.push(std::thread::spawn(move || {
+                barrier.wait();
+                apply_offline_import(&home, &selection, &plan, true, false, &backups)
+            }));
+        }
+
+        for handle in handles {
+            let error = handle
+                .join()
+                .expect("worker")
+                .expect_err("stale concurrent apply");
+            assert!(
+                error.contains("changed after the plan"),
+                "unexpected error: {error}"
+            );
+        }
+
+        assert_eq!(fs::read(&target).expect("unchanged"), committed);
+        let shortcuts = read_shortcuts(&committed).expect("target still parses");
+        assert_eq!(shortcuts.len(), 4);
+        let listing = list_import_backups(backups.path()).expect("list");
+        assert_eq!(listing.backups.len(), 1);
+        assert_eq!(listing.backups[0].id, outcome.backup_id.expect("backup id"));
     }
 }

@@ -106,7 +106,7 @@ Check an item only when the fix and its regression test are merged.
 - [x] Q18 — surface unreadable recovery journals
 - [x] Q19 — split scanner and finalise
 - [x] Q20 — parallelise/prefetch independent I/O
-- [ ] Q21 — CI gate landed; risky-write regression tests remain
+- [ ] Q21 — CI gate and risky-write regression tests landed; oversized screen suites remain
 - [x] Q22 — preserve ignored targets when changing launch target
 - [x] Q23 — prune selection and use the real count in the rail
 - [x] Q24 — roll back optimistic target changes on failure
@@ -921,4 +921,26 @@ import dialog and the editor. Extract `LibraryToolbar`, `LibraryContent` and a
   only. This is intentional enough for the current store-name fixtures, but it
   is the limit of the policy and is now documented on
   `discovery::text::strip_title_decorations`.
+
+### Additional findings from Q21
+
+- **Risky-write regression coverage has landed.** `offline_import/transaction`
+  now covers a rollback that cannot restore the original (`needs_recovery`),
+  a journal write that fails after the original was restored, and concurrent
+  reapplication of a stale plan (rejected without changing the target).
+  `offline_import/journal` covers a missing and a changed backup file. Live
+  `shortcut_write` covers duplicate identity for a new App ID versus a different
+  shortcut or the same App ID, plus verify-loop success, retry and exhaustion.
+  Live `artwork` covers partial categories, read-back failure, stale-metadata
+  aggregation and a cached-image mock-CDP apply with no network access. The
+  command-level Steam Store refresh condition is covered, but the network
+  refresh/reapply itself is not exercised.
+- **Q21 remains open for the screen-suite size only.** The suites have grown
+  further since the review (`LibraryScreen.test.tsx` is now 1,013 lines,
+  `ImportReviewDialog.test.tsx` 534 and `SettingsScreen.test.tsx` 430). Splitting
+  them by concern and introducing shared fixture factories is still pending and
+  was deliberately left out of the risky-write test task.
+- **The frontend test API no longer duplicates the IPC surface.** `createTestApi`
+  spreads `createMockApi` and is typed as `DeckLinkApi`, so drift is a compile
+  error rather than a silently missing method. No extra test was needed.
 

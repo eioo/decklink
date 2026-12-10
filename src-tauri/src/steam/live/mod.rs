@@ -19,3 +19,6 @@ pub mod service;
 mod shortcut_scripts;
 pub mod shortcut_write;
 pub mod shortcuts;
+
+#[cfg(test)]
+mod test_support;
