@@ -137,7 +137,6 @@ mod tests {
             recommended: true,
             auxiliary: false,
             ignored: false,
-            confidence: Confidence::High,
             root_confidence: Confidence::High,
             selection_confidence: Confidence::High,
             identity_confidence: Confidence::Unknown,

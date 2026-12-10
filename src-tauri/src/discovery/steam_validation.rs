@@ -160,7 +160,6 @@ mod tests {
             recommended: false,
             auxiliary: false,
             ignored: false,
-            confidence: CandidateConfidence::Medium,
             root_confidence: CandidateConfidence::High,
             selection_confidence: CandidateConfidence::Medium,
             identity_confidence: CandidateConfidence::Medium,

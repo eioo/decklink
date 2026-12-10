@@ -519,7 +519,6 @@ describe("LibraryScreen", () => {
       executable: "/home/deck/Manual/Manual.exe",
       workingDirectory: "/home/deck/Manual",
       kind: "windows-pe",
-      confidence: "high",
       reasons: ["Manually selected executable"],
       status: "discovered",
       launchOptions: "",

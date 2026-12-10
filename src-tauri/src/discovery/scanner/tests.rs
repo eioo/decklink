@@ -60,7 +60,9 @@ fn discovers_pe_and_elf_files_with_reasons_and_relative_paths() {
     let aster = snapshot
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Aster" && candidate.confidence == Confidence::High)
+        .find(|candidate| {
+            candidate.title == "Aster" && candidate.selection_confidence == Confidence::High
+        })
         .expect("Aster candidate");
     assert_eq!(aster.kind, ExecutableKind::WindowsPe);
     assert_eq!(aster.relative_path, "Aster/Aster.exe");
@@ -84,7 +86,7 @@ fn discovers_pe_and_elf_files_with_reasons_and_relative_paths() {
         .iter()
         .find(|candidate| candidate.executable.ends_with("unins000.exe"))
         .expect("helper candidate");
-    assert_eq!(helper.confidence, Confidence::Low);
+    assert_eq!(helper.selection_confidence, Confidence::Low);
 
     assert!(snapshot.warnings.is_empty());
 }
