@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { mockOfficialArtwork } from "../../lib/ipc/mockArtwork";
@@ -9,7 +10,18 @@ import type { CandidateArtwork } from "../../types/artwork";
 import type { ScanRoot } from "../../types/discovery";
 import type { Candidate, CandidateEdit, LibrarySnapshot } from "../../types/library";
 import type { LiveShortcutList } from "../../types/steam";
-import { LibraryScreen } from "./LibraryScreen";
+import { useScanRoots } from "../discovery/useScanRoots";
+import { LibraryScreen as LibraryScreenView } from "./LibraryScreen";
+
+type TestLibraryScreenProps = Omit<
+  ComponentProps<typeof LibraryScreenView>,
+  "scanRoots"
+>;
+
+function LibraryScreen(props: TestLibraryScreenProps) {
+  const scanRoots = useScanRoots(props.api);
+  return <LibraryScreenView {...props} scanRoots={scanRoots} />;
+}
 
 function apiWith(
   listLibrary: () => Promise<LibrarySnapshot> = async () => mockLibrary,

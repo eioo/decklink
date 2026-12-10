@@ -5,6 +5,7 @@ import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
 import { SearchField } from "../../components/SearchField";
 import { useCandidateArtwork } from "../artwork/useCandidateArtwork";
+import type { ScanRootsController } from "../discovery/useScanRoots";
 import { ImportReviewDialog } from "../import/ImportReviewDialog";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
@@ -94,6 +95,7 @@ type LibraryScreenProps = {
   onAutoScanStarted?: () => void;
   catalogStatus?: SteamCatalogStatus;
   onRetryCatalog?: () => void;
+  scanRoots: ScanRootsController;
 };
 
 function LibrarySkeleton() {
@@ -121,6 +123,7 @@ export function LibraryScreen({
   onAutoScanStarted,
   catalogStatus = defaultCatalogStatus,
   onRetryCatalog = () => {},
+  scanRoots,
 }: LibraryScreenProps) {
   const {
     library,
@@ -145,7 +148,7 @@ export function LibraryScreen({
     progress,
     scanError,
     notice,
-  } = useLibrary(api);
+  } = useLibrary(api, scanRoots);
   const candidateArtwork = useCandidateArtwork(api);
   const autoScanRequested = useRef(false);
   const [applyingArtwork, setApplyingArtwork] = useState(false);

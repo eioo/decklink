@@ -2,19 +2,22 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../components/Button";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { Icon } from "../../components/Icon";
-import { useScanRoots } from "../discovery/useScanRoots";
+import type { ScanRootsController } from "../discovery/useScanRoots";
 import { ArtworkSettings } from "./ArtworkSettings";
 import { ImportBackups } from "./ImportBackups";
 import { SteamCatalogSettings } from "./SteamCatalogSettings";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { errorMessage } from "../../lib/errors";
 import type { AppInfo } from "../../types/library";
-import type { SteamInstallation } from "../../types/steam";
+import type { SteamCatalogStatus, SteamInstallation } from "../../types/steam";
 import { useSteamOverview } from "./useSteamOverview";
 
 type SettingsScreenProps = {
   appInfo: AppInfo | null;
   api: DeckLinkApi;
+  scanRoots: ScanRootsController;
+  catalogStatus: SteamCatalogStatus;
+  onRefreshCatalog: () => Promise<void>;
 };
 
 function SettingsSection({
@@ -149,10 +152,15 @@ function Installation({
   );
 }
 
-export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
+export function SettingsScreen({
+  appInfo,
+  api,
+  scanRoots,
+  catalogStatus,
+  onRefreshCatalog,
+}: SettingsScreenProps) {
   const { overview, loading, error, reload, selectTarget } =
     useSteamOverview(api);
-  const scanRoots = useScanRoots(api);
   const [pickerError, setPickerError] = useState<string | null>(null);
   const [selectingTarget, setSelectingTarget] = useState(false);
   const [targetError, setTargetError] = useState<string | null>(null);
@@ -315,7 +323,10 @@ export function SettingsScreen({ appInfo, api }: SettingsScreenProps) {
             title="Steam catalog"
             description="A local, verified snapshot resolves game titles to Steam App IDs before official artwork is loaded."
           >
-            <SteamCatalogSettings api={api} />
+            <SteamCatalogSettings
+              status={catalogStatus}
+              onRefresh={onRefreshCatalog}
+            />
           </SettingsSection>
 
           <SettingsSection

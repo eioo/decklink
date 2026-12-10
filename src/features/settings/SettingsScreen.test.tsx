@@ -1,11 +1,13 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { useCatalogBootstrap } from "../catalog/useCatalogBootstrap";
+import { useScanRoots } from "../discovery/useScanRoots";
 import type { DeckLinkApi } from "../../lib/ipc/contract";
 import { createTestApi } from "../../test/api";
 import type { OfficialArtworkSource } from "../../types/artwork";
 import type { SteamOverview } from "../../types/steam";
-import { SettingsScreen } from "./SettingsScreen";
+import { SettingsScreen as SettingsScreenView } from "./SettingsScreen";
 
 function apiWith(
   listSteamTargets: () => Promise<SteamOverview> = async () => ({
@@ -36,6 +38,26 @@ const appInfo = {
   version: "0.1.0",
   steamWritesEnabled: true,
 };
+
+function SettingsScreen({
+  appInfo: info,
+  api,
+}: {
+  appInfo: typeof appInfo;
+  api: DeckLinkApi;
+}) {
+  const scanRoots = useScanRoots(api);
+  const catalog = useCatalogBootstrap(api);
+  return (
+    <SettingsScreenView
+      appInfo={info}
+      api={api}
+      scanRoots={scanRoots}
+      catalogStatus={catalog.status}
+      onRefreshCatalog={catalog.refreshNow}
+    />
+  );
+}
 
 describe("SettingsScreen", () => {
   it("shows detected Steam installations, accounts and warnings", async () => {

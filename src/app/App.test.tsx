@@ -157,4 +157,88 @@ describe("App", () => {
     await user.click(within(nav).getByRole("button", { name: "Library" }));
     expect(await screen.findByText("Aster")).toBeInTheDocument();
   });
+
+  it("shares scan root changes between settings and the library", async () => {
+    const user = userEvent.setup();
+    const root = { id: "/games", path: "/home/deck/Games" };
+    const listScanRoots = vi.fn(async () => []);
+    const addScanRoot = vi.fn(async () => [root]);
+    const removeScanRoot = vi.fn(async () => []);
+
+    render(
+      <App
+        api={createTestApi({
+          listScanRoots,
+          addScanRoot,
+          removeScanRoot,
+          chooseScanFolder: async () => "/home/deck/Games",
+        })}
+      />,
+    );
+
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    await user.click(within(nav).getByRole("button", { name: "Settings" }));
+    expect(
+      await screen.findByText(/No folders approved yet/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await waitFor(() => expect(addScanRoot).toHaveBeenCalledWith("/home/deck/Games"));
+    expect(await screen.findByText("/home/deck/Games")).toBeInTheDocument();
+
+    await user.click(within(nav).getByRole("button", { name: "Library" }));
+    expect(await screen.findByText("1 approved folder")).toBeInTheDocument();
+    expect(listScanRoots).toHaveBeenCalledTimes(1);
+
+    await user.click(within(nav).getByRole("button", { name: "Settings" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Remove /home/deck/Games" }),
+    );
+    await waitFor(() => expect(removeScanRoot).toHaveBeenCalledWith("/games"));
+
+    await user.click(within(nav).getByRole("button", { name: "Library" }));
+    expect(await screen.findByText("0 approved folders")).toBeInTheDocument();
+    expect(listScanRoots).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a catalog refresh from settings in the shared library status", async () => {
+    const user = userEvent.setup();
+    const failedStatus: SteamCatalogStatus = {
+      ...readyStatus,
+      ready: false,
+      phase: "error",
+      lastError: "Network unavailable",
+    };
+    const steamCatalogRefresh = vi.fn(async (force = false) =>
+      force ? failedStatus : readyStatus,
+    );
+
+    render(
+      <App
+        api={createTestApi({
+          steamCatalogStatus: async () => readyStatus,
+          steamCatalogRefresh,
+        })}
+      />,
+    );
+
+    expect(await screen.findByText("Aster")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    await user.click(within(nav).getByRole("button", { name: "Settings" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Refresh now" }),
+    );
+    await waitFor(() =>
+      expect(steamCatalogRefresh).toHaveBeenCalledWith(true),
+    );
+    expect(await screen.findByText("Network unavailable")).toBeInTheDocument();
+
+    await user.click(within(nav).getByRole("button", { name: "Library" }));
+    expect(
+      await screen.findByText("Catalog update failed"),
+    ).toBeInTheDocument();
+  });
 });
