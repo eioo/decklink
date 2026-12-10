@@ -69,10 +69,30 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
+      - name: Cache Tauri bundler tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/tauri
+          key: tauri-bundler-tools-${{ runner.os }}-${{ hashFiles('bun.lock', 'src-tauri/Cargo.lock') }}
+          restore-keys: |
+            tauri-bundler-tools-${{ runner.os }}-
+
       - name: Build AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: bun tauri build --bundles appimage
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if bun tauri build --bundles appimage; then
+              exit 0
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              exit 1
+            fi
+            echo "::warning::AppImage build failed on attempt $attempt; retrying after a transient failure"
+            sleep $((attempt * 15))
+          done
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
