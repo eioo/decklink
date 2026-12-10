@@ -27,12 +27,12 @@ describe("LibraryScreen browsing and selection", () => {
 
     expect(screen.getByText("0 games selected")).toBeInTheDocument();
     const aster = screen.getByRole("checkbox", { name: "Select Aster" });
-    const hollowKnight = screen.getByRole("checkbox", {
+    const VelvetComet = screen.getByRole("checkbox", {
       name: "Select Velvet Comet",
     });
 
     expect(aster).toBeEnabled();
-    expect(hollowKnight).toBeDisabled();
+    expect(VelvetComet).toBeDisabled();
 
     await user.click(aster);
     expect(screen.getByText("1 game selected")).toBeInTheDocument();

@@ -23,8 +23,7 @@
 ///
 /// - `v` followed by an ASCII digit (`v1`, `v5.0.1`, `v127a`);
 /// - `build`;
-/// - `win64`, `win32`, `linux64`, `linux32`, `public`, `csf`, `repack`,
-///   `portable`, ``, ``;
+/// - `win64`, `win32`, `linux64`, `linux32`, `public`, `csf`, `portable`;
 /// - `b` followed by at least six ASCII digits (`B21547055`).
 ///
 /// The first marker and everything after it are dropped. Kept tokens are
@@ -33,7 +32,7 @@
 /// token is a marker, the original value is returned so a title never becomes
 /// empty.
 pub fn strip_title_decorations(value: &str) -> String {
-    let tokens: Vec<&str> = value
+    let tokens: Vec<&str> = without_packaging_suffix(value)
         .split(|character: char| {
             character.is_whitespace()
                 || matches!(character, '.' | '_' | '(' | ')' | '[' | ']' | '~')
@@ -42,12 +41,8 @@ pub fn strip_title_decorations(value: &str) -> String {
         .collect();
 
     let mut kept = Vec::new();
-    for (index, token) in tokens.iter().enumerate() {
+    for token in &tokens {
         let lower = token.to_ascii_lowercase();
-        let previous = index
-            .checked_sub(1)
-            .and_then(|previous| tokens.get(previous))
-            .map(|value| value.to_ascii_lowercase());
         let marker = lower.starts_with('v')
             && lower
                 .chars()
@@ -56,14 +51,7 @@ pub fn strip_title_decorations(value: &str) -> String {
             || lower == "build"
             || matches!(
                 lower.as_str(),
-                "win64"
-                    | "win32"
-                    | "linux64"
-                    | "linux32"
-                    | "public"
-                    | "csf"
-                    | "repack"
-                    | "portable"
+                "win64" | "win32" | "linux64" | "linux32" | "public" | "csf" | "portable"
             )
             || (lower.starts_with('b')
                 && lower.chars().skip(1).filter(char::is_ascii_digit).count() >= 6);
@@ -79,6 +67,29 @@ pub fn strip_title_decorations(value: &str) -> String {
         kept.join(" ")
     };
     joined.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Recognize an explicit packaging label, not a publisher or group name.
+fn without_packaging_suffix(value: &str) -> &str {
+    let trimmed = value.trim_end();
+    let suffix = trimmed
+        .strip_suffix(']')
+        .and_then(|text| text.rsplit_once('['))
+        .or_else(|| {
+            trimmed
+                .strip_suffix(')')
+                .and_then(|text| text.rsplit_once('('))
+        })
+        .or_else(|| trimmed.rsplit_once(" - "));
+    if let Some((title, label)) = suffix
+        && !title.trim().is_empty()
+        && label
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|word| word.eq_ignore_ascii_case("repack") || word.eq_ignore_ascii_case("repacks"))
+    {
+        return title.trim_end();
+    }
+    value
 }
 
 /// Loose comparison key for a title or name.
@@ -121,8 +132,13 @@ mod tests {
         let cases = [
             ("Aster", "Aster"),
             ("Aster v1.0.2", "Aster"),
-            ("Quartz Relay.v5.0.1", "Quartz Relay"),
-            ("Zip-Zip.Grove.v1.0.25831(1)", "Zip-Zip Grove"),
+            ("Quartz.Relay.v5.0.1.Archive(1)", "Quartz Relay"),
+            ("Quartz Relay [Sample Group-Repack]", "Quartz Relay"),
+            ("Quartz Relay (RePack by Sample Group)", "Quartz Relay"),
+            ("Quartz Relay - Sample Group Repacks", "Quartz Relay"),
+            ("Repack the Moon", "Repack the Moon"),
+            ("Rune Prophet", "Rune Prophet"),
+            ("Quartz Relay [Sample Group]", "Quartz Relay Sample Group"),
             (
                 "Beacon.Yard.2.Paradise.v127a.Build.24203915-CSF",
                 "Beacon Yard 2 Paradise",
@@ -162,7 +178,7 @@ mod tests {
         let cases = [
             ("Aster", "aster"),
             ("Aster v1.0.2", "aster"),
-            ("Quartz Relay.v5.0.1", "quartzrelay"),
+            ("Quartz Relay [Sample Group Repack]", "quartzrelay"),
             ("Velvet Comet: Echoes!", "velvetcometechoes"),
             ("Zip-Zip_Grove/2", "zipzipgrove2"),
             ("ÜNÏCODE Quest", "ünïcodequest"),
@@ -175,8 +191,8 @@ mod tests {
 
     #[test]
     fn decoration_fold_differs_from_plain_title_fold() {
-        let decorated = "Quartz Relay.v5.0.1";
-        assert_eq!(fold_title(decorated), "quartzrelayv501");
+        let decorated = "Quartz.Relay.v5.0.1.Archive";
+        assert_eq!(fold_title(decorated), "quartzrelayv501archive");
         assert_eq!(fold_title_without_decorations(decorated), "quartzrelay");
         assert_ne!(
             fold_title(decorated),

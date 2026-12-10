@@ -27,7 +27,7 @@ describe("useArtworkSearch", () => {
 
     act(() => {
       result.current.updateQuery("ha");
-      result.current.updateQuery("hade");
+      result.current.updateQuery("aste");
       result.current.updateQuery("aster");
     });
 

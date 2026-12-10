@@ -457,7 +457,7 @@ mod tests {
             },
             CatalogGame {
                 app_id: 400,
-                name: "Portal".to_owned(),
+                name: "Cairn".to_owned(),
             },
             CatalogGame {
                 app_id: 620,
@@ -536,7 +536,7 @@ mod tests {
             (10, "exact".to_owned())
         );
         assert_eq!(
-            matched(index.resolve("counter strike 2")),
+            matched(index.resolve("ember ridge 2")),
             (730, "normalized".to_owned())
         );
         assert_eq!(
@@ -568,7 +568,7 @@ mod tests {
     #[test]
     fn never_collapses_sequels_or_editions() {
         assert_eq!(
-            matched(fixture().resolve("Portal")),
+            matched(fixture().resolve("Cairn")),
             (400, "exact".to_owned())
         );
         assert!(matches!(
@@ -593,7 +593,7 @@ mod tests {
     #[test]
     fn short_queries_only_return_prefix_suggestions() {
         assert!(matches!(
-            fixture().resolve("por"),
+            fixture().resolve("cai"),
             SteamResolution::NotFound { candidates } if !candidates.is_empty()
         ));
     }

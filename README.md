@@ -22,7 +22,7 @@
   <a href="docs/README.md">Docs</a>
 </p>
 
-![DeckLink Library showing sample games, Steam shortcut matches, and bulk import controls](docs/screenshots/orbit/browse-1280.png)
+![DeckLink Library showing fictional sample games, Steam shortcut matches, and bulk import controls](docs/screenshots/library.png)
 
 ## Features
 

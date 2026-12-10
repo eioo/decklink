@@ -71,10 +71,10 @@ describe("LibraryScreen import review", () => {
           : candidate,
       ),
     }));
-    const hollowKnight = mockLibrary.candidates.find(
+    const VelvetComet = mockLibrary.candidates.find(
       (candidate) => candidate.id === "candidate-velvet-comet",
     );
-    if (!hollowKnight) {
+    if (!VelvetComet) {
       throw new Error("Missing Velvet Comet fixture");
     }
 
@@ -86,9 +86,9 @@ describe("LibraryScreen import review", () => {
             liveShortcutList([
               liveShortcut({
                 appId: 2_900_000_001,
-                appName: hollowKnight.title,
-                executable: hollowKnight.executable,
-                startDir: hollowKnight.workingDirectory,
+                appName: VelvetComet.title,
+                executable: VelvetComet.executable,
+                startDir: VelvetComet.workingDirectory,
               }),
             ]),
         })}

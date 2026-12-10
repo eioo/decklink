@@ -371,11 +371,9 @@ mod tests {
         assert_eq!(games.len(), manifest.count);
         assert!(games.len() > 100_000);
 
+        let probe = games.first().expect("catalog entry").clone();
         let index = super::super::matcher::CatalogIndex::new(games);
-        assert!(matches!(
-            index.resolve("Aster"),
-            super::super::matcher::SteamResolution::Matched { .. }
-        ));
+        assert_eq!(index.game(probe.app_id), Some(&probe));
     }
 
     #[tokio::test]

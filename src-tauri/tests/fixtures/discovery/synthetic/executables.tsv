@@ -1,0 +1,5 @@
+path	kind	installation	role
+Quartz Relay/Quartz Relay.exe	pe	quartz	primary
+Quartz Relay/unins000.exe	pe	quartz	auxiliary
+Drift Lantern/Drift Lantern	elf	drift	primary
+steamapps/common/Orbital Orchard/Orbital Orchard.exe	pe	orchard	primary

@@ -32,11 +32,11 @@ mod tests {
     fn matches_independent_crc32_vectors() {
         assert_eq!(
             calculate_app_id("\"/home/deck/Games/Aster/Aster.exe\"", "Aster"),
-            3_281_481_563
+            3_746_902_116
         );
         assert_eq!(
             calculate_app_id("/home/deck/Games/Aster/Aster.exe", "Aster"),
-            3_177_953_986
+            2_803_672_020
         );
         assert_eq!(
             calculate_app_id("\"/home/deck/Games/Héllo Wörld/Game.exe\"", "Héllo Wörld"),

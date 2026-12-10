@@ -347,7 +347,7 @@ mod tests {
             },
             CatalogGame {
                 app_id: 400,
-                name: "Portal".to_owned(),
+                name: "Cairn".to_owned(),
             },
             CatalogGame {
                 app_id: 900001,
@@ -370,7 +370,7 @@ mod tests {
         let decoded = decode(&encode(&index)).expect("decode");
         assert_eq!(decoded.len(), index.len());
         assert!(matches!(
-            decoded.resolve("counter strike"),
+            decoded.resolve("ember ridge"),
             SteamResolution::Matched { candidate, .. } if candidate.app_id == 10
         ));
         assert!(matches!(

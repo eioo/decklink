@@ -19,4 +19,4 @@ The scan and grouping implementation lives in [`src-tauri/src/discovery/`](../sr
 
 ## Regression fixtures
 
-Use the [synthetic metadata fixtures](../src-tauri/tests/fixtures/discovery/metadata/README.md) for parsing and the [collection manifest](../src-tauri/tests/fixtures/discovery/collection/README.md) for grouping and ranking. The collection labels are provisional and contain no game binaries; do not present benchmark results as real-world launch or identity accuracy.
+Use the [synthetic metadata fixtures](../src-tauri/tests/fixtures/discovery/metadata/README.md) for parsing and the [synthetic layout fixtures](../src-tauri/tests/fixtures/discovery/synthetic/README.md) for grouping and ranking. Build fixtures from invented titles and layouts, never from a personal games directory.

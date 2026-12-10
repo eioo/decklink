@@ -155,16 +155,19 @@ mod tests {
     #[test]
     fn splits_collection_directories_with_multiple_games() {
         let all = paths(&[
-            "#Samples/GLASS.HARBOR/Glass.Harbor.exe",
+            "#Samples/Glass Harbor/Glass Harbor.exe",
             "#Samples/Frost Harbor 2/FROST HARBOR2/FH2.exe",
             "#Samples/Rust Signal/rust_signal_en.exe",
         ]);
-        assert_eq!(installation_root_for(&all[0], &all), "#Samples/GLASS.HARBOR");
-        assert_eq!(installation_root_for(&all[1], &all), "#Samples/Frost Harbor 2");
         assert_eq!(
-            installation_root_for(&all[2], &all),
-            "#Samples/Rust Signal"
+            installation_root_for(&all[0], &all),
+            "#Samples/Glass Harbor"
         );
+        assert_eq!(
+            installation_root_for(&all[1], &all),
+            "#Samples/Frost Harbor 2"
+        );
+        assert_eq!(installation_root_for(&all[2], &all), "#Samples/Rust Signal");
     }
 
     #[test]
@@ -192,7 +195,10 @@ mod tests {
 
     #[test]
     fn creates_stable_slugs() {
-        assert_eq!(installation_id("#Samples/Frost Harbor 2"), "samples-frost-harbor-2");
+        assert_eq!(
+            installation_id("#Samples/Frost Harbor 2"),
+            "samples-frost-harbor-2"
+        );
         assert_eq!(
             installation_id("A Building Full of Cats"),
             "a-building-full-of-cats"
