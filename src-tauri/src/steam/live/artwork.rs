@@ -158,8 +158,12 @@ pub async fn apply(
                     Err(message) => failed.push(failure(choice.category, message)),
                 },
                 Err(error) => {
-                    stale_metadata |= error.not_found;
-                    failed.push(failure(choice.category, error.message));
+                    record_prepare_failure(
+                        choice.category,
+                        error,
+                        &mut stale_metadata,
+                        &mut failed,
+                    );
                 }
             }
             continue;
@@ -168,8 +172,7 @@ pub async fn apply(
         let prepared = match prepared {
             Ok(image) => image,
             Err(error) => {
-                stale_metadata |= error.not_found;
-                failed.push(failure(choice.category, error.message));
+                record_prepare_failure(choice.category, error, &mut stale_metadata, &mut failed);
                 continue;
             }
         };
@@ -204,7 +207,7 @@ pub async fn apply(
         }
     }
 
-    let verified = expected > 0 && failed.is_empty() && applied_choices == expected;
+    let verified = verification_summary(expected, applied_choices, &failed);
 
     Ok(LiveArtworkResult {
         app_id,
@@ -221,6 +224,28 @@ fn failure(category: ArtworkCategory, message: impl Into<String>) -> LiveArtwork
         category: category.label().to_owned(),
         message: message.into(),
     }
+}
+
+/// Records a failed download or preparation, including the 404 signal the
+/// caller uses to refresh stale Steam Store metadata and retry once.
+fn record_prepare_failure(
+    category: ArtworkCategory,
+    error: ImageFailure,
+    stale_metadata: &mut bool,
+    failed: &mut Vec<LiveArtworkFailure>,
+) {
+    *stale_metadata |= error.not_found;
+    failed.push(failure(category, error.message));
+}
+
+/// Artwork is verified only when every requested category was applied and no
+/// suspicious metadata, write or read-back failure was reported.
+fn verification_summary(
+    expected: usize,
+    applied_choices: usize,
+    failed: &[LiveArtworkFailure],
+) -> bool {
+    expected > 0 && failed.is_empty() && applied_choices == expected
 }
 
 /// Runs `fetch` for the selected indexes with bounded concurrency and returns
@@ -516,10 +541,251 @@ const APPLY_SLOT_BODY: &str = r#";
 
 #[cfg(test)]
 mod tests {
+    use std::collections::VecDeque;
+    use std::fs;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Mutex, PoisonError};
+
+    use serde_json::{Value, json};
 
     use super::*;
+    use crate::artwork::model::{ArtworkAsset, ArtworkChoice, ArtworkGame, ArtworkProvider};
+    use crate::steam::live::test_support::{next_request_id, respond_value, target_with_server};
+
+    fn asset(url: &str) -> ArtworkAsset {
+        ArtworkAsset {
+            id: 1,
+            score: 0,
+            style: String::new(),
+            width: 600,
+            height: 900,
+            mime: "image/png".to_owned(),
+            url: url.to_owned(),
+            thumb_url: url.to_owned(),
+            author: None,
+        }
+    }
+
+    fn choice(category: ArtworkCategory, url: &str) -> ArtworkChoice {
+        ArtworkChoice {
+            category,
+            asset: asset(url),
+        }
+    }
+
+    fn candidate(choices: Vec<ArtworkChoice>) -> CandidateArtwork {
+        CandidateArtwork {
+            candidate_id: "candidate-1".to_owned(),
+            provider: ArtworkProvider::SteamGridDb,
+            game: ArtworkGame {
+                id: 1,
+                name: "Game".to_owned(),
+                release_date: None,
+                types: Vec::new(),
+                verified: false,
+            },
+            choices,
+        }
+    }
+
+    fn png_bytes() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([10, 20, 30, 255]))
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+            .expect("png");
+        bytes
+    }
+
+    fn cache_png(cache_dir: &Path, url: &str, force_png: bool) {
+        fs::write(prepared_cache_path(cache_dir, url, force_png), png_bytes())
+            .expect("cached image");
+    }
+
+    fn read_one_payload() -> Value {
+        json!({
+            "found": true,
+            "appName": "Game",
+            "exe": "\"/games/game\"",
+            "startDir": "/games",
+            "launchOptions": "",
+            "shortcutPath": ""
+        })
+    }
+
+    fn verify_payload(category: ArtworkCategory, url: &str) -> Value {
+        let mut value = json!({
+            "available": true,
+            "portrait": [],
+            "landscape": [],
+            "hero": [],
+            "logo": []
+        });
+        let key = match category {
+            ArtworkCategory::Portrait => "portrait",
+            ArtworkCategory::Landscape => "landscape",
+            ArtworkCategory::Hero => "hero",
+            ArtworkCategory::Logo => "logo",
+            ArtworkCategory::Icon => "portrait",
+        };
+        value[key] = json!([url]);
+        value
+    }
+
+    fn verify_empty_payload() -> Value {
+        json!({
+            "available": true,
+            "portrait": [],
+            "landscape": [],
+            "hero": [],
+            "logo": []
+        })
+    }
+
+    async fn serve_sequence(
+        values: Vec<Value>,
+    ) -> (CdpTarget, tokio::task::JoinHandle<()>, Arc<AtomicUsize>) {
+        let queue = Arc::new(Mutex::new(VecDeque::from(values)));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (target, join) = target_with_server({
+            let queue = Arc::clone(&queue);
+            let calls = Arc::clone(&calls);
+            move |mut socket| {
+                let queue = Arc::clone(&queue);
+                let calls = Arc::clone(&calls);
+                async move {
+                    while let Some(id) = next_request_id(&mut socket).await {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                        let value = queue
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .pop_front()
+                            .expect("mock response");
+                        respond_value(&mut socket, id, value).await;
+                    }
+                }
+            }
+        })
+        .await;
+        (target, join, calls)
+    }
+
+    #[tokio::test]
+    async fn apply_reports_partial_categories_and_verification_failures() {
+        let cache = tempfile::TempDir::new().expect("cache");
+        let icons = tempfile::TempDir::new().expect("icons");
+        let portrait = "https://cdn2.steamgriddb.com/grid/portrait.png";
+        let hero = "https://cdn2.steamgriddb.com/hero/hero.png";
+        let logo = "https://cdn2.steamgriddb.com/logo/logo.png";
+        let icon = "https://cdn2.steamgriddb.com/icon/icon.png";
+        for (url, force_png) in [
+            (portrait, false),
+            (hero, false),
+            (logo, false),
+            (icon, true),
+        ] {
+            cache_png(cache.path(), url, force_png);
+        }
+        let artwork = candidate(vec![
+            choice(ArtworkCategory::Portrait, portrait),
+            choice(ArtworkCategory::Hero, hero),
+            choice(ArtworkCategory::Logo, logo),
+            choice(ArtworkCategory::Icon, icon),
+        ]);
+        let (target, join, _calls) = serve_sequence(vec![
+            read_one_payload(),
+            json!(true),
+            verify_payload(ArtworkCategory::Portrait, portrait),
+            json!(false),
+            json!(true),
+            json!({"available": false}),
+            json!(true),
+        ])
+        .await;
+
+        let result = apply(&target, 7, &artwork, icons.path(), cache.path())
+            .await
+            .expect("apply");
+
+        assert_eq!(result.applied, vec!["Portrait", "Logo", "Icon"]);
+        assert_eq!(result.failed.len(), 1);
+        assert_eq!(result.failed[0].category, "Hero");
+        assert_eq!(
+            result.failed[0].message,
+            "Steam did not confirm the artwork write."
+        );
+        assert!(!result.verified);
+        assert!(!result.stale_metadata);
+        assert_eq!(result.warnings.len(), 2);
+        join.abort();
+    }
+
+    #[tokio::test]
+    async fn apply_fails_when_a_category_never_reads_back() {
+        let cache = tempfile::TempDir::new().expect("cache");
+        let icons = tempfile::TempDir::new().expect("icons");
+        let portrait = "https://cdn2.steamgriddb.com/grid/portrait.png";
+        cache_png(cache.path(), portrait, false);
+        let artwork = candidate(vec![choice(ArtworkCategory::Portrait, portrait)]);
+        let mut values = vec![read_one_payload(), json!(true)];
+        values.extend((0..12).map(|_| verify_empty_payload()));
+        let (target, join, calls) = serve_sequence(values).await;
+
+        let result = apply(&target, 7, &artwork, icons.path(), cache.path())
+            .await
+            .expect("apply");
+
+        assert!(result.applied.is_empty());
+        assert_eq!(result.failed.len(), 1);
+        assert_eq!(
+            result.failed[0].message,
+            "Steam accepted the image but did not report it back."
+        );
+        assert!(!result.verified);
+        assert_eq!(calls.load(Ordering::SeqCst), 14);
+        join.abort();
+    }
+
+    #[test]
+    fn records_a_missing_image_as_stale_metadata() {
+        let mut stale_metadata = false;
+        let mut failed = Vec::new();
+        record_prepare_failure(
+            ArtworkCategory::Hero,
+            ImageFailure {
+                message: "The artwork download failed with status 404.".to_owned(),
+                not_found: true,
+            },
+            &mut stale_metadata,
+            &mut failed,
+        );
+        assert!(stale_metadata);
+        assert_eq!(failed[0].category, "Hero");
+
+        let mut stale_metadata = false;
+        let mut failed = Vec::new();
+        record_prepare_failure(
+            ArtworkCategory::Logo,
+            ImageFailure::message("The artwork image is corrupt."),
+            &mut stale_metadata,
+            &mut failed,
+        );
+        assert!(!stale_metadata);
+        assert_eq!(failed[0].category, "Logo");
+    }
+
+    #[test]
+    fn verification_requires_every_expected_category() {
+        let failure = LiveArtworkFailure {
+            category: "Hero".to_owned(),
+            message: "missing".to_owned(),
+        };
+
+        assert!(verification_summary(2, 2, &[]));
+        assert!(!verification_summary(0, 0, &[]));
+        assert!(!verification_summary(3, 2, &[]));
+        assert!(!verification_summary(1, 1, &[failure]));
+    }
 
     #[tokio::test]
     async fn prefetch_preserves_index_order_and_bounds_concurrency() {
