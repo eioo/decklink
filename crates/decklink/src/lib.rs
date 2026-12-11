@@ -8,7 +8,7 @@ pub mod storage;
 pub mod ui;
 
 use app::AppState;
-use rune::{App, AppSpec, Titlebar, WindowOptions};
+use rune::{App, AppSpec, Key, Titlebar, WindowOptions};
 
 pub fn run() {
     rune::set_app_id("com.eioo.decklink");
@@ -23,6 +23,25 @@ pub fn run() {
             ("library", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.inspector = None;
+                s.scan = None;
+                s.scan_notice = None;
+            }),
+            ("inspector", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                s.inspector = library
+                    .candidates
+                    .iter()
+                    .find(|candidate| candidate.title == "Celeste")
+                    .map(|candidate| candidate.id.clone());
+                s.library = Some(library);
                 s.roots = Some(app::sample_roots());
                 s.steam = Some(app::sample_steam_status());
                 s.library_loading = false;
@@ -107,7 +126,21 @@ pub fn run() {
                 .transparent(true)
                 .resizable(true)
                 .min_size((960.0, 600.0)),
-        );
+        )
+        .on_key_capture(|s: &mut AppState, event, _| {
+            if event.key != Key::Escape {
+                return false;
+            }
+            if s.inspector.is_some() {
+                s.close_inspector();
+                true
+            } else if s.selection_mode {
+                s.toggle_selection_mode();
+                true
+            } else {
+                false
+            }
+        });
     let handle = app.handle();
     app.on_ready(move |_| {
         let handle = handle.clone();

@@ -7,7 +7,7 @@ use crate::artwork::model::ArtworkCategory;
 use crate::catalog::CatalogState;
 use crate::services::artwork::ArtworkState;
 use crate::services::discovery::DiscoveryState;
-use crate::services::discovery::library::LibrarySnapshot;
+use crate::services::discovery::library::{CandidateEdit, LibrarySnapshot};
 use crate::services::discovery::scan::ScanJobView;
 use crate::services::offline_import::OfflineImportState;
 use crate::steam::live::models::SteamLiveStatus;
@@ -104,6 +104,13 @@ impl AppContext {
 
     pub fn library(self: &Arc<Self>) -> Result<LibrarySnapshot, String> {
         crate::services::discovery::library::list_library(self.clone(), self.state())
+    }
+
+    pub fn update_candidate(
+        self: &Arc<Self>,
+        edit: CandidateEdit,
+    ) -> Result<LibrarySnapshot, String> {
+        crate::services::discovery::library::update_candidate(self.clone(), self.state(), edit)
     }
 
     pub fn scan_roots(self: &Arc<Self>) -> Result<Vec<ScanRoot>, String> {

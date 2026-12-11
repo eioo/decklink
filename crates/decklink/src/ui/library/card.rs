@@ -4,6 +4,7 @@ use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
 use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::ui::components::status_dot;
+use crate::ui::cover_tone;
 use crate::ui::icons::CHECK;
 use crate::ui::theme::{RADIUS, RADIUS_CARD, Theme, type_};
 
@@ -118,6 +119,14 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
             .checked(selected)
             .cursor(Cursor::Pointer)
             .on_press(move |s: &mut AppState| s.toggle_selection(&target_id));
+    } else {
+        card = card
+            .label(format!("Open details for {}", group.title))
+            .role("button")
+            .focusable(true)
+            .press_on_return()
+            .cursor(Cursor::Pointer)
+            .on_press(move |s: &mut AppState| s.open_inspector(&target_id));
     }
     card
 }
@@ -184,6 +193,14 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
             .checked(selected)
             .cursor(Cursor::Pointer)
             .on_press(move |s: &mut AppState| s.toggle_selection(&target_id));
+    } else {
+        item = item
+            .label(format!("Open details for {}", group.title))
+            .role("button")
+            .focusable(true)
+            .press_on_return()
+            .cursor(Cursor::Pointer)
+            .on_press(move |s: &mut AppState| s.open_inspector(&target_id));
     }
     item
 }
@@ -232,11 +249,4 @@ fn status(candidate: &ScanCandidate, t: &Theme) -> (Color, &'static str) {
         CandidateStatus::Conflict => (t.warning, "Steam name conflict"),
         CandidateStatus::Unavailable => (t.danger, "Executable unavailable"),
     }
-}
-
-fn cover_tone(title: &str, t: &Theme) -> Color {
-    let hash = title.as_bytes().iter().fold(0u32, |acc, byte| {
-        acc.wrapping_mul(31).wrapping_add(u32::from(*byte))
-    });
-    t.cover[(hash as usize) % t.cover.len()]
 }

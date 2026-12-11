@@ -19,7 +19,7 @@ the phase files.
 | 0 — branch + skeleton | [`01-foundation.md`](01-foundation.md) | Done |
 | 1 — backend without Tauri | [`01-foundation.md`](01-foundation.md) | Done |
 | 2 — read-only library | [`02-read-only-library.md`](02-read-only-library.md) | In progress |
-| 3 — inspector + artwork | [`03-inspector-artwork.md`](03-inspector-artwork.md) | Not started |
+| 3 — inspector + artwork | [`03-inspector-artwork.md`](03-inspector-artwork.md) | In progress |
 | 4 — import + settings | [`04-import-settings.md`](04-import-settings.md) | Not started |
 | 5 — parity + packaging | [`05-parity-packaging.md`](05-parity-packaging.md) | Not started |
 
@@ -43,7 +43,10 @@ the phase files.
   and a 64px selection footer.
 - Saved-artwork covers: validated URLs, no redirects, 20s timeout, 8 MiB cap,
   four concurrent fetches, 256-image bound, decoded through Rune `ImageCache`.
-- `cargo test -p decklink`: 294 passed, 8 ignored.
+- Right-hand 328px inspector above the shelf: hero, launch target, detection
+  rows, other targets, editable display name and dirty save footer; Escape and
+  the close control dismiss it.
+- `cargo test -p decklink`: 296 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -72,6 +75,6 @@ image URLs.
 | Date | Commit | Check | Result |
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 294 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers |
+| 2026-12-11 | pending | `cargo test -p decklink` | 296 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector |
 
