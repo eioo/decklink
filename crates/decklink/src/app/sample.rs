@@ -205,3 +205,66 @@ pub fn sample_catalog_status() -> CatalogStatus {
         last_error: None,
     }
 }
+
+pub fn sample_candidate_artwork(
+    candidate_id: &str,
+    title: &str,
+) -> crate::artwork::model::CandidateArtwork {
+    use crate::artwork::model::{
+        ArtworkAsset, ArtworkCategory, ArtworkChoice, ArtworkGame, ArtworkProvider,
+    };
+
+    let asset = |id, category, width, height, slug| ArtworkChoice {
+        category,
+        asset: ArtworkAsset {
+            id,
+            score: 12,
+            style: "alternate".to_owned(),
+            width,
+            height,
+            mime: "image/png".to_owned(),
+            url: format!("https://cdn2.steamgriddb.com/{slug}.png"),
+            thumb_url: format!("https://cdn2.steamgriddb.com/{slug}-thumb.png"),
+            author: Some("DeckLink sample".to_owned()),
+        },
+    };
+    crate::artwork::model::CandidateArtwork {
+        candidate_id: candidate_id.to_owned(),
+        provider: ArtworkProvider::SteamGridDb,
+        game: ArtworkGame {
+            id: 1234,
+            name: title.to_owned(),
+            release_date: None,
+            types: vec!["steam".to_owned()],
+            verified: true,
+        },
+        choices: vec![
+            asset(1, ArtworkCategory::Portrait, 600, 900, "portrait"),
+            asset(2, ArtworkCategory::Hero, 1920, 620, "hero"),
+            asset(3, ArtworkCategory::Logo, 800, 310, "logo"),
+        ],
+    }
+}
+
+pub fn sample_steam_matches() -> Vec<crate::catalog::matcher::SteamCandidate> {
+    vec![
+        crate::catalog::matcher::SteamCandidate {
+            app_id: 504_230,
+            name: "Celeste".to_owned(),
+            score: 1.0,
+            reason: "Exact title match".to_owned(),
+        },
+        crate::catalog::matcher::SteamCandidate {
+            app_id: 2_794_960,
+            name: "Celeste Classic".to_owned(),
+            score: 0.74,
+            reason: "Title starts with the query".to_owned(),
+        },
+        crate::catalog::matcher::SteamCandidate {
+            app_id: 813_530,
+            name: "Celeste Soundtrack".to_owned(),
+            score: 0.51,
+            reason: "Related title".to_owned(),
+        },
+    ]
+}

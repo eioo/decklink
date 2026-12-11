@@ -131,6 +131,7 @@ impl AppState {
             return;
         }
         self.inspector.open(candidate_id);
+        self.reset_artwork_feedback();
         self.reset_inspector_draft();
     }
 
@@ -138,21 +139,24 @@ impl AppState {
     /// navigation; the close control asks through [`Self::request_close_inspector`].
     pub fn close_inspector(&mut self) {
         self.inspector.close();
+        self.reset_artwork_feedback();
     }
 
     pub fn request_close_inspector(&mut self) {
-        if self.inspector.saving {
+        if self.inspector.saving || self.artwork_ui.busy() {
             return;
         }
         if self.inspector_dirty() {
             self.inspector.confirm_discard = true;
         } else {
             self.inspector.close();
+            self.reset_artwork_feedback();
         }
     }
 
     pub fn discard_and_close_inspector(&mut self) {
         self.inspector.close();
+        self.reset_artwork_feedback();
     }
 
     pub fn keep_editing_inspector(&mut self) {
@@ -233,7 +237,7 @@ impl AppState {
     }
 
     pub fn switch_launch_target(&mut self, target_id: &str) {
-        if self.inspector.saving || self.inspector_dirty() {
+        if self.inspector.saving || self.artwork_ui.busy() || self.inspector_dirty() {
             return;
         }
         let Some(group) = self.inspected_group() else {
@@ -271,7 +275,7 @@ impl AppState {
     }
 
     pub fn open_launch_target_menu(&mut self, tx: &mut Tx) {
-        if self.inspector.saving || self.inspector_dirty() {
+        if self.inspector.saving || self.artwork_ui.busy() || self.inspector_dirty() {
             return;
         }
         let Some(group) = self.inspected_group() else {

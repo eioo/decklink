@@ -1,3 +1,4 @@
+mod artwork;
 mod fields;
 
 use rune::{Color, Cursor, El, ScrollSpec, SurfaceFit, col, el, icon, row, spacer, text};
@@ -26,7 +27,8 @@ pub fn view(s: &AppState, t: &Theme, group: &LibraryGroup, compact: bool) -> El 
         .gap(16.0)
         .scroll(ScrollSpec::default())
         .child(hero(s, t, group, tone))
-        .child(fields::display_name(s, t));
+        .child(fields::display_name(s, t))
+        .child(artwork::panel(s, t, &target.id));
     if !s.inspector_dirty()
         && let Some(notice) = &s.inspector.saved_notice
     {

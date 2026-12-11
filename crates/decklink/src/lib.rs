@@ -52,6 +52,10 @@ pub fn run() {
                 s.open_inspector(&candidate_id);
                 s.inspector.tools = Some(app::sample_compatibility_tools());
                 s.inspector.tools_loading = false;
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                s.artwork_ui
+                    .selections
+                    .insert(candidate_id.clone(), artwork);
                 s.scan = None;
                 s.scan_notice = None;
             }),
@@ -114,6 +118,65 @@ pub fn run() {
                     s.artwork.insert(id, image.clone());
                 }
             }),
+            ("match", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                let candidate_id = library
+                    .candidates
+                    .iter()
+                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .map(|candidate| candidate.id.clone())
+                    .expect("match scene candidate");
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.open_inspector(&candidate_id);
+                s.artwork_ui.match_dialog = Some(app::artwork_ui::SteamMatchDialog {
+                    query: rune::TextEdit::new("Celeste"),
+                    candidates: app::sample_steam_matches(),
+                    update_name: true,
+                    error: None,
+                });
+                s.scan = None;
+                s.scan_notice = None;
+            }),
+            ("saved-artwork", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                let candidate_id = library
+                    .candidates
+                    .iter()
+                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .map(|candidate| candidate.id.clone())
+                    .expect("saved artwork scene candidate");
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.open_inspector(&candidate_id);
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
+                let image =
+                    cache.load(&include_bytes!("../../../assets/symbols/orbit-original.svg")[..]);
+                for choice in &artwork.choices {
+                    s.artwork_ui
+                        .images
+                        .insert(choice.asset.url.clone(), image.clone());
+                }
+                s.artwork_ui
+                    .selections
+                    .insert(candidate_id.clone(), artwork);
+                s.artwork_ui.saved_dialog_open = true;
+                s.scan = None;
+                s.scan_notice = None;
+            }),
             ("settings", |s: &mut AppState| {
                 s.context = None;
                 s.screen = app::Screen::Settings;
@@ -150,7 +213,13 @@ pub fn run() {
             if event.key != Key::Escape {
                 return false;
             }
-            if s.inspector.is_open() {
+            if s.artwork_ui.match_dialog.is_some() {
+                s.close_steam_match_dialog();
+                true
+            } else if s.artwork_ui.saved_dialog_open {
+                s.close_saved_artwork();
+                true
+            } else if s.inspector.is_open() {
                 s.request_close_inspector();
                 true
             } else if s.selection_mode {

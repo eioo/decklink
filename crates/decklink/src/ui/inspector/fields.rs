@@ -271,7 +271,7 @@ fn select_trigger(
     trigger
 }
 
-fn disclosure(
+pub(super) fn disclosure(
     key: &'static str,
     title: &str,
     glyph: &'static Icon,

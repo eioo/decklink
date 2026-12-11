@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::app::sample_library;
 use crate::discovery::candidate::CandidateStatus;

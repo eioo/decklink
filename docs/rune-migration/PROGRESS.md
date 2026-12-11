@@ -58,13 +58,26 @@ the phase files.
   status/refresh with byte progress, and read-only diagnostics.
 - The Library empty state opens Settings, and manually added executables remain
   visible without an approved scan root.
-- `cargo test -p decklink`: 307 passed, 8 ignored.
+- Artwork panel and saved-artwork dialog: live count/provider, `Use official
+  artwork` through the configured provider, bounded gallery loaded with
+  `ImageCache`, and local-only deletion with close guards.
+- Steam match chooser: 480px modal, search, up to five candidates, confirmed
+  match persistence and optional DeckLink display-name update. Official artwork
+  retries once after confirmation.
+- `cargo test -p decklink`: 311 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
 - Catalog status in the library header.
 - Keyboard focus traversal, Escape to leave selection, live regions and reduced
   motion.
+
+## Next in Phase 3
+
+- SteamGridDB artwork key/source Settings and the 672px picker with per-category
+  thumbnails, selection, save, clear and stale-result fencing.
+- Focus return from the match chooser and saved-artwork dialog, plus the
+  reduced-motion name-change highlight.
 
 ## Decisions
 
@@ -79,8 +92,8 @@ the phase files.
 
 ## Current blockers
 
-None. Artwork loading is the next real gap; native Rune does not fetch HTTP
-image URLs.
+None. The SteamGridDB picker and its key/source Settings are the next artwork
+gap; official Steam artwork and saved-artwork viewing are implemented.
 
 ## Verification log
 
@@ -88,6 +101,6 @@ image URLs.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 307 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, settings |
+| 2026-12-11 | pending | `cargo test -p decklink` | 311 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, artwork panel, Steam match, saved artwork, settings |
 

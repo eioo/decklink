@@ -29,12 +29,11 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 - [x] Keep an `InspectorDraft` in `AppState`:
       `title`, `executable`, `working_directory`, `launch_options`,
       `compatibility_tool`, plus dirty/error/saving state.
-- [ ] Port dirty detection and the three close behaviours:
+- [x] Port dirty detection and the three close behaviours:
       - clean close;
       - dirty close asks to discard;
-      - official-artwork or match work in progress blocks close.
-      Clean close and the discard prompt are implemented; the artwork busy guard
-      arrives with the artwork panel.
+      - official-artwork, delete, match or name-update work in progress blocks
+        close.
 - [x] Port reset edits, save changes, saved notice and discarded changes.
 - [x] Port launch target select only when the installation has alternatives;
       save through `update_installation`.
@@ -58,17 +57,19 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 ## Artwork panel
 
-- [ ] Port saved-artwork summary: count, provider/source, official artwork button,
-      SteamGridDB button, view saved artwork, delete artwork.
-- [ ] Port provider flows:
+- [x] Port saved-artwork summary: count, provider/source, official artwork button,
+      view saved artwork and delete artwork. The SteamGridDB button arrives with
+      the picker.
+- [x] Port the official provider flow:
       - `Use official artwork` uses the configured source;
       - Steam source always opens the match chooser when needed;
-      - SteamGridDB opens the picker;
       - `View saved artwork` opens the read-only gallery;
-      - `Delete artwork` clears only the local selection.
-- [ ] Port `CandidateArtworkPanel` and the saved-artwork dialog:
+      - `Delete artwork` clears only the local selection;
+      - selections reload on startup and after every write.
+- [ ] Port the SteamGridDB picker action and its provider flow.
+- [x] Port `CandidateArtworkPanel` and the saved-artwork dialog:
       - full-width hero;
-      - proportioned grid; wide art gets the most width in the second row;
+      - proportioned secondary row (portrait, wide, logo, icon);
       - portrait, logo and icon use their own aspect ratios;
       - images fit without cropping; unset slots are labelled;
       - use `ImageCache` + `pixels_fit`; no browser `object-fit`.
@@ -97,16 +98,16 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 ## Steam match chooser
 
-- [ ] Port 480px dialog above the inspector:
-      - search field, up to five 40px-minimum candidate rows with name, reason
-        and App ID;
+- [x] Port 480px dialog above the inspector:
+      - search field, up to five 48px candidate rows with name, reason and App ID;
       - `Also update game name`, checked by default, updates only DeckLink’s
         display name;
-      - name-change highlight, reduced-motion aware;
       - Cancel/Escape leaves saved artwork unchanged;
       - confirming saves the match and retries official artwork once.
-- [ ] Port `applyOfficialArtwork`, `steamConfirmMatch` and `steamClearMatch`
-      service calls with their exact error copy.
+- [ ] Port the reduced-motion name-change highlight.
+- [ ] Wire `steamClearMatch` where a user clears a confirmed match.
+- [x] Port `applyOfficialArtwork` and `steamConfirmMatch` calls with their error
+      copy.
 
 ## Bulk official artwork
 
@@ -135,8 +136,11 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 - [x] Compatibility values survive save/reopen; missing saved tools stay visible.
 - [ ] Detection details and report link work.
 - [ ] Manual removal needs a second confirmation and never deletes game files.
-- [ ] Official, SteamGridDB and saved-artwork flows work with real providers.
-- [ ] Picker and match chooser trap focus, close with Escape and restore focus.
+- [x] Official Steam artwork, saved-artwork gallery and deletion work through
+      the real service paths.
+- [ ] SteamGridDB picker flow works with a real provider key.
+- [ ] Match chooser traps focus, closes with Escape and restores focus to
+      `Use official artwork`.
 - [ ] Bulk pass keeps row order and results after a nested picker closes.
 - [ ] Headless scenes cover: new game, existing shortcut, conflict, unavailable
       executable, dirty draft, discard prompt, official match needed, picker with

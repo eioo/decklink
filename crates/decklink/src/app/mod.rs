@@ -1,3 +1,4 @@
+pub(crate) mod artwork_ui;
 pub(crate) mod inspector;
 pub(crate) mod library_view;
 mod sample;
@@ -14,8 +15,8 @@ use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
 };
 pub use self::sample::{
-    sample_catalog_status, sample_compatibility_tools, sample_library, sample_roots,
-    sample_steam_overview, sample_steam_status,
+    sample_candidate_artwork, sample_catalog_status, sample_compatibility_tools, sample_library,
+    sample_roots, sample_steam_matches, sample_steam_overview, sample_steam_status,
 };
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;
@@ -70,6 +71,7 @@ pub struct AppState {
     pub selection_mode: bool,
     pub selected: HashSet<String>,
     pub inspector: inspector::InspectorState,
+    pub artwork_ui: artwork_ui::ArtworkUi,
     pub scan: Option<ScanJobView>,
     pub scan_notice: Option<String>,
     last_scan_poll: f64,
@@ -111,6 +113,7 @@ impl Default for AppState {
             selection_mode: false,
             selected: HashSet::new(),
             inspector: inspector::InspectorState::default(),
+            artwork_ui: artwork_ui::ArtworkUi::default(),
             scan: None,
             scan_notice: None,
             last_scan_poll: 0.0,
@@ -126,6 +129,7 @@ impl AppState {
         self.steam_load.set_waker(waker.clone());
         self.artwork_load.set_waker(waker.clone());
         self.inspector.set_waker(waker.clone());
+        self.artwork_ui.set_waker(waker.clone());
         self.settings.attach_waker(waker.clone());
         self.image_cache = Some(rune::ImageCache::new(waker));
     }
@@ -137,6 +141,7 @@ impl AppState {
         };
         self.library_loading = true;
         self.library_load.request(ctx.clone(), |ctx| ctx.library());
+        self.load_artwork_selections(ctx.clone());
         self.roots_load.request(ctx.clone(), |ctx| ctx.scan_roots());
         self.steam_load
             .request(ctx.clone(), |ctx| ctx.steam_live_status());
@@ -166,6 +171,7 @@ impl AppState {
         }
 
         changed |= self.poll_inspector();
+        changed |= self.poll_artwork();
 
         if let Some(result) = self.roots_load.take() {
             match result {
@@ -427,7 +433,7 @@ impl AppState {
 pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     static THEME: OnceLock<Theme> = OnceLock::new();
     let t = *THEME.get_or_init(Theme::dark);
-    let (width, _) = cx.window_size();
+    let (width, height) = cx.window_size();
     let compact = width < 768.0;
     let narrow = width < 1100.0;
 
@@ -459,6 +465,9 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         && let Some(group) = s.inspected_group()
     {
         root = root.child(ui::inspector::view(s, &t, &group, compact));
+    }
+    for dialog in ui::artwork::dialogs(s, &t, height) {
+        root = root.child(dialog);
     }
     root
 }

@@ -3,7 +3,7 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::artwork::model::ArtworkCategory;
+use crate::artwork::model::{ArtworkCategory, CandidateArtwork};
 use crate::catalog::CatalogState;
 use crate::services::artwork::ArtworkState;
 use crate::services::discovery::DiscoveryState;
@@ -212,6 +212,45 @@ impl AppContext {
             }
         }
         Ok(urls)
+    }
+
+    pub fn candidate_artwork(self: &Arc<Self>) -> Result<Vec<CandidateArtwork>, String> {
+        crate::services::artwork::list_candidate_artwork(self.clone(), self.state())
+    }
+
+    pub fn apply_official_artwork(
+        self: &Arc<Self>,
+        candidate_id: String,
+        title: String,
+        review_match: Option<bool>,
+        use_steam: Option<bool>,
+    ) -> Result<crate::services::artwork::OfficialArtworkOutcome, String> {
+        self.runtime
+            .block_on(crate::services::artwork::apply_official_artwork(
+                self.clone(),
+                self.state(),
+                self.state(),
+                self.state(),
+                candidate_id,
+                title,
+                review_match,
+                use_steam,
+            ))
+    }
+
+    pub fn clear_candidate_artwork(
+        self: &Arc<Self>,
+        candidate_id: String,
+    ) -> Result<Vec<CandidateArtwork>, String> {
+        crate::services::artwork::clear_candidate_artwork(self.clone(), self.state(), candidate_id)
+    }
+
+    pub fn confirm_steam_match(
+        self: &Arc<Self>,
+        game_key: String,
+        app_id: u32,
+    ) -> Result<(), String> {
+        crate::services::catalog::steam_confirm_match(self.clone(), game_key, app_id)
     }
 
     pub fn fetch_artwork(self: &Arc<Self>, urls: Vec<(String, String)>) -> ArtworkBatch {
