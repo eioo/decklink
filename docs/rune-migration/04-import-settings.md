@@ -75,20 +75,20 @@ credentials and the discovery report.
 
 ## Settings
 
-- [ ] Port Settings layout: centered `max-width: 768px`, 24px section rhythm,
+- [x] Port Settings layout: centered `max-width: 768px`, 24px section rhythm,
       1px dividers, no nested cards.
-- [ ] Port Steam targets:
+- [x] Port Steam targets:
       - Native/Flatpak installation surface, path and `Read only`;
       - account rows with 36px `Use this account`, selected target as success
         dot + text, account ID and shortcut count/error;
       - selecting an account is an explicit confirmation.
-- [ ] Port scan roots:
+- [x] Port scan roots:
       - divided surface, one row per root, destructive `Remove`;
       - folder picker through `Tx::open_folder`;
       - add/remove errors inline.
-- [ ] Port manual executable setup through `Tx::open_file`; keep validation and
+- [x] Port manual executable setup through `Tx::open_file`; keep validation and
       save through `add_manual_executable`.
-- [ ] Port Steam catalog section:
+- [x] Port Steam catalog section:
       - cached count and last-check time;
       - `Refresh now`;
       - real progress track and byte counts while refreshing;

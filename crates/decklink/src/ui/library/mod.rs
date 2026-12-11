@@ -162,12 +162,16 @@ fn body(
     if s.library_loading && s.library.is_none() {
         return skeleton(t);
     }
-    if roots == 0 {
+    if roots == 0 && total == 0 {
         return empty_state(
             t,
             "Add a folder to find games",
             "DeckLink scans approved folders for local games.",
             "+",
+        )
+        .child(
+            button("open-settings", "Open Settings", Variant::Primary, t)
+                .on_press(|s: &mut AppState| s.open_settings()),
         );
     }
     if total == 0 {

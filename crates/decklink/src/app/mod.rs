@@ -1,5 +1,6 @@
 pub(crate) mod library_view;
 mod sample;
+pub(crate) mod settings;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -11,7 +12,9 @@ use rune::{Cx, El, Latest, TextEdit, col, row};
 use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
 };
-pub use self::sample::{sample_library, sample_roots, sample_steam_status};
+pub use self::sample::{
+    sample_catalog_status, sample_library, sample_roots, sample_steam_overview, sample_steam_status,
+};
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::{CandidateEdit, LibrarySnapshot};
 use crate::services::discovery::scan::{ScanJobState, ScanJobView};
@@ -52,6 +55,8 @@ pub struct AppState {
     pub steam: Option<SteamLiveStatus>,
     pub steam_error: Option<String>,
     steam_load: Latest<Result<SteamLiveStatus, String>>,
+
+    pub settings: settings::SettingsState,
 
     pub query: TextEdit,
     library_revision: u64,
@@ -97,6 +102,7 @@ impl Default for AppState {
             steam: None,
             steam_error: None,
             steam_load: Latest::default(),
+            settings: settings::SettingsState::default(),
             query: TextEdit::default(),
             library_revision: 0,
             groups_cache: RefCell::new(None),
@@ -126,6 +132,7 @@ impl AppState {
         self.steam_load.set_waker(waker.clone());
         self.artwork_load.set_waker(waker.clone());
         self.inspector_save.set_waker(waker.clone());
+        self.settings.attach_waker(waker.clone());
         self.image_cache = Some(rune::ImageCache::new(waker));
     }
 
@@ -215,6 +222,7 @@ impl AppState {
             changed = true;
         }
 
+        changed |= settings::poll(self, now);
         self.maybe_start_scan();
         if self.scan.is_some() && now - self.last_scan_poll >= 0.5 {
             self.last_scan_poll = now;
@@ -297,6 +305,11 @@ impl AppState {
         };
         let _ = ctx.cancel_scan(job_id);
         self.scan_notice = Some("Cancelling scan".to_owned());
+    }
+
+    pub fn open_settings(&mut self) {
+        self.screen = Screen::Settings;
+        settings::open(self);
     }
 
     pub fn open_inspector(&mut self, candidate_id: &str) {
@@ -540,7 +553,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 
     let body = match s.screen {
         Screen::Library => ui::library::view(s, &t, narrow, width),
-        Screen::Settings => ui::settings::placeholder(&t),
+        Screen::Settings => ui::settings::view(s, &t, narrow, width),
     };
 
     let mut root = col()
@@ -621,6 +634,89 @@ mod tests {
         assert!(state.selected.is_empty());
         state.toggle_selection(&in_steam);
         assert!(state.selected.is_empty());
+    }
+
+    #[test]
+    fn navigation_opens_settings_and_returns_to_the_library() {
+        let state = sample_state();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        runtime.click("nav-settings");
+        runtime.frame(1.0);
+        assert!(runtime.find("settings-screen").is_some());
+        runtime.click("nav-library");
+        runtime.frame(2.0);
+        assert!(runtime.find("library-screen").is_some());
+    }
+
+    #[test]
+    fn empty_library_opens_settings_from_its_action() {
+        let mut library = sample_library();
+        library.candidates.clear();
+        library.installations.clear();
+        let state = AppState {
+            context: None,
+            library: Some(library),
+            roots: Some(Vec::new()),
+            library_loading: false,
+            view: Default::default(),
+            ..AppState::default()
+        };
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("open-settings").is_some());
+        runtime.click("open-settings");
+        runtime.frame(1.0);
+        assert!(runtime.find("settings-screen").is_some());
+    }
+
+    #[test]
+    fn settings_scene_renders_steam_targets_roots_and_catalog() {
+        let mut state = sample_state();
+        state.screen = Screen::Settings;
+        state.settings.steam = Some(sample_steam_overview());
+        state.settings.catalog = Some(sample_catalog_status());
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("settings-screen").is_some());
+        assert!(
+            runtime
+                .find("steam-install-/home/player/.steam/steam")
+                .is_some()
+        );
+        assert!(runtime.find("use-steam-account-987654321").is_some());
+        assert!(
+            runtime
+                .find("remove-scan-root-/home/player/Games")
+                .is_some()
+        );
+        assert!(runtime.find("settings-add-folder").is_some());
+        assert!(runtime.find("catalog-refresh").is_some());
+        assert!(runtime.find("settings-catalog").is_some());
     }
 
     #[test]

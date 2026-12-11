@@ -33,6 +33,7 @@ cargo run -p decklink -- --scene selection
 cargo run -p decklink -- --scene inspector
 cargo run -p decklink -- --scene list
 cargo run -p decklink -- --scene artwork
+cargo run -p decklink -- --scene settings
 ```
 
 Normal runs use the same locations as the previous Tauri build:

@@ -51,7 +51,13 @@ pub fn mobile(s: &AppState, t: &Theme) -> El {
                 .radius(6.0)
                 .cursor(Cursor::Pointer)
                 .hover_fill(t.raised)
-                .on_press(move |s: &mut AppState| s.screen = screen)
+                .on_press(move |s: &mut AppState| {
+                    if screen == Screen::Settings {
+                        s.open_settings();
+                    } else {
+                        s.screen = screen;
+                    }
+                })
                 .child(rune::icon(glyph, 20.0).color(if active { t.accent } else { t.fg_muted }))
                 .child(text(label).font(type_::COMPACT).color(if active {
                     t.accent

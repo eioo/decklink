@@ -111,7 +111,22 @@ pub fn run() {
                 }
             }),
             ("settings", |s: &mut AppState| {
-                s.screen = app::Screen::Settings
+                s.context = None;
+                s.screen = app::Screen::Settings;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.inspector = None;
+                s.scan = None;
+                s.scan_notice = None;
+                s.settings.steam = Some(app::sample_steam_overview());
+                s.settings.steam_loading = false;
+                s.settings.catalog = Some(app::sample_catalog_status());
+                s.settings.catalog_loading = false;
             }),
         ],
         setup: Some(|s: &mut AppState, waker| s.attach_waker(waker)),

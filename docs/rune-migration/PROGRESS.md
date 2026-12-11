@@ -20,7 +20,7 @@ the phase files.
 | 1 — backend without Tauri | [`01-foundation.md`](01-foundation.md) | Done |
 | 2 — read-only library | [`02-read-only-library.md`](02-read-only-library.md) | In progress |
 | 3 — inspector + artwork | [`03-inspector-artwork.md`](03-inspector-artwork.md) | In progress |
-| 4 — import + settings | [`04-import-settings.md`](04-import-settings.md) | Not started |
+| 4 — import + settings | [`04-import-settings.md`](04-import-settings.md) | In progress |
 | 5 — parity + packaging | [`05-parity-packaging.md`](05-parity-packaging.md) | Not started |
 
 ## Done in the first slice
@@ -49,11 +49,17 @@ the phase files.
 - Virtualized shelf with `El::virtual_grid` and `El::virtual_rows`, one viewport
   of overscan and a cached group list keyed by library revision, query, filter
   and sort; a 500-game headless test keeps the mounted window below 80 cards.
-- `cargo test -p decklink`: 297 passed, 8 ignored.
+- Settings screen at a centered 768px column with Steam target detection,
+  explicit account confirmation, scan-root add/remove through the native folder
+  picker, manual executable setup through the native file picker, Steam catalog
+  status/refresh with byte progress, and read-only diagnostics.
+- The Library empty state opens Settings, and manually added executables remain
+  visible without an approved scan root.
+- `cargo test -p decklink`: 300 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
-- Catalog status in the library header and scan-root management entry point.
+- Catalog status in the library header.
 - Keyboard focus traversal, Escape to leave selection, live regions and reduced
   motion.
 
@@ -78,6 +84,6 @@ image URLs.
 | Date | Commit | Check | Result |
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 297 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector |
+| 2026-12-11 | pending | `cargo test -p decklink` | 300 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, settings |
 

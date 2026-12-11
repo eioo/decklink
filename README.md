@@ -24,6 +24,12 @@
 
 ![DeckLink Library showing fictional sample games, Steam shortcut matches, and bulk import controls](docs/screenshots/library.png)
 
+> [!NOTE]
+> The `rune` branch is a native-Rust migration in progress. The read-only Library,
+> selection, inspector, scan roots, Steam target selection, manual executable setup
+> and Steam catalog status are implemented. Artwork picking, SteamGridDB,
+> import/update review, backups and the discovery report are not ported yet.
+
 ## Features
 
 - **Find your games.** Scan your folders for Windows and Linux games. DeckLink groups executables by installation and suggests titles from the Steam catalog.

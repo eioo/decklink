@@ -12,7 +12,7 @@ JavaScript runtime or Tauri command boundary.
 
 | Path | Owns |
 | --- | --- |
-| [`crates/decklink/src/app/`](../crates/decklink/src/app/) | App state, background requests, scenes, filters, selection and the inspector |
+| [`crates/decklink/src/app/`](../crates/decklink/src/app/) | App state, background requests, scenes, filters, selection, settings and the inspector |
 | [`crates/decklink/src/ui/`](../crates/decklink/src/ui/) | Rune views, shared controls, theme tokens and responsive layout |
 | [`crates/decklink/src/services/`](../crates/decklink/src/services/) | Validated operations shared by the UI and background workers |
 | [`crates/decklink/src/discovery/`](../crates/decklink/src/discovery/) and [`catalog/`](../crates/decklink/src/catalog/) | Scanning, grouping, library state and title matching |

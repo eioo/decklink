@@ -1,25 +1,57 @@
 use rune::{Color, Cursor, El, Tx, el, icon, row, text};
 
-use crate::ui::theme::{CONTROL, RADIUS, Theme, type_};
+use crate::ui::theme::{COMPACT_CONTROL, CONTROL, RADIUS, Theme, type_};
 
 pub enum Variant {
     Primary,
     Secondary,
     Ghost,
+    Danger,
 }
 
 pub fn button(key: &'static str, label: &'static str, variant: Variant, t: &Theme) -> El {
+    button_with_label(key, label, variant, t)
+}
+
+pub fn button_with_label(
+    key: impl Into<String>,
+    label: impl Into<String>,
+    variant: Variant,
+    t: &Theme,
+) -> El {
+    button_sized(key, label, variant, t, CONTROL)
+}
+
+pub fn button_compact(
+    key: impl Into<String>,
+    label: impl Into<String>,
+    variant: Variant,
+    t: &Theme,
+) -> El {
+    button_sized(key, label, variant, t, COMPACT_CONTROL)
+}
+
+fn button_sized(
+    key: impl Into<String>,
+    label: impl Into<String>,
+    variant: Variant,
+    t: &Theme,
+    height: f32,
+) -> El {
     let (fill, fg, hover) = match variant {
         Variant::Primary => (t.accent, t.accent_ink, t.accent_hover),
         Variant::Secondary => (t.raised, t.fg, t.line),
         Variant::Ghost => (Color::TRANSPARENT, t.fg_muted, t.raised),
+        Variant::Danger => (Color::TRANSPARENT, t.danger, t.danger.alpha(0.12)),
     };
+    let key = key.into();
+    let label = label.into();
     el().key(key)
         .role("button")
-        .label(label)
+        .label(label.clone())
         .focusable(true)
         .press_on_return()
-        .h(CONTROL)
+        .h(height)
         .px(14.0)
         .center()
         .radius(RADIUS)
@@ -91,11 +123,11 @@ pub fn nav_button(
         .cursor(Cursor::Pointer)
         .hover_fill(t.hover())
         .on_press(move |s: &mut crate::app::AppState| {
-            s.screen = if key == "nav-settings" {
-                crate::app::Screen::Settings
+            if key == "nav-settings" {
+                s.open_settings();
             } else {
-                crate::app::Screen::Library
-            };
+                s.screen = crate::app::Screen::Library;
+            }
         })
         .child(icon(glyph, 24.0).color(color));
     if active {

@@ -10,6 +10,7 @@ use crate::services::discovery::DiscoveryState;
 use crate::services::discovery::library::{CandidateEdit, LibrarySnapshot};
 use crate::services::discovery::scan::ScanJobView;
 use crate::services::offline_import::OfflineImportState;
+use crate::services::steam::SteamTargetRequest;
 use crate::steam::live::models::SteamLiveStatus;
 use crate::steam::targets::SteamOverview;
 use crate::storage::scan_roots::ScanRoot;
@@ -117,6 +118,21 @@ impl AppContext {
         crate::services::discovery::roots::list_scan_roots(self.clone(), self.state())
     }
 
+    pub fn add_scan_root(self: &Arc<Self>, path: String) -> Result<Vec<ScanRoot>, String> {
+        crate::services::discovery::roots::add_scan_root(self.clone(), self.state(), path)
+    }
+
+    pub fn remove_scan_root(self: &Arc<Self>, id: String) -> Result<Vec<ScanRoot>, String> {
+        crate::services::discovery::roots::remove_scan_root(self.clone(), self.state(), id)
+    }
+
+    pub fn add_manual_executable(
+        self: &Arc<Self>,
+        path: String,
+    ) -> Result<LibrarySnapshot, String> {
+        crate::services::discovery::library::add_manual_executable(self.clone(), self.state(), path)
+    }
+
     pub fn start_scan(self: &Arc<Self>) -> Result<ScanJobView, String> {
         crate::services::discovery::scan::start_scan(self.clone(), self.state(), None)
     }
@@ -139,9 +155,32 @@ impl AppContext {
         crate::services::steam::list_steam_targets(self.clone())
     }
 
+    pub fn set_steam_target(
+        self: &Arc<Self>,
+        installation_id: String,
+        account_id: String,
+    ) -> Result<SteamOverview, String> {
+        crate::services::steam::set_steam_target(
+            self.clone(),
+            SteamTargetRequest {
+                installation_id,
+                account_id,
+            },
+        )
+    }
+
     pub fn catalog_status(self: &Arc<Self>) -> crate::catalog::CatalogStatus {
         self.runtime
             .block_on(crate::services::catalog::steam_catalog_status(self.clone()))
+    }
+
+    pub fn refresh_catalog(self: &Arc<Self>) -> Result<crate::catalog::CatalogStatus, String> {
+        self.runtime
+            .block_on(crate::services::catalog::steam_catalog_refresh(
+                self.clone(),
+                self.state(),
+                true,
+            ))
     }
 
     /// Saved artwork URLs for library covers. Only validated portrait choices are used;

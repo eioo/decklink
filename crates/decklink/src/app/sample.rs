@@ -1,7 +1,11 @@
 //! Deterministic states for headless snapshots and UI tests.
 
+use crate::catalog::CatalogStatus;
 use crate::services::discovery::library::LibrarySnapshot;
 use crate::steam::live::models::SteamLiveStatus;
+use crate::steam::targets::{
+    SteamAccount, SteamFlavor, SteamInstallation, SteamOverview, SteamTargetSelection,
+};
 use crate::storage::scan_roots::ScanRoot;
 
 pub fn sample_roots() -> Vec<ScanRoot> {
@@ -112,5 +116,49 @@ pub fn sample_steam_status() -> SteamLiveStatus {
         capabilities: None,
         warnings: Vec::new(),
         message: "Steam is closed. Offline imports are available.".to_owned(),
+    }
+}
+
+pub fn sample_steam_overview() -> SteamOverview {
+    SteamOverview {
+        installations: vec![SteamInstallation {
+            id: "/home/player/.steam/steam".to_owned(),
+            path: "/home/player/.steam/steam".to_owned(),
+            flavor: SteamFlavor::Native,
+            accounts: vec![
+                SteamAccount {
+                    id: "123456789".to_owned(),
+                    label: "Player One".to_owned(),
+                    shortcut_count: Some(12),
+                    read_error: None,
+                },
+                SteamAccount {
+                    id: "987654321".to_owned(),
+                    label: "Player Two".to_owned(),
+                    shortcut_count: Some(3),
+                    read_error: None,
+                },
+            ],
+        }],
+        selected: Some(SteamTargetSelection {
+            installation_id: "/home/player/.steam/steam".to_owned(),
+            account_id: "123456789".to_owned(),
+            label: "Player One".to_owned(),
+        }),
+        warnings: Vec::new(),
+    }
+}
+
+pub fn sample_catalog_status() -> CatalogStatus {
+    CatalogStatus {
+        ready: true,
+        count: 117_213,
+        hash: None,
+        checked_at: Some("2026-12-11T09:30:00Z".to_owned()),
+        refreshing: false,
+        phase: "ready",
+        downloaded_bytes: 0,
+        total_bytes: None,
+        last_error: None,
     }
 }
