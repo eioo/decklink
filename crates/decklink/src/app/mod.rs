@@ -1,7 +1,7 @@
 pub(crate) mod library_view;
 mod sample;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use rune::{Cx, El, Latest, TextEdit, col, row};
@@ -10,7 +10,7 @@ use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
 };
 pub use self::sample::{sample_library, sample_roots, sample_steam_status};
-use crate::services::context::{AppContext, AppPaths};
+use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;
 use crate::services::discovery::scan::{ScanJobState, ScanJobView};
 use crate::steam::live::models::SteamLiveStatus;
@@ -44,6 +44,9 @@ pub struct AppState {
     steam_load: Latest<Result<SteamLiveStatus, String>>,
 
     pub query: TextEdit,
+    pub artwork: HashMap<String, rune::Image>,
+    image_cache: Option<rune::ImageCache>,
+    artwork_load: Latest<ArtworkBatch>,
     pub view: LibraryViewPreferences,
     pub selection_mode: bool,
     pub selected: HashSet<String>,
@@ -78,6 +81,9 @@ impl Default for AppState {
             steam_error: None,
             steam_load: Latest::default(),
             query: TextEdit::default(),
+            artwork: HashMap::new(),
+            image_cache: None,
+            artwork_load: Latest::default(),
             view,
             selection_mode: false,
             selected: HashSet::new(),
@@ -93,7 +99,9 @@ impl AppState {
     pub fn attach_waker(&mut self, waker: rune::Waker) {
         self.library_load.set_waker(waker.clone());
         self.roots_load.set_waker(waker.clone());
-        self.steam_load.set_waker(waker);
+        self.steam_load.set_waker(waker.clone());
+        self.artwork_load.set_waker(waker.clone());
+        self.image_cache = Some(rune::ImageCache::new(waker));
     }
 
     pub fn begin_startup(&mut self) {
@@ -104,7 +112,16 @@ impl AppState {
         self.library_loading = true;
         self.library_load.request(ctx.clone(), |ctx| ctx.library());
         self.roots_load.request(ctx.clone(), |ctx| ctx.scan_roots());
-        self.steam_load.request(ctx, |ctx| ctx.steam_live_status());
+        self.steam_load
+            .request(ctx.clone(), |ctx| ctx.steam_live_status());
+        match ctx.saved_artwork_urls() {
+            Ok(urls) if !urls.is_empty() => {
+                self.artwork_load
+                    .request((ctx, urls), |(ctx, urls)| ctx.fetch_artwork(urls));
+            }
+            Ok(_) => {}
+            Err(error) => self.library_error = Some(error),
+        }
     }
 
     pub fn poll(&mut self, now: f64, tx: &mut rune::Tx) -> bool {
@@ -140,6 +157,20 @@ impl AppState {
                     self.steam_error = None;
                 }
                 Err(error) => self.steam_error = Some(error),
+            }
+            changed = true;
+        }
+
+        if let Some(results) = self.artwork_load.take() {
+            if let Some(cache) = &self.image_cache {
+                for (candidate_id, result) in results {
+                    let Ok(bytes) = result else { continue };
+                    if self.artwork.len() >= 256 {
+                        self.artwork.clear();
+                    }
+                    let image = cache.load_scaled(bytes, 320.0, 2.0);
+                    self.artwork.insert(candidate_id, image);
+                }
             }
             changed = true;
         }
@@ -226,6 +257,10 @@ impl AppState {
         };
         let _ = ctx.cancel_scan(job_id);
         self.scan_notice = Some("Cancelling scan".to_owned());
+    }
+
+    pub fn artwork_for(&self, candidate_id: &str) -> Option<&rune::Image> {
+        self.artwork.get(candidate_id)
     }
 
     pub fn groups(&self) -> Vec<LibraryGroup> {

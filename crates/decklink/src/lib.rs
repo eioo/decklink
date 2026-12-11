@@ -66,6 +66,31 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("artwork", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                let ids: Vec<String> = library
+                    .candidates
+                    .iter()
+                    .take(5)
+                    .map(|candidate| candidate.id.clone())
+                    .collect();
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.scan = None;
+                s.scan_notice = None;
+                let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
+                let image =
+                    cache.load(&include_bytes!("../../../assets/symbols/orbit-original.svg")[..]);
+                for id in ids {
+                    s.artwork.insert(id, image.clone());
+                }
+            }),
             ("settings", |s: &mut AppState| {
                 s.screen = app::Screen::Settings
             }),

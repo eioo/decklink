@@ -1,4 +1,4 @@
-use rune::{Color, Cursor, El, col, icon, row, spacer, text};
+use rune::{Color, Cursor, El, SurfaceFit, col, el, icon, row, spacer, text};
 
 use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
@@ -33,38 +33,58 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
     let (status_color, status) = status(target, t);
     let target_id = target.id.clone();
 
-    let mut cover = col()
+    let image = s.artwork_for(&target.id);
+    let mut content = col()
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h_full()
+        .padding(14.0)
+        .gap(6.0);
+    if s.selection_mode {
+        content = content.child(
+            row()
+                .w_full()
+                .center_y()
+                .child(selection_box(selected, selectable, t)),
+        );
+    }
+    content = content.child(spacer());
+    if image.is_none() {
+        content = content
+            .child(text("DECKLINK").font(type_::LABEL).color(t.fg_faint))
+            .child(
+                text(group.title.clone())
+                    .font(type_::TITLE)
+                    .color(t.fg)
+                    .wrap()
+                    .max_lines(4),
+            );
+    }
+
+    let mut cover = el()
         .w_full()
         .aspect_ratio(2.0 / 3.0)
         .radius(RADIUS_CARD)
         .clip_rounded(RADIUS_CARD)
-        .border(
-            if selected { 2.0 } else { 1.0 },
-            if selected { t.accent } else { t.line_subtle },
-        )
-        .fill(tone)
-        .padding(14.0)
-        .gap(6.0);
-    cover = if s.selection_mode {
-        cover.justify_between().child(
-            row()
+        .fill(tone);
+    if let Some(image) = image {
+        cover = cover.child(
+            el().absolute(0.0, 0.0)
                 .w_full()
-                .center_y()
-                .child(selection_box(selected, selectable, t))
-                .child(spacer()),
-        )
-    } else {
-        cover.justify_end()
-    };
-    cover = cover
-        .child(text("DECKLINK").font(type_::LABEL).color(t.fg_faint))
-        .child(
-            text(group.title.clone())
-                .font(type_::TITLE)
-                .color(t.fg)
-                .wrap()
-                .max_lines(4),
+                .h_full()
+                .pixels_fit(image.pixels(), SurfaceFit::Fill),
         );
+    }
+    cover = cover.child(content).child(
+        el().absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .radius(RADIUS_CARD)
+            .border(
+                if selected { 2.0 } else { 1.0 },
+                if selected { t.accent } else { t.line_subtle },
+            ),
+    );
 
     let mut card = col()
         .key(format!("game-{}", group.id))
@@ -129,13 +149,7 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
             Color::TRANSPARENT
         })
         .hover_fill(t.raised)
-        .child(
-            rune::el()
-                .size(36.0, 48.0)
-                .radius(4.0)
-                .clip_rounded(4.0)
-                .fill(tone),
-        )
+        .child(thumbnail(s, &target.id, tone))
         .child(
             col()
                 .grow(1.0)
@@ -172,6 +186,22 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
             .on_press(move |s: &mut AppState| s.toggle_selection(&target_id));
     }
     item
+}
+
+fn thumbnail(s: &AppState, candidate_id: &str, tone: Color) -> El {
+    let mut thumb = el()
+        .size(36.0, 48.0)
+        .radius(4.0)
+        .clip_rounded(4.0)
+        .fill(tone);
+    if let Some(image) = s.artwork_for(candidate_id) {
+        thumb = thumb.child(
+            el().w_full()
+                .h_full()
+                .pixels_fit(image.pixels(), SurfaceFit::Fill),
+        );
+    }
+    thumb
 }
 
 fn selection_box(selected: bool, selectable: bool, t: &Theme) -> El {

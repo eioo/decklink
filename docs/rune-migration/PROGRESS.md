@@ -41,11 +41,12 @@ the phase files.
   normal / large density, persisted view preferences.
 - Selection mode with 28px card checkboxes, accent outlines, keyboard activation
   and a 64px selection footer.
-- `cargo test -p decklink`: 293 passed, 8 ignored.
+- Saved-artwork covers: validated URLs, no redirects, 20s timeout, 8 MiB cap,
+  four concurrent fetches, 256-image bound, decoded through Rune `ImageCache`.
+- `cargo test -p decklink`: 294 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
-- Real artwork loading through the bounded image service.
 - Catalog status in the library header and scan-root management entry point.
 - Keyboard focus traversal, Escape to leave selection, live regions and reduced
   motion.
@@ -58,7 +59,8 @@ the phase files.
       `decklink-core` only when navigation demands it.
 - [ ] rune-kit reuse confirmed.
 - [ ] Linux window chrome approach confirmed on hardware.
-- [ ] Artwork cache strategy confirmed.
+- [x] Artwork cache strategy confirmed: app-side fetch and decode, validated
+      saved URLs only, no redirects, bounded bytes and image count.
 
 ## Current blockers
 
@@ -70,6 +72,6 @@ image URLs.
 | Date | Commit | Check | Result |
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 293 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection |
+| 2026-12-11 | pending | `cargo test -p decklink` | 294 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers |
 

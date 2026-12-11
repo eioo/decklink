@@ -3,6 +3,7 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::artwork::model::ArtworkCategory;
 use crate::catalog::CatalogState;
 use crate::services::artwork::ArtworkState;
 use crate::services::discovery::DiscoveryState;
@@ -14,6 +15,8 @@ use crate::steam::targets::SteamOverview;
 use crate::storage::scan_roots::ScanRoot;
 
 pub const APP_ID: &str = "com.eioo.decklink";
+
+pub type ArtworkBatch = Vec<(String, Result<Vec<u8>, String>)>;
 
 /// Filesystem roots the old desktop shell asked its host for. Resolving them once keeps
 /// existing user data: Tauri used `<config>/<identifier>`, `<data>/<identifier>` and
@@ -69,6 +72,7 @@ pub struct AppContext {
     pub catalog: CatalogState,
     pub offline_import: OfflineImportState,
     runtime: tokio::runtime::Runtime,
+    http: reqwest::Client,
 }
 
 impl AppContext {
@@ -77,6 +81,12 @@ impl AppContext {
             .enable_all()
             .build()
             .map_err(|error| format!("Could not start the background runtime: {error}"))?;
+        let http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .user_agent("DeckLink")
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|error| format!("Could not start the artwork client: {error}"))?;
         Ok(Self {
             paths,
             discovery: DiscoveryState::default(),
@@ -84,6 +94,7 @@ impl AppContext {
             catalog: CatalogState::default(),
             offline_import: OfflineImportState::default(),
             runtime,
+            http,
         })
     }
 
@@ -124,6 +135,77 @@ impl AppContext {
     pub fn catalog_status(self: &Arc<Self>) -> crate::catalog::CatalogStatus {
         self.runtime
             .block_on(crate::services::catalog::steam_catalog_status(self.clone()))
+    }
+
+    /// Saved artwork URLs for library covers. Only validated portrait choices are used;
+    /// a saved candidate without a portrait falls back to its first valid choice.
+    pub fn saved_artwork_urls(self: &Arc<Self>) -> Result<Vec<(String, String)>, String> {
+        let saved = crate::services::artwork::load_saved_artwork(self, &self.artwork)?;
+        let mut urls = Vec::new();
+        for entry in saved {
+            crate::artwork::model::validate_candidate_artwork(&entry)?;
+            let choice = entry
+                .choices
+                .iter()
+                .find(|choice| choice.category == ArtworkCategory::Portrait)
+                .or_else(|| entry.choices.first());
+            if let Some(choice) = choice {
+                urls.push((entry.candidate_id, choice.asset.url.clone()));
+            }
+        }
+        Ok(urls)
+    }
+
+    pub fn fetch_artwork(self: &Arc<Self>, urls: Vec<(String, String)>) -> ArtworkBatch {
+        use futures_util::StreamExt;
+
+        const MAX_BYTES: usize = 8 * 1024 * 1024;
+        let client = self.http.clone();
+        self.runtime.block_on(async move {
+            futures_util::stream::iter(urls.into_iter().map(|(candidate_id, url)| {
+                let client = client.clone();
+                async move {
+                    let result = async {
+                        let response = client
+                            .get(&url)
+                            .send()
+                            .await
+                            .map_err(|error| format!("Artwork request failed: {error}"))?;
+                        if !response.status().is_success() {
+                            return Err(format!(
+                                "Artwork request returned HTTP {}.",
+                                response.status()
+                            ));
+                        }
+                        if response
+                            .content_length()
+                            .is_some_and(|length| length > MAX_BYTES as u64)
+                        {
+                            return Err("Artwork image is too large.".to_owned());
+                        }
+                        let mut bytes = Vec::new();
+                        let mut stream = response.bytes_stream();
+                        while let Some(chunk) = stream.next().await {
+                            let chunk = chunk
+                                .map_err(|error| format!("Could not read artwork: {error}"))?;
+                            if bytes.len() + chunk.len() > MAX_BYTES {
+                                return Err("Artwork image is too large.".to_owned());
+                            }
+                            bytes.extend_from_slice(&chunk);
+                        }
+                        if bytes.is_empty() {
+                            return Err("Artwork image was empty.".to_owned());
+                        }
+                        Ok(bytes)
+                    }
+                    .await;
+                    (candidate_id, result)
+                }
+            }))
+            .buffer_unordered(4)
+            .collect()
+            .await
+        })
     }
 }
 
@@ -195,3 +277,50 @@ impl<T> Clone for State<'_, T> {
 }
 
 impl<T> Copy for State<'_, T> {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn context() -> (tempfile::TempDir, Arc<AppContext>) {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let paths = AppPaths {
+            config: temp.path().join("config"),
+            data: temp.path().join("data"),
+            cache: temp.path().join("cache"),
+        };
+        (temp, Arc::new(AppContext::new(paths).expect("context")))
+    }
+
+    #[test]
+    fn fetches_artwork_bytes_and_reports_http_errors() {
+        let runtime = tokio::runtime::Runtime::new().expect("mock runtime");
+        let server = runtime.block_on(MockServer::start());
+        runtime.block_on(
+            Mock::given(method("GET"))
+                .and(path("/cover.png"))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![1, 2, 3]))
+                .mount(&server),
+        );
+        runtime.block_on(
+            Mock::given(method("GET"))
+                .and(path("/missing.png"))
+                .respond_with(ResponseTemplate::new(404))
+                .mount(&server),
+        );
+
+        let (_temp, context) = context();
+        let results = context.fetch_artwork(vec![
+            ("ok".to_owned(), format!("{}/cover.png", server.uri())),
+            (
+                "missing".to_owned(),
+                format!("{}/missing.png", server.uri()),
+            ),
+        ]);
+        let results: std::collections::HashMap<_, _> = results.into_iter().collect();
+        assert_eq!(results["ok"].as_ref().unwrap(), &[1, 2, 3]);
+        assert!(results["missing"].is_err());
+    }
+}
