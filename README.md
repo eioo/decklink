@@ -56,16 +56,22 @@ Sign in to the account you selected in DeckLink. Open **Review import** or **Rev
 
 ## Building from source
 
-Install the prerequisites in the [development guide](docs/DEVELOPMENT.md), then run:
+Install the Linux prerequisites in the [development guide](docs/DEVELOPMENT.md), then run:
 
 ```sh
 git clone https://github.com/eioo/decklink.git
 cd decklink
-bun install --frozen-lockfile
-bun tauri dev
+cargo run -p decklink
 ```
 
-To build an AppImage, run `bun tauri build --bundles appimage`.
+To check the UI without scanning your real game folders:
+
+```sh
+cargo run -p decklink -- --scene library
+```
+
+Release AppImages are built by
+[the release workflow](.github/workflows/release-appimage.yml).
 
 ## Credits and license
 

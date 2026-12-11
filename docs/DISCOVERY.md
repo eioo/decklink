@@ -9,7 +9,7 @@ DeckLink scans user-approved folders and removable media without running any fil
 3. Group targets by installation using layout, wrapper and engine evidence. Match Unity executable stems to `_Data` directories, for example, and retain Unreal bootstraps alongside shipping binaries when both are plausible. Treat crash reporters, installers and runtimes as auxiliary; don't globally exclude common folders such as `bin`.
 4. Rank a suggested target and keep alternatives. The Library shows one card per installation. User-confirmed selections and edits survive rescans; unavailable media does not remove Steam shortcuts.
 
-The scan and grouping implementation lives in [`src-tauri/src/discovery/`](../src-tauri/src/discovery/). Check its rules and tests before changing heuristics. A high score is a recommendation, not proof the game launches.
+The scan and grouping implementation lives in [`crates/decklink/src/discovery/`](../crates/decklink/src/discovery/). Check its rules and tests before changing heuristics. A high score is a recommendation, not proof the game launches.
 
 ## Identity and duplicates
 
@@ -19,4 +19,4 @@ The scan and grouping implementation lives in [`src-tauri/src/discovery/`](../sr
 
 ## Regression fixtures
 
-Use the [synthetic metadata fixtures](../src-tauri/tests/fixtures/discovery/metadata/README.md) for parsing and the [synthetic layout fixtures](../src-tauri/tests/fixtures/discovery/synthetic/README.md) for grouping and ranking. Build fixtures from invented titles and layouts, never from a personal games directory.
+Use the [synthetic metadata fixtures](../crates/decklink/tests/fixtures/discovery/metadata/README.md) for parsing and the [synthetic layout fixtures](../crates/decklink/tests/fixtures/discovery/synthetic/README.md) for grouping and ranking. Build fixtures from invented titles and layouts, never from a personal games directory.
