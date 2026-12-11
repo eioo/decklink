@@ -37,16 +37,18 @@ the phase files.
 - Library reads the real cached/merged snapshot, approved roots and live Steam
   status; startup scan runs and progress polls from `AppSpec::poll`.
 - Search, empty/loading/error states, fallback covers and 5/4-column grid.
-- `cargo test -p decklink`: 289 passed, 8 ignored.
+- Installation grouping, title/status sorting, status filters, list mode, compact /
+  normal / large density, persisted view preferences.
+- Selection mode with 28px card checkboxes, accent outlines, keyboard activation
+  and a 64px selection footer.
+- `cargo test -p decklink`: 293 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
-- Sort, status/artwork filters, density, grid/list switch and saved preferences.
-- Selection mode, shift-range select, 64px selection footer and batch actions.
 - Real artwork loading through the bounded image service.
-- Keyboard traversal, focus rings, empty/error live regions and reduced motion.
 - Catalog status in the library header and scan-root management entry point.
-- Narrow-layout check with the full toolbar cluster.
+- Keyboard focus traversal, Escape to leave selection, live regions and reduced
+  motion.
 
 ## Decisions
 
@@ -68,6 +70,6 @@ image URLs.
 | Date | Commit | Check | Result |
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 289 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers |
+| 2026-12-11 | pending | `cargo test -p decklink` | 293 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection |
 

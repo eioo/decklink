@@ -1,32 +1,39 @@
-use rune::{El, ScrollSpec, col, el, row, text, text_input};
+use rune::{El, ScrollSpec, col, row, text};
 
+use self::card::{grid, list};
 use crate::app::AppState;
-use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
+use crate::discovery::candidate::CandidateStatus;
 use crate::ui::components::{Variant, button, status_dot};
-use crate::ui::theme::{CONTROL, RADIUS, RADIUS_CARD, Theme, type_};
+use crate::ui::theme::{Theme, type_};
 
-pub fn view(s: &AppState, t: &Theme) -> El {
-    let candidates = s.filtered_candidates();
-    let total = s
-        .library
-        .as_ref()
-        .map_or(0, |library| library.candidates.len());
+mod card;
+mod footer;
+mod toolbar;
+
+pub fn view(s: &AppState, t: &Theme, narrow: bool) -> El {
+    let groups = s.groups();
+    let total = s.total_group_count();
     let roots = s.roots.as_ref().map_or(0, Vec::len);
     let scanning = s.scan.is_some();
 
-    col()
+    let mut screen = col()
         .key("library-screen")
         .w_full()
         .h_full()
-        .padding(24.0)
-        .gap(16.0)
+        .padding(if narrow { 16.0 } else { 24.0 })
+        .gap(if narrow { 12.0 } else { 16.0 })
         .child(header(s, t, total, roots, scanning))
         .child(status_rail(s, t))
-        .child(toolbar(s, t, candidates.len(), scanning))
-        .child(body(s, t, candidates))
+        .child(toolbar::view(s, t, narrow, groups.len(), scanning))
+        .child(body(s, t, &groups, total, roots));
+
+    if s.selection_mode {
+        screen = screen.child(footer::view(s, t));
+    }
+    screen
 }
 
-fn header(_s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -> El {
+fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -> El {
     let count = match total {
         1 => "1 game".to_owned(),
         count => format!("{count} games"),
@@ -35,8 +42,25 @@ fn header(_s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) 
         1 => "1 scan folder".to_owned(),
         count => format!("{count} scan folders"),
     };
+    let selectable = s.library.as_ref().is_some_and(|library| {
+        library
+            .candidates
+            .iter()
+            .any(|candidate| candidate.status == CandidateStatus::Discovered)
+    });
 
     let mut actions = row().gap(8.0).center_y();
+    if selectable || s.selection_mode {
+        let (key, label) = if s.selection_mode {
+            ("exit-selection", "Exit selection")
+        } else {
+            ("select-games", "Select games")
+        };
+        actions = actions.child(
+            button(key, label, Variant::Secondary, t)
+                .on_press(|s: &mut AppState| s.toggle_selection_mode()),
+        );
+    }
     if scanning {
         actions = actions.child(
             button("cancel-scan", "Cancel scan", Variant::Secondary, t)
@@ -116,52 +140,13 @@ fn status_rail(s: &AppState, t: &Theme) -> El {
         )
 }
 
-fn toolbar(s: &AppState, t: &Theme, shown: usize, scanning: bool) -> El {
-    let search = row()
-        .key("search-wrap")
-        .h(CONTROL)
-        .grow(1.0)
-        .max_w(320.0)
-        .min_w(160.0)
-        .px(12.0)
-        .center_y()
-        .radius(RADIUS)
-        .fill(t.sunken)
-        .border(1.0, t.line)
-        .child(
-            text_input(&s.query, type_::BODY)
-                .key("library-search")
-                .label("Search games")
-                .grow(1.0)
-                .placeholder("Search games", t.fg_faint)
-                .on_edit(|s: &mut AppState| &mut s.query),
-        );
-
-    let mut bar = row()
-        .w_full()
-        .gap(12.0)
-        .center_y()
-        .flex_wrap()
-        .child(search);
-    bar = bar.child(button("filter-status", "All games", Variant::Secondary, t).opacity(0.75));
-    bar = bar.child(button("sort", "Title", Variant::Secondary, t).opacity(0.75));
-    if scanning {
-        bar = bar.child(text("Scanning").font(type_::METADATA).color(t.accent));
-    }
-    bar.child(
-        text(format!("{shown} shown"))
-            .font(type_::METADATA)
-            .color(t.fg_faint),
-    )
-}
-
-fn body(s: &AppState, t: &Theme, candidates: Vec<&ScanCandidate>) -> El {
-    let roots = s.roots.as_ref().map(Vec::len).unwrap_or(0);
-    let total = s
-        .library
-        .as_ref()
-        .map_or(0, |library| library.candidates.len());
-
+fn body(
+    s: &AppState,
+    t: &Theme,
+    groups: &[crate::app::library_view::LibraryGroup],
+    total: usize,
+    roots: usize,
+) -> El {
     if let Some(error) = &s.startup_error {
         return error_state(t, "DeckLink could not start", error);
     }
@@ -184,114 +169,52 @@ fn body(s: &AppState, t: &Theme, candidates: Vec<&ScanCandidate>) -> El {
             "0",
         );
     }
-    if candidates.is_empty() {
+    if groups.is_empty() {
         return empty_state(
             t,
-            "No games match your search",
-            "Clear the search field to see the whole library.",
+            "No games match your filters",
+            "Clear the search or choose another filter.",
             "?",
         );
     }
 
-    let cards: Vec<El> = candidates
-        .into_iter()
-        .map(|candidate| card(candidate, t))
-        .collect();
+    let content = match s.view_mode() {
+        crate::app::library_view::LibraryView::Grid => grid(s, t, groups),
+        crate::app::library_view::LibraryView::List => list(s, t, groups),
+    };
     col()
         .key("library-shelf")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .scroll(ScrollSpec::default())
-        .child(
-            el().key("library-grid")
-                .w_full()
-                .auto_fill_columns(196.0)
-                .gaps(20.0, 16.0)
-                .children(cards),
-        )
-}
-
-fn card(candidate: &ScanCandidate, t: &Theme) -> El {
-    let tone = cover_tone(&candidate.title, t);
-    let (tone_color, status) = match candidate.status {
-        CandidateStatus::Discovered => (t.fg_faint, "Not imported"),
-        CandidateStatus::InSteam => (t.success, "In Steam"),
-        CandidateStatus::Conflict => (t.warning, "Steam name conflict"),
-        CandidateStatus::Unavailable => (t.danger, "Executable unavailable"),
-    };
-    col()
-        .key(format!("game-{}", candidate.id))
-        .role("group")
-        .label(candidate.title.clone())
-        .w_full()
-        .h_fit()
-        .gap(8.0)
-        .child(
-            col()
-                .w_full()
-                .aspect_ratio(2.0 / 3.0)
-                .radius(RADIUS_CARD)
-                .clip_rounded(RADIUS_CARD)
-                .border(1.0, t.line_subtle)
-                .fill(tone)
-                .padding(14.0)
-                .justify_end()
-                .gap(6.0)
-                .child(text("DECKLINK").font(type_::LABEL).color(t.fg_faint))
-                .child(
-                    text(candidate.title.clone())
-                        .font(type_::TITLE)
-                        .color(t.fg)
-                        .wrap()
-                        .max_lines(4),
-                ),
-        )
-        .child(
-            text(candidate.title.clone())
-                .font(type_::CARD)
-                .color(t.fg)
-                .max_lines(2)
-                .wrap_anywhere(),
-        )
-        .child(
-            row()
-                .gap(6.0)
-                .center_y()
-                .child(status_dot(tone_color))
-                .child(text(status).font(type_::METADATA).color(tone_color)),
-        )
-}
-
-fn cover_tone(title: &str, t: &Theme) -> rune::Color {
-    let hash = title.as_bytes().iter().fold(0u32, |acc, byte| {
-        acc.wrapping_mul(31).wrapping_add(u32::from(*byte))
-    });
-    t.cover[(hash as usize) % t.cover.len()]
+        .child(content)
 }
 
 fn skeleton(t: &Theme) -> El {
-    let cards: Vec<El> = (0..10)
-        .map(|index| {
-            el().key(format!("skeleton-{index}"))
-                .w_full()
-                .aspect_ratio(2.0 / 3.0)
-                .radius(RADIUS_CARD)
-                .fill(t.raised)
-        })
-        .collect();
+    let cards: Vec<El> = (0..10).map(|index| el_card_skeleton(index, t)).collect();
     col()
         .key("library-skeleton")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .child(
-            el().key("library-skeleton-grid")
+            rune::el()
+                .key("library-skeleton-grid")
                 .w_full()
                 .auto_fill_columns(196.0)
                 .gaps(20.0, 16.0)
                 .children(cards),
         )
+}
+
+fn el_card_skeleton(index: usize, t: &Theme) -> El {
+    rune::el()
+        .key(format!("skeleton-{index}"))
+        .w_full()
+        .aspect_ratio(2.0 / 3.0)
+        .radius(crate::ui::theme::RADIUS_CARD)
+        .fill(t.raised)
 }
 
 fn empty_state(t: &Theme, title: &str, detail: &str, glyph: &str) -> El {
@@ -303,7 +226,8 @@ fn empty_state(t: &Theme, title: &str, detail: &str, glyph: &str) -> El {
         .center()
         .gap(12.0)
         .child(
-            el().size(44.0, 44.0)
+            rune::el()
+                .size(44.0, 44.0)
                 .center()
                 .radius(8.0)
                 .fill(t.raised)

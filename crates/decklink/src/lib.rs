@@ -26,6 +26,43 @@ pub fn run() {
                 s.roots = Some(app::sample_roots());
                 s.steam = Some(app::sample_steam_status());
                 s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.scan = None;
+                s.scan_notice = None;
+            }),
+            ("selection", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                s.selected = library
+                    .candidates
+                    .iter()
+                    .filter(|candidate| {
+                        candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+                    })
+                    .take(2)
+                    .map(|candidate| candidate.id.clone())
+                    .collect();
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = true;
+                s.scan = None;
+                s.scan_notice = None;
+            }),
+            ("list", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.view.view = app::library_view::LibraryView::List;
+                s.selection_mode = false;
+                s.selected.clear();
                 s.scan = None;
                 s.scan_notice = None;
             }),

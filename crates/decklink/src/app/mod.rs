@@ -1,7 +1,15 @@
+pub(crate) mod library_view;
+mod sample;
+
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use rune::{Cx, El, Latest, TextEdit, col, row};
 
+use self::library_view::{
+    LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
+};
+pub use self::sample::{sample_library, sample_roots, sample_steam_status};
 use crate::services::context::{AppContext, AppPaths};
 use crate::services::discovery::library::LibrarySnapshot;
 use crate::services::discovery::scan::{ScanJobState, ScanJobView};
@@ -36,6 +44,9 @@ pub struct AppState {
     steam_load: Latest<Result<SteamLiveStatus, String>>,
 
     pub query: TextEdit,
+    pub view: LibraryViewPreferences,
+    pub selection_mode: bool,
+    pub selected: HashSet<String>,
     pub scan: Option<ScanJobView>,
     pub scan_notice: Option<String>,
     last_scan_poll: f64,
@@ -48,6 +59,10 @@ impl Default for AppState {
             Ok(context) => (Some(Arc::new(context)), None),
             Err(error) => (None, Some(error)),
         };
+        let view = context
+            .as_ref()
+            .map(|context| LibraryViewPreferences::load(&context.paths.config))
+            .unwrap_or_default();
         Self {
             screen: Screen::Library,
             context,
@@ -63,6 +78,9 @@ impl Default for AppState {
             steam_error: None,
             steam_load: Latest::default(),
             query: TextEdit::default(),
+            view,
+            selection_mode: false,
+            selected: HashSet::new(),
             scan: None,
             scan_notice: None,
             last_scan_poll: 0.0,
@@ -210,135 +228,103 @@ impl AppState {
         self.scan_notice = Some("Cancelling scan".to_owned());
     }
 
-    pub fn search_text(&self) -> String {
-        self.query.text.clone()
-    }
-
-    pub fn filtered_candidates(&self) -> Vec<&crate::discovery::candidate::ScanCandidate> {
+    pub fn groups(&self) -> Vec<LibraryGroup> {
         let Some(library) = &self.library else {
             return Vec::new();
         };
-        let needle = self.query.text.trim().to_lowercase();
-        library
-            .candidates
-            .iter()
-            .filter(|candidate| {
-                needle.is_empty()
-                    || candidate.title.to_lowercase().contains(&needle)
-                    || candidate.executable.to_lowercase().contains(&needle)
+        library_view::groups(library, self.view, &self.query.text)
+    }
+
+    pub fn total_group_count(&self) -> usize {
+        let Some(library) = &self.library else {
+            return 0;
+        };
+        let all = LibraryViewPreferences {
+            filter: LibraryFilter::All,
+            sort: LibrarySort::TitleAsc,
+            ..self.view
+        };
+        library_view::groups(library, all, "").len()
+    }
+
+    pub fn set_filter(&mut self, filter: LibraryFilter) {
+        if self.view.filter != filter {
+            self.view.filter = filter;
+            self.save_view();
+        }
+    }
+
+    pub fn cycle_sort(&mut self) {
+        self.view.sort = self.view.sort.next();
+        self.save_view();
+    }
+
+    pub fn toggle_view(&mut self) {
+        self.view.view = match self.view.view {
+            LibraryView::Grid => LibraryView::List,
+            LibraryView::List => LibraryView::Grid,
+        };
+        self.save_view();
+    }
+
+    pub fn cycle_density(&mut self) {
+        self.view.density = self.view.density.next();
+        self.save_view();
+    }
+
+    fn save_view(&self) {
+        if let Some(context) = &self.context {
+            let _ = self.view.save(&context.paths.config);
+        }
+    }
+
+    pub fn toggle_selection_mode(&mut self) {
+        self.selection_mode = !self.selection_mode;
+        if !self.selection_mode {
+            self.selected.clear();
+        }
+    }
+
+    pub fn toggle_selection(&mut self, id: &str) {
+        if !self.selection_mode {
+            return;
+        }
+        let selectable = self.library.as_ref().is_some_and(|library| {
+            library.candidates.iter().any(|candidate| {
+                candidate.id == id
+                    && candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
             })
-            .collect()
+        });
+        if !selectable {
+            return;
+        }
+        if !self.selected.insert(id.to_owned()) {
+            self.selected.remove(id);
+        }
     }
-}
 
-pub fn sample_roots() -> Vec<ScanRoot> {
-    ["/home/player/Games", "/home/player/Library"]
-        .into_iter()
-        .map(|path| ScanRoot {
-            id: path.to_owned(),
-            path: path.to_owned(),
-        })
-        .collect()
-}
-
-pub fn sample_library() -> LibrarySnapshot {
-    use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
-    use crate::discovery::executable::ExecutableKind;
-    use crate::discovery::metadata::ExecutableMetadata;
-    use crate::discovery::model::{Confidence, Engine, ExecutableRole};
-    use crate::services::discovery::library::{LibrarySnapshot, LibraryTarget};
-
-    const TITLES: [(&str, CandidateStatus, Engine); 12] = [
-        ("Hollow Knight", CandidateStatus::InSteam, Engine::Unity),
-        ("Celeste", CandidateStatus::Discovered, Engine::Native),
-        ("Hades", CandidateStatus::InSteam, Engine::Unity),
-        ("Outer Wilds", CandidateStatus::Discovered, Engine::Unreal),
-        ("Signalis", CandidateStatus::Conflict, Engine::Unity),
-        ("Tunic", CandidateStatus::Discovered, Engine::Unity),
-        ("Animal Well", CandidateStatus::Discovered, Engine::Native),
-        ("Dredge", CandidateStatus::InSteam, Engine::Unity),
-        ("Cocoon", CandidateStatus::Discovered, Engine::Unreal),
-        ("Inscryption", CandidateStatus::Unavailable, Engine::Unity),
-        ("Pentiment", CandidateStatus::Discovered, Engine::Unity),
-        (
-            "Chants of Sennaar",
-            CandidateStatus::Discovered,
-            Engine::Unity,
-        ),
-    ];
-
-    let candidates = TITLES
-        .into_iter()
-        .enumerate()
-        .map(|(index, (title, status, engine))| {
-            let slug = title.to_lowercase().replace(' ', "-");
-            let root = if index % 2 == 0 {
-                "/home/player/Games"
-            } else {
-                "/home/player/Library"
-            };
-            ScanCandidate {
-                id: format!("{root}/{slug}/{slug}.exe"),
-                root_id: root.to_owned(),
-                installation_id: format!("{root}/{slug}"),
-                installation_root: format!("{root}/{slug}"),
-                title: title.to_owned(),
-                executable: format!("{root}/{slug}/{slug}.exe"),
-                working_directory: format!("{root}/{slug}"),
-                relative_path: format!("{slug}/{slug}.exe"),
-                kind: ExecutableKind::WindowsPe,
-                role: ExecutableRole::GameBinary,
-                engine,
-                recommended: index != 9,
-                auxiliary: false,
-                ignored: false,
-                root_confidence: Confidence::High,
-                selection_confidence: Confidence::High,
-                identity_confidence: if index == 4 {
-                    Confidence::Low
-                } else {
-                    Confidence::Medium
-                },
-                launch_confidence: Confidence::Medium,
-                evidence: Vec::new(),
-                metadata: ExecutableMetadata::default(),
-                reasons: Vec::new(),
-                status,
-                launch_options: String::new(),
-                compatibility_tool: None,
-                manual: false,
-            }
-        })
-        .collect();
-
-    LibrarySnapshot {
-        target: LibraryTarget {
-            installation_id: "local".to_owned(),
-            account_id: "local".to_owned(),
-            label: "Local folders".to_owned(),
-            confirmed: false,
-        },
-        candidates,
-        installations: Vec::new(),
-        shortcuts: Vec::new(),
-        shortcut_matches: Vec::new(),
-        scanned_at: Some("Today".to_owned()),
-        warnings: Vec::new(),
+    pub fn clear_selection(&mut self) {
+        self.selected.clear();
     }
-}
 
-pub fn sample_steam_status() -> SteamLiveStatus {
-    use crate::steam::live::models::{SteamIntegrationMode, SteamLiveStatus};
+    pub fn selected_count(&self) -> usize {
+        self.selected.len()
+    }
 
-    SteamLiveStatus {
-        mode: SteamIntegrationMode::Offline,
-        steam_running: false,
-        debugging_enabled: false,
-        endpoint: None,
-        target_title: None,
-        capabilities: None,
-        warnings: Vec::new(),
-        message: "Steam is closed. Offline imports are available.".to_owned(),
+    pub fn sort(&self) -> LibrarySort {
+        self.view.sort
+    }
+
+    pub fn density(&self) -> LibraryDensity {
+        self.view.density
+    }
+
+    pub fn view_mode(&self) -> LibraryView {
+        self.view.view
+    }
+
+    pub fn filter(&self) -> LibraryFilter {
+        self.view.filter
     }
 }
 
@@ -346,9 +332,10 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let t = Theme::dark();
     let (width, _) = cx.window_size();
     let compact = width < 768.0;
+    let narrow = width < 1100.0;
 
     let body = match s.screen {
-        Screen::Library => ui::library::view(s, &t),
+        Screen::Library => ui::library::view(s, &t, narrow),
         Screen::Settings => ui::settings::placeholder(&t),
     };
 
@@ -370,4 +357,76 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .child(ui::nav::rail(s, &t))
                 .child(ui::content(body))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Env, Runtime};
+
+    fn sample_state() -> AppState {
+        AppState {
+            context: None,
+            library: Some(sample_library()),
+            roots: Some(sample_roots()),
+            library_loading: false,
+            view: Default::default(),
+            ..AppState::default()
+        }
+    }
+
+    #[test]
+    fn selection_only_accepts_discovered_candidates_and_toggles() {
+        let mut state = sample_state();
+        state.selection_mode = true;
+        let discovered = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| {
+                candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+            })
+            .unwrap()
+            .id
+            .clone();
+        let in_steam = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| {
+                candidate.status == crate::discovery::candidate::CandidateStatus::InSteam
+            })
+            .unwrap()
+            .id
+            .clone();
+
+        state.toggle_selection(&discovered);
+        assert!(state.selected.contains(&discovered));
+        state.toggle_selection(&discovered);
+        assert!(state.selected.is_empty());
+        state.toggle_selection(&in_steam);
+        assert!(state.selected.is_empty());
+    }
+
+    #[test]
+    fn library_scene_renders_groups_and_selection_footer() {
+        let mut state = sample_state();
+        state.selection_mode = true;
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("game-/home/player/Library/celeste").is_some());
+        assert!(runtime.find("selection-footer").is_some());
+    }
 }
