@@ -49,10 +49,13 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
       text, discovery reasons, evidence, App ID source, SGDB identity, PICS
       validation, launch-option count and excluded helper/ignored paths.
       `Open detection report` closes the inspector and opens the report at top.
-- [ ] Port manual removal:
+- [x] Port manual removal:
       only manual selections; `Remove from DeckLink`, copy `Game files are not
       deleted.`; inline `Confirm removal` / `Keep selection`; then call the
       existing removal service.
+- [x] Port the existing-shortcut row:
+      `Existing shortcut: <name> · App ID <id>` from the snapshot's
+      `shortcut_matches`.
 - [ ] Port footer: `Close` and `Save changes`, only while edits are pending.
 
 ## Artwork panel

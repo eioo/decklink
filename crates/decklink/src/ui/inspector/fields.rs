@@ -5,8 +5,8 @@ use crate::app::inspector::target_label;
 use crate::app::library_view::LibraryGroup;
 use crate::discovery::candidate::ScanCandidate;
 use crate::discovery::model::Confidence;
-use crate::ui::components::select_trigger;
-use crate::ui::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, SETTINGS};
+use crate::ui::components::{Variant, button_compact, select_trigger};
+use crate::ui::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, SETTINGS, TRASH};
 use crate::ui::theme::{CONTROL, RADIUS, Theme, type_};
 
 const EXECUTABLE_KEY: &str = "inspector-executable";
@@ -15,6 +15,7 @@ const LAUNCH_OPTIONS_KEY: &str = "inspector-launch-options";
 
 pub fn display_name(s: &AppState, t: &Theme) -> El {
     col()
+        .key("inspector-display-name")
         .w_full()
         .gap(4.0)
         .child(text("Display name").font(type_::LABEL).color(t.fg_muted))
@@ -31,6 +32,86 @@ pub fn display_name(s: &AppState, t: &Theme) -> El {
                 .border(1.0, t.line)
                 .on_edit(|s: &mut AppState| &mut s.inspector.draft.title),
         )
+}
+
+pub fn existing_shortcut(s: &AppState, t: &Theme, candidate_id: &str) -> Option<El> {
+    let library = s.library.as_ref()?;
+    let shortcut = library
+        .shortcut_matches
+        .iter()
+        .find(|shortcut| shortcut.candidate_id == candidate_id)?;
+    Some(
+        text(format!(
+            "Existing shortcut: {} · App ID {}",
+            shortcut.app_name, shortcut.app_id
+        ))
+        .key("inspector-existing-shortcut")
+        .font(type_::METADATA)
+        .color(t.fg_muted)
+        .wrap_anywhere()
+        .padding(10.0)
+        .radius(RADIUS)
+        .fill(t.sunken)
+        .border(1.0, t.line_subtle),
+    )
+}
+
+pub fn remove_manual(s: &AppState, t: &Theme) -> El {
+    let disabled = s.inspector_dirty()
+        || s.inspector.saving
+        || s.inspector.removing_manual
+        || s.artwork_ui.busy();
+    let label = if s.inspector.removing_manual {
+        "Removing…"
+    } else if s.inspector.confirm_remove_manual {
+        "Confirm removal"
+    } else {
+        "Remove manual selection"
+    };
+    let mut remove = button_compact(
+        "inspector-remove-manual",
+        label,
+        if s.inspector.confirm_remove_manual {
+            Variant::Danger
+        } else {
+            Variant::Secondary
+        },
+        t,
+    );
+    if disabled {
+        remove = remove.disabled(true).opacity(0.6);
+    } else {
+        remove = remove.on_press(|s: &mut AppState| s.request_remove_manual_selection());
+    }
+    let mut keep = button_compact("inspector-keep-manual", "Keep selection", Variant::Ghost, t);
+    if s.inspector.saving || s.inspector.removing_manual {
+        keep = keep.disabled(true).opacity(0.6);
+    } else {
+        keep = keep.on_press(|s: &mut AppState| s.keep_manual_selection());
+    }
+
+    let mut content = col()
+        .w_full()
+        .gap(6.0)
+        .child(
+            text("Removes this manual selection from DeckLink. Game files are not deleted.")
+                .font(type_::METADATA)
+                .color(t.fg_muted)
+                .wrap(),
+        )
+        .child(remove);
+    if s.inspector.confirm_remove_manual {
+        content = content.child(keep);
+    }
+    disclosure(
+        "inspector-remove-manual-section",
+        "Remove from DeckLink",
+        &TRASH,
+        s.inspector.remove_open,
+        t,
+        |s: &mut AppState| s.inspector.remove_open = !s.inspector.remove_open,
+        content,
+    )
 }
 
 pub fn launch_target(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
@@ -55,7 +136,7 @@ pub fn launch_target(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
                 .color(t.fg_faint),
         );
     }
-    section(t, "Launch target", rows)
+    section(t, "Launch target", rows).key("inspector-launch-target")
 }
 
 pub fn launch_settings(s: &AppState, t: &Theme, target: &ScanCandidate) -> El {
@@ -261,6 +342,7 @@ pub(super) fn disclosure(
         )
         .child(icon(if open { &CHEVRON_DOWN } else { &CHEVRON_RIGHT }, 16.0).color(t.fg_faint));
     let mut section = col()
+        .key(format!("{key}-section"))
         .w_full()
         .border_sides([1.0, 0.0, 0.0, 0.0], t.line_subtle)
         .padding(0.0)

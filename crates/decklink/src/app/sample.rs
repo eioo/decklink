@@ -83,7 +83,7 @@ pub fn sample_library() -> LibrarySnapshot {
                 status,
                 launch_options: String::new(),
                 compatibility_tool: None,
-                manual: false,
+                manual: title == "Chants of Sennaar",
             }
         })
         .collect();
@@ -128,7 +128,14 @@ pub fn sample_library() -> LibrarySnapshot {
         candidates,
         installations,
         shortcuts: Vec::new(),
-        shortcut_matches: Vec::new(),
+        shortcut_matches: vec![crate::discovery::duplicates::ShortcutMatch {
+            candidate_id: "/home/player/Games/hollow-knight/hollow-knight.exe".to_owned(),
+            kind: crate::discovery::duplicates::ShortcutMatchKind::Executable,
+            app_id: 2_410_520,
+            app_name: "Hollow Knight".to_owned(),
+            executable: "/home/player/Games/hollow-knight/hollow-knight.exe".to_owned(),
+            start_dir: "/home/player/Games/hollow-knight".to_owned(),
+        }],
         scanned_at: Some("Today".to_owned()),
         warnings: Vec::new(),
     }

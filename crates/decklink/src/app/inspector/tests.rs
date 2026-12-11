@@ -129,3 +129,41 @@ fn target_labels_include_the_executable_only_when_it_adds_information() {
         .unwrap();
     assert_eq!(target_label(candidate), "Celeste — celeste.exe");
 }
+
+#[test]
+fn manual_removal_requires_confirmation_and_a_context() {
+    let mut state = state();
+    let group = state.inspected_group().unwrap();
+    let manual = state
+        .library
+        .as_ref()
+        .unwrap()
+        .candidates
+        .iter()
+        .find(|candidate| candidate.manual)
+        .unwrap()
+        .id
+        .clone();
+    state.open_inspector(&manual);
+    assert!(!state.inspector.confirm_remove_manual);
+
+    state.request_remove_manual_selection();
+    assert!(state.inspector.confirm_remove_manual);
+    assert!(!state.inspector.removing_manual);
+
+    state.keep_manual_selection();
+    assert!(!state.inspector.confirm_remove_manual);
+
+    state.request_remove_manual_selection();
+    state.request_remove_manual_selection();
+    assert!(!state.inspector.removing_manual);
+    assert!(
+        state
+            .inspector
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("app context"))
+    );
+    assert!(state.inspected_group().is_some());
+    assert_ne!(group.target.id, manual);
+}

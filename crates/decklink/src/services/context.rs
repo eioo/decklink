@@ -148,6 +148,13 @@ impl AppContext {
         crate::services::discovery::library::add_manual_executable(self.clone(), self.state(), path)
     }
 
+    pub fn remove_manual_candidate(
+        self: &Arc<Self>,
+        id: String,
+    ) -> Result<LibrarySnapshot, String> {
+        crate::services::discovery::library::remove_manual_candidate(self.clone(), self.state(), id)
+    }
+
     pub fn start_scan(self: &Arc<Self>) -> Result<ScanJobView, String> {
         crate::services::discovery::scan::start_scan(self.clone(), self.state(), None)
     }

@@ -27,12 +27,20 @@ pub fn view(s: &AppState, t: &Theme, group: &LibraryGroup, compact: bool) -> El 
         .gap(16.0)
         .scroll(ScrollSpec::default())
         .child(hero(s, t, group, tone))
-        .child(fields::display_name(s, t))
-        .child(artwork::panel(s, t, &target.id));
+        .child(fields::display_name(s, t));
+    if let Some(shortcut) = fields::existing_shortcut(s, t, &target.id) {
+        body = body.child(shortcut);
+    }
+    body = body.child(artwork::panel(s, t, &target.id));
     if !s.inspector_dirty()
         && let Some(notice) = &s.inspector.saved_notice
     {
-        body = body.child(text(notice.clone()).font(type_::METADATA).color(t.success));
+        body = body.child(
+            text(notice.clone())
+                .key("inspector-saved-notice")
+                .font(type_::METADATA)
+                .color(t.success),
+        );
     }
     if group.targets.len() > 1 {
         body = body.child(fields::launch_target(s, t, group));
@@ -40,6 +48,9 @@ pub fn view(s: &AppState, t: &Theme, group: &LibraryGroup, compact: bool) -> El 
     body = body
         .child(fields::launch_settings(s, t, target))
         .child(fields::detection(s, t, target));
+    if target.manual {
+        body = body.child(fields::remove_manual(s, t));
+    }
 
     let mut panel = col()
         .key("inspector")

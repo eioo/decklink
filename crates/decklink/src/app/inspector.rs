@@ -51,14 +51,18 @@ pub struct InspectorState {
     pub confirm_discard: bool,
     pub launch_open: bool,
     pub detection_open: bool,
+    pub remove_open: bool,
     pub target_menu_open: bool,
     pub compatibility_menu_open: bool,
     pub tools: Option<Vec<CompatibilityTool>>,
     pub tools_loading: bool,
     pub tools_error: Option<String>,
+    pub confirm_remove_manual: bool,
+    pub removing_manual: bool,
     pending: PendingSave,
     save: Latest<Result<LibrarySnapshot, String>>,
     tools_load: Latest<Result<Vec<CompatibilityTool>, String>>,
+    remove_manual: Latest<Result<LibrarySnapshot, String>>,
 }
 
 impl InspectorState {
@@ -72,7 +76,8 @@ impl InspectorState {
 
     pub fn set_waker(&mut self, waker: rune::Waker) {
         self.save.set_waker(waker.clone());
-        self.tools_load.set_waker(waker);
+        self.tools_load.set_waker(waker.clone());
+        self.remove_manual.set_waker(waker);
     }
 
     fn open(&mut self, candidate_id: &str) {
@@ -83,8 +88,11 @@ impl InspectorState {
         self.confirm_discard = false;
         self.launch_open = false;
         self.detection_open = false;
+        self.remove_open = false;
         self.target_menu_open = false;
         self.compatibility_menu_open = false;
+        self.confirm_remove_manual = false;
+        self.removing_manual = false;
         self.pending = PendingSave::Candidate;
     }
 
@@ -97,8 +105,11 @@ impl InspectorState {
         self.confirm_discard = false;
         self.launch_open = false;
         self.detection_open = false;
+        self.remove_open = false;
         self.target_menu_open = false;
         self.compatibility_menu_open = false;
+        self.confirm_remove_manual = false;
+        self.removing_manual = false;
         self.pending = PendingSave::Candidate;
     }
 
@@ -143,7 +154,7 @@ impl AppState {
     }
 
     pub fn request_close_inspector(&mut self) {
-        if self.inspector.saving || self.artwork_ui.busy() {
+        if self.inspector.saving || self.inspector.removing_manual || self.artwork_ui.busy() {
             return;
         }
         if self.inspector_dirty() {
@@ -181,6 +192,40 @@ impl AppState {
         self.inspector.error = None;
         self.inspector.confirm_discard = false;
         self.inspector.saved_notice = None;
+        self.inspector.confirm_remove_manual = false;
+    }
+
+    pub fn request_remove_manual_selection(&mut self) {
+        if self.inspector.saving || self.inspector.removing_manual || self.inspector_dirty() {
+            return;
+        }
+        let Some(group) = self.inspected_group() else {
+            return;
+        };
+        if !group.target.manual {
+            return;
+        }
+        if !self.inspector.confirm_remove_manual {
+            self.inspector.confirm_remove_manual = true;
+            return;
+        }
+        let Some(context) = self.context.clone() else {
+            self.inspector.error =
+                Some("DeckLink cannot remove this selection without its app context.".to_owned());
+            return;
+        };
+        self.inspector.removing_manual = true;
+        self.inspector.confirm_remove_manual = false;
+        self.inspector.error = None;
+        self.inspector
+            .remove_manual
+            .request((context, group.target.id.clone()), |(context, id)| {
+                context.remove_manual_candidate(id)
+            });
+    }
+
+    pub fn keep_manual_selection(&mut self) {
+        self.inspector.confirm_remove_manual = false;
     }
 
     fn reset_inspector_draft(&mut self) {
@@ -369,6 +414,19 @@ impl AppState {
                     self.inspector.tools_error = None;
                 }
                 Err(error) => self.inspector.tools_error = Some(error),
+            }
+            changed = true;
+        }
+
+        if let Some(result) = self.inspector.remove_manual.take() {
+            self.inspector.removing_manual = false;
+            match result {
+                Ok(library) => {
+                    self.inspector.close();
+                    self.reset_artwork_feedback();
+                    self.set_library(library);
+                }
+                Err(error) => self.inspector.error = Some(error),
             }
             changed = true;
         }

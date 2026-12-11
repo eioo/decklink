@@ -769,6 +769,65 @@ mod tests {
     }
 
     #[test]
+    fn inspector_shows_existing_shortcuts_and_manual_removal() {
+        let mut state = sample_state();
+        let hollow = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Hollow Knight")
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&hollow);
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("inspector-existing-shortcut").is_some());
+        assert!(runtime.find("inspector-remove-manual-section").is_none());
+
+        let chants = runtime
+            .state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Chants of Sennaar")
+            .unwrap()
+            .id
+            .clone();
+        runtime.update(|s: &mut AppState, _| s.open_inspector(&chants));
+        runtime.frame(1.0);
+        assert!(runtime.find("inspector-remove-manual-section").is_some());
+        runtime.click("inspector-remove-manual-section");
+        runtime.frame(2.0);
+        assert!(runtime.find("inspector-remove-manual").is_some());
+        runtime.click("inspector-remove-manual");
+        runtime.frame(3.0);
+        runtime.update(|s: &mut AppState, _| assert!(s.inspector.confirm_remove_manual));
+        runtime.click("inspector-remove-manual");
+        runtime.frame(4.0);
+        runtime.update(|s: &mut AppState, _| {
+            assert!(
+                s.inspector
+                    .error
+                    .as_deref()
+                    .is_some_and(|error| error.contains("app context"))
+            );
+        });
+    }
+
+    #[test]
     fn library_scene_renders_groups_and_selection_footer() {
         let mut state = sample_state();
         state.selection_mode = true;

@@ -71,7 +71,10 @@ the phase files.
   result fencing, confirmed-match row, five category tabs, bounded 24-image
   galleries, per-category retry, selection, save and clear. Search, Escape,
   close and save restore focus to `Use SteamGridDB`.
-- `cargo test -p decklink`: 316 passed, 8 ignored.
+- Inspector existing-shortcut row from live shortcut matches, plus manual
+  removal with explicit confirmation and the existing candidate override
+  service.
+- `cargo test -p decklink`: 318 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -83,8 +86,7 @@ the phase files.
 
 - Focus return from the match chooser and saved-artwork dialog.
 - The reduced-motion name-change highlight after a confirmed Steam match.
-- Inspector primary actions, existing-shortcut row, detection report link and
-  manual removal.
+- Inspector primary actions and detection report link.
 
 ## Decisions
 
@@ -109,6 +111,6 @@ saved-artwork viewing are implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 316 passed, 8 ignored |
+| 2026-12-11 | pending | `cargo test -p decklink` | 318 passed, 8 ignored |
 | 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, artwork panel, Steam match, saved artwork, SteamGridDB picker, settings |
 
