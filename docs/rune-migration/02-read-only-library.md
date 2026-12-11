@@ -7,8 +7,8 @@ Scope: the browsing surface from `src/features/library/` and
 
 - [x] Port `App.tsx` to a `screen` enum in `AppState`:
       `Library` / `Settings`.
-- [ ] Port the skip link. In Rune, a focus-visible first element can move focus
-      to the main content key; keep it keyboard reachable.
+- [x] Port the skip link: first Tab reveals it, Enter moves focus to the main
+      content landmark, and focus loss collapses it again.
 - [x] Port `AppHeader`:
       - 56px surface band (64px at ≥1536px), 1px bottom hairline;
       - 24px brand symbol, 12px gap, 20px semibold wordmark;

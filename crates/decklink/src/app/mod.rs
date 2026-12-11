@@ -79,6 +79,7 @@ pub struct AppState {
     pub import: import_ui::ImportUi,
     pub scan: Option<ScanJobView>,
     pub scan_notice: Option<String>,
+    pub skip_link_visible: bool,
     last_scan_poll: f64,
     scan_started: bool,
 }
@@ -123,6 +124,7 @@ impl Default for AppState {
             import: import_ui::ImportUi::default(),
             scan: None,
             scan_notice: None,
+            skip_link_visible: false,
             last_scan_poll: 0.0,
             scan_started: false,
         }
@@ -468,6 +470,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .radius(12.0)
         .clip_rounded(12.0)
         .fill(t.window)
+        .child(ui::skip_link(s, &t))
         .child(ui::header::view(s, cx, &t, compact))
         .child(if compact {
             ui::nav::mobile(s, &t)
@@ -1446,6 +1449,36 @@ mod tests {
     }
 
     #[test]
+    fn skip_link_reveals_on_keyboard_focus_and_moves_to_main_content() {
+        let state = sample_state();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(!runtime.state.skip_link_visible);
+        runtime.key(KeyEvent {
+            key: Key::Tab,
+            mods: Mods::default(),
+        });
+        runtime.frame(1.0);
+        assert_eq!(runtime.presented_focus_key(), Some("skip-link"));
+        assert!(runtime.state.skip_link_visible);
+        runtime.key(KeyEvent {
+            key: Key::Enter,
+            mods: Mods::default(),
+        });
+        runtime.frame(2.0);
+        assert_eq!(runtime.presented_focus_key(), Some("main-content"));
+        assert!(!runtime.state.skip_link_visible);
+    }
+
+    #[test]
     fn library_tab_traversal_moves_through_browsing_controls() {
         let state = sample_state();
         let mut runtime = Runtime::new(
@@ -1459,7 +1492,7 @@ mod tests {
         );
         runtime.frame(0.0);
         let mut keys = Vec::new();
-        for _ in 0..16 {
+        for _ in 0..28 {
             runtime.key(KeyEvent {
                 key: Key::Tab,
                 mods: Mods::default(),

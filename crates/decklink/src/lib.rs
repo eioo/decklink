@@ -181,6 +181,20 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("skip-link", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+                s.skip_link_visible = true;
+            }),
             ("catalog", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());

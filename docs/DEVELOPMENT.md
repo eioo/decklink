@@ -29,6 +29,7 @@ preferences:
 
 ```sh
 cargo run -p decklink -- --scene library
+cargo run -p decklink -- --scene skip-link
 cargo run -p decklink -- --scene catalog
 cargo run -p decklink -- --scene report
 cargo run -p decklink -- --scene library-warning

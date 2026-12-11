@@ -10,17 +10,55 @@ pub mod nav;
 pub mod settings;
 pub mod theme;
 
-use rune::{Color, El, col};
+use rune::{Color, El, col, el, text};
 
-use crate::ui::theme::Theme;
+use crate::ui::theme::{COMPACT_CONTROL, RADIUS, Theme, type_};
 
 pub fn content(body: El) -> El {
     col()
-        .key("content")
+        .key("main-content")
+        .role("main")
+        .focusable(true)
         .grow(1.0)
         .min_h(0.0)
         .h_full()
         .child(body)
+}
+
+pub fn skip_link(s: &crate::app::AppState, t: &Theme) -> El {
+    let visible = s.skip_link_visible;
+    el().key("skip-link")
+        .role("button")
+        .label("Skip to main content")
+        .w(if visible { 168.0 } else { 1.0 })
+        .h(if visible { COMPACT_CONTROL } else { 1.0 })
+        .mt(if visible { 0.0 } else { -1.0 })
+        .clip_rounded(RADIUS)
+        .focusable(true)
+        .press_on_return()
+        .fill(if visible {
+            t.accent
+        } else {
+            Color::TRANSPARENT
+        })
+        .px(14.0)
+        .center()
+        .on_focus_change(|s: &mut crate::app::AppState, focused, tx: &mut rune::Tx| {
+            s.skip_link_visible = focused && tx.focus_visible();
+        })
+        .on_press(|_s: &mut crate::app::AppState, tx: &mut rune::Tx| {
+            tx.focus("main-content", true);
+        })
+        .child(
+            text("Skip to main content")
+                .font(type_::COMPACT)
+                .color(if visible {
+                    t.accent_ink
+                } else {
+                    Color::TRANSPARENT
+                })
+                .max_lines(1),
+        )
 }
 
 /// Deterministic fallback tone for a cover without saved artwork.
