@@ -388,10 +388,11 @@ impl AppState {
         }
     }
 
-    pub fn toggle_selection_mode(&mut self) {
+    pub fn toggle_selection_mode(&mut self, tx: &mut rune::Tx) {
         self.selection_mode = !self.selection_mode;
         if !self.selection_mode {
             self.selected.clear();
+            tx.return_focus("selection-toggle", true);
         }
     }
 
@@ -540,6 +541,43 @@ mod tests {
         assert!(state.selected.is_empty());
         state.toggle_selection(&in_steam);
         assert!(state.selected.is_empty());
+    }
+
+    #[test]
+    fn exiting_selection_from_the_footer_restores_toggle_focus() {
+        let mut state = sample_state();
+        let discovered = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| {
+                candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+            })
+            .unwrap()
+            .id
+            .clone();
+        state.selection_mode = true;
+        state.selected.insert(discovered);
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("selection-footer").is_some());
+        runtime.click("exit-selection");
+        runtime.frame(1.0);
+        runtime.update(|s: &mut AppState, _| {
+            assert!(!s.selection_mode);
+            assert!(s.selected.is_empty());
+        });
+        assert_eq!(runtime.presented_focus_key(), Some("selection-toggle"));
     }
 
     #[test]

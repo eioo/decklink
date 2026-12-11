@@ -381,7 +381,7 @@ pub fn run() {
                 s.request_close_inspector();
                 true
             } else if s.selection_mode {
-                s.toggle_selection_mode();
+                s.toggle_selection_mode(tx);
                 true
             } else {
                 false

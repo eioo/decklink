@@ -54,14 +54,18 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
 
     let mut actions = row().gap(8.0).center_y();
     if selectable || s.selection_mode {
-        let (key, label) = if s.selection_mode {
-            ("exit-selection", "Exit selection")
-        } else {
-            ("select-games", "Select games")
-        };
         actions = actions.child(
-            button(key, label, Variant::Secondary, t)
-                .on_press(|s: &mut AppState| s.toggle_selection_mode()),
+            button(
+                "selection-toggle",
+                if s.selection_mode {
+                    "Exit selection"
+                } else {
+                    "Select games"
+                },
+                Variant::Secondary,
+                t,
+            )
+            .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.toggle_selection_mode(tx)),
         );
     }
     if scanning {

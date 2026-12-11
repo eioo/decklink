@@ -85,11 +85,13 @@ the phase files.
   snapshots in the background, polls phases every 350 ms without blocking the
   library, and reports download percentage or received bytes with `Retry
   catalog` on failure.
-- `cargo test -p decklink`: 331 passed, 8 ignored.
+- Selection mode uses one stable header toggle; exiting from the header, footer
+  or Escape clears the selection and restores focus to it.
+- `cargo test -p decklink`: 332 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
-- Keyboard focus traversal and Escape to leave selection.
+- Keyboard focus traversal.
 - Status live regions, notice and warning coexistence, and reduced motion.
 - Header bulk actions for review and official artwork.
 
@@ -121,6 +123,6 @@ artwork, saved-artwork viewing and single-game import are implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 331 passed, 8 ignored |
+| 2026-12-11 | pending | `cargo test -p decklink` | 332 passed, 8 ignored |
 | 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, import review, settings |
 

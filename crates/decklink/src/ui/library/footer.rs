@@ -35,6 +35,6 @@ pub fn view(s: &AppState, t: &Theme) -> El {
         )
         .child(
             button("exit-selection", "Exit selection", Variant::Secondary, t)
-                .on_press(|s: &mut AppState| s.toggle_selection_mode()),
+                .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.toggle_selection_mode(tx)),
         )
 }
