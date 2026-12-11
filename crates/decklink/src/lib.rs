@@ -519,6 +519,34 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("import-close", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                let candidate_id = library
+                    .candidates
+                    .iter()
+                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .map(|candidate| candidate.id.clone())
+                    .expect("import close scene candidate");
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.open_inspector(&candidate_id);
+                s.inspector.tools = Some(app::sample_compatibility_tools());
+                s.inspector.tools_loading = false;
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                s.artwork_ui
+                    .selections
+                    .insert(candidate_id.clone(), artwork);
+                s.import = app::sample_import_close(&candidate_id);
+                s.steam = s.import.status.clone();
+                s.scan = None;
+                s.scan_notice = None;
+            }),
             ("batch-import", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
@@ -532,6 +560,21 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
                 s.batch = app::sample_batch_import();
+            }),
+            ("batch-import-close", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+                s.batch = app::sample_batch_import_close();
+                s.steam = s.batch.status.clone();
             }),
             ("bulk-artwork", |s: &mut AppState| {
                 s.context = None;

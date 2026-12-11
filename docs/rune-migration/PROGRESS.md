@@ -91,6 +91,11 @@ the phase files.
   needs-match and failed states. `Review match` opens the game in the inspector
   and reuses the Steam match chooser. Saved portraits refresh in the Library;
   nothing is written to Steam.
+- Close/reopen batch import: when Steam is running but live writes are
+  unavailable, the batch review offers an inline-confirmed graceful close,
+  plans and applies the offline transaction, and reopens Steam only if DeckLink
+  stopped it. Planning or write failures still trigger the reopen. The status
+  block distinguishes closing, planning offline, importing and reopening.
 - Match and saved-artwork dialogs restore focus to their inspector actions; the
   display name briefly gains an accent border after a confirmed Steam rename,
   suppressed under reduced motion.
@@ -119,7 +124,7 @@ the phase files.
   states. Selection offers select/deselect shown, deselect all, a hidden count
   and `Show all`. Library, scan and root failures show inline error banners with
   retry, while the 44px status rail keeps a concise danger status.
-- `cargo test -p decklink`: 371 passed, 8 ignored; workspace 372 passed, 8 ignored.
+- `cargo test -p decklink`: 383 passed, 8 ignored; workspace 384 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -142,9 +147,9 @@ the phase files.
 
 ## Current blockers
 
-None. Remaining work is close-and-reopen orchestration for live-unavailable
-Steam, and hardware verification of PICS validation and live/offline Steam
-writes and backup restore. The SteamGridDB picker, its Settings, official Steam
+None in implementation. Remaining work is hardware verification of PICS
+validation, live/offline Steam writes, close/reopen process control and backup
+restore. The SteamGridDB picker, its Settings, official Steam
 artwork, bulk official artwork, saved-artwork viewing, report decision editing,
 single-game and batch import and Settings backup restore are implemented.
 

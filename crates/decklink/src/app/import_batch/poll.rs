@@ -82,6 +82,46 @@ impl AppState {
         let mut changed = false;
         changed |= self.apply_batch_results();
 
+        if let Some(result) = self.batch.close.take() {
+            self.batch.closing = false;
+            match result {
+                Ok(outcome) => {
+                    self.batch.closed_steam = outcome.was_running;
+                    self.refresh_steam_live();
+                    self.batch.mode = ImportMode::Offline;
+                    self.batch.status = None;
+                    self.batch.error = None;
+                    self.batch.checking = true;
+                    self.batch.auto_run = true;
+                    let started = self.start_batch_offline_plan();
+                    if !started || self.batch.error.is_some() {
+                        self.batch.auto_run = false;
+                        self.batch.checking = false;
+                        self.reopen_steam_after_import();
+                    }
+                }
+                Err(error) => {
+                    self.batch.mode = ImportMode::Unavailable;
+                    self.mark_batch_rows_unavailable(&error);
+                    self.batch.error = Some(error);
+                }
+            }
+            changed = true;
+        }
+
+        if let Some(result) = self.batch.reopen.take() {
+            self.batch.reopening = false;
+            match result {
+                Ok(()) => {
+                    self.batch.reopened = true;
+                    self.batch.reopen_error = None;
+                    self.refresh_steam_live();
+                }
+                Err(error) => self.batch.reopen_error = Some(error),
+            }
+            changed = true;
+        }
+
         if let Some(result) = self.batch.status_load.take() {
             self.batch.checking = false;
             match result {
@@ -142,10 +182,22 @@ impl AppState {
         if let Some(result) = self.batch.plan_load.take() {
             self.batch.checking = false;
             match result {
-                Ok(plan) => self.apply_offline_plan(plan),
+                Ok(plan) => {
+                    self.apply_offline_plan(plan);
+                    if self.batch.auto_run {
+                        self.batch.auto_run = false;
+                        if self.batch.can_run() {
+                            self.run_batch_import();
+                        } else {
+                            self.reopen_steam_after_import();
+                        }
+                    }
+                }
                 Err(error) => {
                     self.mark_batch_rows_unavailable(&error);
                     self.batch.error = Some(error);
+                    self.batch.auto_run = false;
+                    self.reopen_steam_after_import();
                 }
             }
             changed = true;
@@ -211,6 +263,7 @@ impl AppState {
                     self.batch.outcome = Some(outcome);
                     self.batch.progress = None;
                     self.batch.results = None;
+                    self.reopen_steam_after_import();
                 }
                 Err(error) => {
                     for row in &mut self.batch.rows {
@@ -224,6 +277,7 @@ impl AppState {
                     self.batch.progress = None;
                     self.batch.results = None;
                     self.batch.run_warnings.clear();
+                    self.reopen_steam_after_import();
                 }
             }
             changed = true;

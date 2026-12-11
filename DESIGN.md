@@ -839,13 +839,14 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
 - **Focus:** the search field receives focus; Tab is trapped; Escape cancels.
   Confirming sets the saved Steam match and retries official artwork once.
 
-### Import and Update Review Dialog
+### Import and Update Review Dialogs
 
 - **Shape:** 640px maximum width, raised ground, 8px radius, 1px border and the
   same dialog shadow. The body scrolls independently and the footer stays fixed.
-- **Purpose:** review the selected games, skip shortcuts Steam already knows,
-  then add or update shortcuts through the running live client or the
-  closed-client offline fallback. Live import adds shortcuts one at a time while
+- **Purpose:** review one game from the inspector or the selected/visible games
+  from the Library header, skip shortcuts Steam already knows, then add or
+  update shortcuts through the running live client or the closed-client offline
+  fallback. Live import adds shortcuts one at a time while
   saved artwork downloads and applies with bounded concurrency; offline import
   writes one backed-up transaction for additions and existing-shortcut updates,
   including saved artwork.
@@ -854,7 +855,14 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   and existing shortcuts first. It shows `Live Steam` when the running client
   can be changed directly, or `Offline import` / `Offline update` with
   `Steam is closed · shortcuts are backed up and verified`, or the exact reason
-  changes are unavailable and a `Check again` action. A duplicate executable
+  changes are unavailable and a `Check again` action. When Steam is running but
+  live writes are unavailable, the primary action is `Close Steam and import`.
+  It opens an inline confirmation explaining that Steam will be closed
+  gracefully, imported offline and reopened, and that downloads or a running
+  game may be interrupted. Confirming closes Steam, plans and applies the
+  offline transaction automatically, then reopens Steam only if DeckLink closed
+  it. Closing or reopening is always shown as its own status; DeckLink never
+  force-kills Steam. A duplicate executable
   with changed saved details or artwork reads `Ready to update`; an unchanged
   duplicate executable reads `Already in Steam`; a duplicate display name reads
   `Name already in Steam`; an AppID or in-batch collision reads `Shortcut
@@ -875,11 +883,15 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   added/updated/skipped/failed counts). `Cancel` or `Close`, then `Done` after
   completion, and the primary `Add N games to Steam`, `Update N games in Steam`
   or `Add X and update Y in Steam` are on the right; offline mode uses `offline`
-  in those labels. `Check again` appears after an unavailable check or a failed
-  import. While a live batch is writing, a 4px progress bar above the footer and
-  the footer copy report finished games out of the batch. Adding is disabled
-  while the client check runs, importing is in progress or nothing new is ready.
-  Updating an existing shortcut never creates a second entry.
+  in those labels. `Close Steam and import` replaces that primary action when
+  Steam is running without live shortcut access, and the inline confirmation has
+  `Keep Steam open` and `Close Steam and import`. `Check again` appears after an
+  unavailable check or a failed import. While a live batch is writing, a 4px
+  progress bar above the footer and the footer copy report finished games out of
+  the batch. Adding is disabled while the client check runs, importing is in
+  progress or nothing new is ready. Cancel and close stay disabled while Steam
+  is closing or reopening. Updating an existing shortcut never creates a second
+  entry.
 
 ### Discovery Report
 

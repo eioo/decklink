@@ -440,6 +440,28 @@ pub fn sample_import_review(candidate_id: &str) -> crate::app::import_ui::Import
     import
 }
 
+pub fn sample_import_close(candidate_id: &str) -> crate::app::import_ui::ImportUi {
+    use crate::app::import_ui::ImportMode;
+    use crate::steam::live::models::SteamIntegrationMode;
+
+    let mut status = sample_steam_status();
+    status.mode = SteamIntegrationMode::RunningDisconnected;
+    status.steam_running = true;
+    status.debugging_enabled = false;
+    status.message = "Steam is running, but live shortcut writes are unavailable.".to_owned();
+    let mut import = sample_import_review(candidate_id);
+    import.mode = ImportMode::Unavailable;
+    import.status = Some(status);
+    import.plan = None;
+    import.plan_warnings.clear();
+    import.error = Some(
+        "Steam is running, but live shortcut writes are unavailable. Close Steam to import offline."
+            .to_owned(),
+    );
+    import.close_confirm = true;
+    import
+}
+
 pub fn sample_batch_import() -> crate::app::import_batch::BatchImportState {
     use crate::app::import_batch::{BatchImportState, BatchRow, BatchRowState};
     use crate::app::import_ui::ImportMode;
@@ -492,6 +514,31 @@ pub fn sample_batch_import() -> crate::app::import_batch::BatchImportState {
         row.detail =
             "An existing shortcut with the same executable is queued for update.".to_owned();
     }
+    batch
+}
+
+pub fn sample_batch_import_close() -> crate::app::import_batch::BatchImportState {
+    use crate::app::import_batch::BatchRowState;
+    use crate::app::import_ui::ImportMode;
+    use crate::steam::live::models::SteamIntegrationMode;
+
+    let mut status = sample_steam_status();
+    status.mode = SteamIntegrationMode::RunningDisconnected;
+    status.steam_running = true;
+    status.debugging_enabled = false;
+    status.message = "Steam is running, but live shortcut writes are unavailable.".to_owned();
+    let mut batch = sample_batch_import();
+    batch.mode = ImportMode::Unavailable;
+    batch.status = Some(status);
+    batch.error = Some(
+        "Steam is running, but live shortcut writes are unavailable. Close Steam to import offline.".to_owned(),
+    );
+    for row in &mut batch.rows {
+        row.state = BatchRowState::Conflict;
+        row.label = Some("Not ready".to_owned());
+        row.detail = "Steam must be closed before DeckLink can import offline.".to_owned();
+    }
+    batch.close_confirm = true;
     batch
 }
 

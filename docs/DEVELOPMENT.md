@@ -48,6 +48,8 @@ cargo run -p decklink -- --scene name-feedback
 cargo run -p decklink -- --scene shortcut
 cargo run -p decklink -- --scene import
 cargo run -p decklink -- --scene batch-import
+cargo run -p decklink -- --scene import-close
+cargo run -p decklink -- --scene batch-import-close
 cargo run -p decklink -- --scene list
 cargo run -p decklink -- --scene artwork
 cargo run -p decklink -- --scene match

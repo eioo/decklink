@@ -8,7 +8,8 @@ credentials and the discovery report.
 Implemented slice: the inspector reviews, imports or updates **one** game at a
 time, and the Library header reviews a selected or visible batch. Both use live
 Steam or the closed-Steam offline path. Settings lists and restores
-offline-import backups. Close-and-reopen orchestration remains below.
+offline-import backups. Both reviews offer graceful close-and-reopen when Steam
+is running but live writes are unavailable.
 
 - [x] Single-game status check: live/offline mode, capabilities, live duplicate
       list or offline plan, executable update and name-conflict rules, plan
@@ -54,8 +55,10 @@ offline-import backups. Close-and-reopen orchestration remains below.
 - [x] Port footer: batch summary, `Cancel` / `Close`, `Add` / `Update` primary
       actions, disabled while checking, importing or nothing ready, and a
       progress bar above the footer. `Check again` replaces retry-failed.
-- [ ] Port `Close Steam and import/update`: runs the offline write, reopens
-      Steam, and replaces Cancel with Done/Close.
+- [x] Port `Close Steam and import/update`: an inline confirmation closes Steam
+      gracefully, plans and applies the offline transaction automatically, and
+      reopens Steam only when DeckLink closed it. Closing and reopening are
+      visible states; nothing is force-killed.
 - [x] Port `Escape`/close protection while a write is in progress. Never leave a
       misleading enabled Cancel.
 
@@ -65,8 +68,9 @@ offline-import backups. Close-and-reopen orchestration remains below.
       the Tauri boundary.
 - [x] Port batch offline orchestration: one plan/apply transaction for every
       target, outcomes, summary, `onImported` and library refresh.
-- [ ] Add the Steam closed/reopen path around offline batch import; the current
-      path only runs while Steam is already closed.
+- [x] Add the Steam closed/reopen path around offline batch import. Automatic
+      reopen also runs when planning or writing fails after DeckLink closed
+      Steam, so a failed import does not leave Steam shut down.
 - [x] Port Settings → import backups:
       - divided surface, one row per backup;
       - local creation time, target `shortcuts.vdf`, status dot + text
@@ -138,7 +142,9 @@ offline-import backups. Close-and-reopen orchestration remains below.
       through the confirmed backend path.
 - [ ] Duplicate detection and update-only flows never create a second entry.
       Implemented and covered by state tests; live hardware verification is pending.
-- [ ] Steam closed/reopen flow completes and the dialog ends in Done/Close.
+- [x] Steam closed/reopen flow completes and the dialog ends in Done/Close.
+      Automated coverage is state-level; live process control still needs
+      hardware verification.
 - [x] Settings can select a target, add/remove roots, add a manual executable,
       refresh catalog, change artwork source, manage the SteamGridDB key and
       restore import backups.

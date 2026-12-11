@@ -355,3 +355,110 @@ fn a_live_result_updates_the_row_progress_and_import_state() {
         .unwrap();
     assert_eq!(candidate.status, CandidateStatus::InSteam);
 }
+
+fn running_status() -> SteamLiveStatus {
+    let mut status = live_status();
+    status.mode = SteamIntegrationMode::RunningDisconnected;
+    status.steam_running = true;
+    status.debugging_enabled = false;
+    status.capabilities = None;
+    status.message = "Steam is running without live shortcut access.".to_owned();
+    status
+}
+
+fn unavailable_state() -> AppState {
+    let mut state = sample_state();
+    state.batch.open = true;
+    state.batch.mode = ImportMode::Unavailable;
+    state.batch.status = Some(running_status());
+    state.batch.rows = batch_rows(2);
+    state.batch.error = Some("Steam is running without live shortcut access.".to_owned());
+    state
+}
+
+#[test]
+fn close_steam_is_offered_only_for_a_running_unavailable_client() {
+    let mut state = unavailable_state();
+    assert!(state.batch.can_close_steam());
+    state.batch.checking = true;
+    assert!(!state.batch.can_close_steam());
+    state.batch.checking = false;
+    state.batch.status = Some(crate::app::sample_steam_status());
+    assert!(!state.batch.can_close_steam());
+}
+
+#[test]
+fn close_confirmation_can_be_opened_and_cancelled() {
+    let mut state = unavailable_state();
+    state.begin_batch_close_steam();
+    assert!(state.batch.close_confirm);
+    state.cancel_batch_close_steam();
+    assert!(!state.batch.close_confirm);
+}
+
+#[test]
+fn starting_close_without_context_reports_an_error_without_waiting() {
+    let mut state = unavailable_state();
+    state.begin_batch_close_steam();
+    state.start_batch_close_steam();
+    assert!(!state.batch.close_confirm);
+    assert!(!state.batch.closing);
+    assert!(
+        state
+            .batch
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("app context"))
+    );
+}
+
+#[test]
+fn reopen_without_context_reports_an_error_and_releases_the_lock() {
+    let mut state = unavailable_state();
+    state.batch.closed_steam = true;
+    assert!(state.batch.busy());
+    state.reopen_steam_after_import();
+    assert!(!state.batch.busy());
+    assert!(!state.batch.reopening);
+    assert!(
+        state
+            .batch
+            .reopen_error
+            .as_deref()
+            .is_some_and(|error| error.contains("app context"))
+    );
+}
+
+#[test]
+fn close_confirmation_renders_and_keep_steam_open_dismisses_it() {
+    use crate::app::sample_batch_import_close;
+
+    let mut state = sample_state();
+    state.batch = sample_batch_import_close();
+    let mut runtime = rune::Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    assert!(runtime.find("batch-import-close-confirm").is_some());
+    runtime.click("batch-import-close-cancel");
+    runtime.frame(1.0);
+    runtime.update(|s: &mut AppState, _| assert!(!s.batch.close_confirm));
+    assert!(runtime.find("batch-import-close-confirm").is_none());
+}
+
+#[test]
+fn a_closed_steam_lock_blocks_closing_but_allows_the_offline_run() {
+    let mut state = sample_state();
+    state.batch.open = true;
+    state.batch.mode = ImportMode::Offline;
+    state.batch.rows = batch_rows(1);
+    state.batch.closed_steam = true;
+    assert!(state.batch.busy());
+    assert!(state.batch.can_run());
+}

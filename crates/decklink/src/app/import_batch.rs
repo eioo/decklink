@@ -17,6 +17,7 @@ use self::worker::{BatchItemResult, BatchRun};
 
 use super::import_ui::ImportMode;
 use crate::discovery::candidate::ScanCandidate;
+use crate::steam::lifecycle::SteamLifecycleOutcome;
 use crate::steam::live::models::{LiveShortcut, LiveShortcutList, SteamLiveStatus};
 use crate::steam::offline_import::OfflineImportPlan;
 
@@ -91,6 +92,13 @@ pub struct BatchImportState {
     pub outcome: Option<BatchOutcome>,
     pub total: usize,
     pub finished: usize,
+    pub close_confirm: bool,
+    pub closing: bool,
+    pub reopening: bool,
+    pub reopened: bool,
+    pub reopen_error: Option<String>,
+    closed_steam: bool,
+    auto_run: bool,
     run_warnings: Vec<String>,
     applied_results: usize,
     progress: Option<Arc<AtomicUsize>>,
@@ -100,6 +108,8 @@ pub struct BatchImportState {
     shortcuts_load: Latest<Result<LiveShortcutList, String>>,
     plan_load: Latest<Result<OfflineImportPlan, String>>,
     run: Latest<Result<BatchRun, String>>,
+    close: Latest<Result<SteamLifecycleOutcome, String>>,
+    reopen: Latest<Result<(), String>>,
 }
 
 impl BatchImportState {
@@ -108,7 +118,9 @@ impl BatchImportState {
         self.status_load.set_waker(waker.clone());
         self.shortcuts_load.set_waker(waker.clone());
         self.plan_load.set_waker(waker.clone());
-        self.run.set_waker(waker);
+        self.run.set_waker(waker.clone());
+        self.close.set_waker(waker.clone());
+        self.reopen.set_waker(waker);
     }
 
     fn reset(&mut self) {
@@ -145,11 +157,34 @@ impl BatchImportState {
         self.additions() == 0 && self.updates() > 0
     }
 
+    pub fn busy(&self) -> bool {
+        self.running || self.closing || self.reopening || self.closed_steam || self.auto_run
+    }
+
     pub fn can_run(&self) -> bool {
-        if !self.open || self.running || self.checking || self.done || self.error.is_some() {
+        if !self.open
+            || self.running
+            || self.closing
+            || self.reopening
+            || self.checking
+            || self.done
+            || self.error.is_some()
+        {
             return false;
         }
         self.actionable_count() > 0 && matches!(self.mode, ImportMode::Live | ImportMode::Offline)
+    }
+
+    pub fn can_close_steam(&self) -> bool {
+        self.open
+            && !self.busy()
+            && !self.checking
+            && !self.done
+            && self.mode == ImportMode::Unavailable
+            && self
+                .status
+                .as_ref()
+                .is_some_and(|status| status.steam_running)
     }
 
     pub fn failed_count(&self) -> usize {

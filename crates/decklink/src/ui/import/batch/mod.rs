@@ -4,7 +4,9 @@ mod rows;
 mod status;
 
 use self::rows::row_view;
-use self::status::{action_label, progress_bar, status_block, summary, warnings};
+use self::status::{
+    action_label, close_confirm_block, progress_bar, status_block, summary, warnings,
+};
 use crate::app::AppState;
 use crate::app::import_batch::BatchImportState;
 use crate::app::import_ui::ImportMode;
@@ -19,7 +21,7 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     if !batch.open {
         return None;
     }
-    let busy = batch.running;
+    let busy = batch.busy();
     let done = batch.done;
 
     let mut close = el()
@@ -66,6 +68,9 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .max_h((window_height - 280.0).clamp(220.0, 440.0))
         .scroll(ScrollSpec::default())
         .child(status_block(batch, t));
+    if batch.close_confirm {
+        body = body.child(close_confirm_block(t));
+    }
     body = body.child(
         col().w_full().gap(6.0).children(
             batch
@@ -105,6 +110,7 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
 
     let mut actions = row().w_full().gap(8.0).flex_wrap().center_y();
     if !busy
+        && !batch.close_confirm
         && (batch.error.is_some()
             || batch.mode == ImportMode::Unavailable
             || batch.failed_count() > 0)
@@ -151,15 +157,27 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     }
     actions = actions.child(cancel);
 
-    if !done {
-        let mut run =
-            button_with_label("batch-import-run", action_label(batch), Variant::Primary, t);
-        if !batch.can_run() {
-            run = run.disabled(true).opacity(0.6);
+    if !done && !busy && !batch.close_confirm {
+        if batch.can_close_steam() {
+            actions = actions.child(
+                button_with_label(
+                    "batch-import-close-steam",
+                    "Close Steam and import",
+                    Variant::Primary,
+                    t,
+                )
+                .on_press(|s: &mut AppState| s.begin_batch_close_steam()),
+            );
         } else {
-            run = run.on_press(|s: &mut AppState| s.run_batch_import());
+            let mut run =
+                button_with_label("batch-import-run", action_label(batch), Variant::Primary, t);
+            if !batch.can_run() {
+                run = run.disabled(true).opacity(0.6);
+            } else {
+                run = run.on_press(|s: &mut AppState| s.run_batch_import());
+            }
+            actions = actions.child(run);
         }
-        actions = actions.child(run);
     }
 
     let mut panel = col()
@@ -191,7 +209,11 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
 }
 
 fn title(batch: &BatchImportState) -> &'static str {
-    if batch.running {
+    if batch.closing {
+        "Closing Steam"
+    } else if batch.reopening {
+        "Reopening Steam"
+    } else if batch.running {
         "Reviewing Steam changes"
     } else if let Some(outcome) = &batch.outcome {
         if outcome.failed > 0 {
@@ -201,7 +223,7 @@ fn title(batch: &BatchImportState) -> &'static str {
         } else {
             "Import complete"
         }
-    } else if batch.mode == ImportMode::Unavailable {
+    } else if batch.mode == ImportMode::Unavailable && !batch.can_close_steam() {
         "Import unavailable"
     } else if batch.only_updates() {
         "Review update"

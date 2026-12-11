@@ -90,15 +90,57 @@ impl AppState {
     }
 
     pub fn close_batch_import(&mut self, tx: &mut rune::Tx) {
-        if self.batch.running {
+        if self.batch.busy() {
             return;
         }
         self.batch.reset();
         tx.return_focus("review-import", true);
     }
 
+    pub fn begin_batch_close_steam(&mut self) {
+        if self.batch.can_close_steam() {
+            self.batch.close_confirm = true;
+        }
+    }
+
+    pub fn cancel_batch_close_steam(&mut self) {
+        self.batch.close_confirm = false;
+    }
+
+    pub fn start_batch_close_steam(&mut self) {
+        if !self.batch.close_confirm {
+            return;
+        }
+        self.batch.close_confirm = false;
+        let Some(context) = self.context.clone() else {
+            self.batch.error =
+                Some("DeckLink cannot close Steam without its app context.".to_owned());
+            return;
+        };
+        self.batch.checking = false;
+        self.batch.closing = true;
+        self.batch.error = None;
+        self.batch.plan = None;
+        self.batch.plan_warnings.clear();
+        self.batch.run_warnings.clear();
+        self.batch.done = false;
+        self.batch.outcome = None;
+        self.batch.total = 0;
+        self.batch.finished = 0;
+        self.batch.applied_results = 0;
+        self.batch.progress = None;
+        self.batch.results = None;
+        self.batch.auto_run = false;
+        self.batch.closed_steam = false;
+        self.batch.reopened = false;
+        self.batch.reopen_error = None;
+        self.batch
+            .close
+            .request(context, |context| context.close_steam());
+    }
+
     pub fn check_batch_import(&mut self) {
-        if !self.batch.open {
+        if !self.batch.open || self.batch.busy() {
             return;
         }
         for row in &mut self.batch.rows {
@@ -114,6 +156,13 @@ impl AppState {
         self.batch.plan_warnings.clear();
         self.batch.run_warnings.clear();
         self.batch.outcome = None;
+        self.batch.close_confirm = false;
+        self.batch.closing = false;
+        self.batch.closed_steam = false;
+        self.batch.reopening = false;
+        self.batch.reopened = false;
+        self.batch.reopen_error = None;
+        self.batch.auto_run = false;
         let Some(context) = self.context.clone() else {
             self.batch.mode = ImportMode::Unavailable;
             self.batch.checking = false;
@@ -283,6 +332,23 @@ impl AppState {
             row.label = Some("Not ready".to_owned());
             row.detail = detail.to_owned();
         }
+    }
+
+    pub(super) fn reopen_steam_after_import(&mut self) {
+        if !self.batch.closed_steam || self.batch.reopening || self.batch.reopened {
+            return;
+        }
+        self.batch.closed_steam = false;
+        let Some(context) = self.context.clone() else {
+            self.batch.reopen_error =
+                Some("DeckLink cannot reopen Steam without its app context.".to_owned());
+            return;
+        };
+        self.batch.reopening = true;
+        self.batch.reopen_error = None;
+        self.batch
+            .reopen
+            .request(context, |context| context.launch_steam());
     }
 
     pub(super) fn apply_live_shortcuts(&mut self, list: &LiveShortcutList) {

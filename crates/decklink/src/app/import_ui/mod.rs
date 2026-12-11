@@ -9,6 +9,8 @@ use std::sync::Arc;
 
 use rune::Latest;
 
+mod close;
+mod poll;
 mod worker;
 
 use self::worker::{compatibility_tool, live_draft, run_live, run_offline};
@@ -18,6 +20,7 @@ use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::services::context::AppContext;
 use crate::services::discovery::library::LibrarySnapshot;
 use crate::steam::identity::{executable_key, title_key};
+use crate::steam::lifecycle::SteamLifecycleOutcome;
 use crate::steam::live::models::{
     LiveShortcut, LiveShortcutDraft, LiveShortcutList, LiveShortcutUpdate, SteamIntegrationMode,
     SteamLiveStatus,
@@ -68,11 +71,20 @@ pub struct ImportUi {
     pub plan_warnings: Vec<String>,
     pub running: bool,
     pub outcome: Option<ImportOutcome>,
+    pub close_confirm: bool,
+    pub closing: bool,
+    pub reopening: bool,
+    pub reopened: bool,
+    pub reopen_error: Option<String>,
+    closed_steam: bool,
+    auto_run: bool,
     waker: Option<rune::Waker>,
     status_load: Latest<Result<SteamLiveStatus, String>>,
     shortcuts_load: Latest<Result<LiveShortcutList, String>>,
     plan_load: Latest<Result<OfflineImportPlan, String>>,
     run: Latest<Result<ImportRun, String>>,
+    close: Latest<Result<SteamLifecycleOutcome, String>>,
+    reopen: Latest<Result<(), String>>,
 }
 
 impl ImportUi {
@@ -81,7 +93,9 @@ impl ImportUi {
         self.status_load.set_waker(waker.clone());
         self.shortcuts_load.set_waker(waker.clone());
         self.plan_load.set_waker(waker.clone());
-        self.run.set_waker(waker);
+        self.run.set_waker(waker.clone());
+        self.close.set_waker(waker.clone());
+        self.reopen.set_waker(waker);
     }
 
     fn reset(&mut self) {
@@ -92,8 +106,30 @@ impl ImportUi {
         }
     }
 
+    pub fn busy(&self) -> bool {
+        self.running || self.closing || self.reopening || self.closed_steam || self.auto_run
+    }
+
+    pub fn can_close_steam(&self) -> bool {
+        self.open
+            && !self.busy()
+            && !self.checking
+            && self.outcome.is_none()
+            && self.mode == ImportMode::Unavailable
+            && self
+                .status
+                .as_ref()
+                .is_some_and(|status| status.steam_running)
+    }
+
     pub fn can_run(&self) -> bool {
-        if !self.open || self.running || self.checking || self.error.is_some() {
+        if !self.open
+            || self.running
+            || self.closing
+            || self.reopening
+            || self.checking
+            || self.error.is_some()
+        {
             return false;
         }
         match self.mode {
@@ -152,7 +188,7 @@ impl AppState {
     }
 
     pub fn close_import_review(&mut self, tx: &mut rune::Tx) {
-        if self.import.running {
+        if self.import.busy() {
             return;
         }
         self.import.reset();
@@ -160,6 +196,9 @@ impl AppState {
     }
 
     pub fn check_import_status(&mut self) {
+        if self.import.busy() {
+            return;
+        }
         let Some(context) = self.context.clone() else {
             self.import.error =
                 Some("DeckLink cannot check Steam without its app context.".to_owned());
@@ -175,6 +214,13 @@ impl AppState {
         self.import.plan = None;
         self.import.plan_warnings.clear();
         self.import.outcome = None;
+        self.import.close_confirm = false;
+        self.import.closing = false;
+        self.import.closed_steam = false;
+        self.import.reopening = false;
+        self.import.reopened = false;
+        self.import.reopen_error = None;
+        self.import.auto_run = false;
         self.import
             .status_load
             .request(context, |context| context.steam_live_status());
@@ -312,137 +358,6 @@ impl AppState {
                 context.plan_offline_import(drafts)
             });
         true
-    }
-
-    pub(super) fn poll_import(&mut self) -> bool {
-        let mut changed = false;
-
-        if let Some(result) = self.import.status_load.take() {
-            self.import.checking = false;
-            match result {
-                Ok(status) => {
-                    self.import.status = Some(status.clone());
-                    match status.mode {
-                        SteamIntegrationMode::Live => {
-                            if status.capabilities.as_ref().is_some_and(|capabilities| {
-                                capabilities.add_shortcut || capabilities.update_shortcut
-                            }) {
-                                self.import.mode = ImportMode::Live;
-                                self.import.checking = true;
-                                self.start_live_shortcut_check();
-                            } else {
-                                self.import.mode = ImportMode::Unavailable;
-                                self.import.error = Some(
-                                    "This Steam client does not expose shortcut creation."
-                                        .to_owned(),
-                                );
-                            }
-                        }
-                        SteamIntegrationMode::Offline => {
-                            self.import.mode = ImportMode::Offline;
-                            self.import.checking = true;
-                            self.start_offline_plan();
-                        }
-                        SteamIntegrationMode::RunningDisconnected
-                        | SteamIntegrationMode::Incompatible => {
-                            self.import.mode = ImportMode::Unavailable;
-                            self.import.error = Some(status.message.clone());
-                        }
-                    }
-                }
-                Err(error) => {
-                    self.import.mode = ImportMode::Unavailable;
-                    self.import.error = Some(error);
-                }
-            }
-            changed = true;
-        }
-
-        if let Some(result) = self.import.shortcuts_load.take() {
-            self.import.checking = false;
-            match result {
-                Ok(list) => {
-                    let candidate = self
-                        .import
-                        .candidate_id
-                        .as_ref()
-                        .and_then(|candidate_id| self.candidate(candidate_id));
-                    if let Some(candidate) = candidate {
-                        let executable = executable_key(&candidate.executable);
-                        self.import.duplicate = list
-                            .shortcuts
-                            .iter()
-                            .find(|shortcut| executable_key(&shortcut.executable) == executable)
-                            .cloned();
-                        if self.import.duplicate.is_some() {
-                            self.import.name_conflict = None;
-                        } else {
-                            let title = title_key(&candidate.title);
-                            self.import.name_conflict = list
-                                .shortcuts
-                                .iter()
-                                .find(|shortcut| title_key(&shortcut.app_name) == title)
-                                .cloned();
-                        }
-                        if let Some(conflict) = &self.import.name_conflict {
-                            self.import.error = Some(format!(
-                                "Steam already has a different shortcut named {}. Rename this game in DeckLink or Steam first.",
-                                conflict.app_name
-                            ));
-                        } else if let Some(capabilities) = self
-                            .import
-                            .status
-                            .as_ref()
-                            .and_then(|status| status.capabilities.as_ref())
-                        {
-                            if self.import.duplicate.is_some() && !capabilities.update_shortcut {
-                                self.import.error = Some(
-                                    "This Steam client cannot update an existing shortcut."
-                                        .to_owned(),
-                                );
-                            } else if self.import.duplicate.is_none() && !capabilities.add_shortcut
-                            {
-                                self.import.error =
-                                    Some("This Steam client cannot add a new shortcut.".to_owned());
-                            }
-                        }
-                    }
-                }
-                Err(error) => self.import.error = Some(error),
-            }
-            changed = true;
-        }
-
-        if let Some(result) = self.import.plan_load.take() {
-            self.import.checking = false;
-            match result {
-                Ok(plan) => {
-                    self.import.plan_warnings = plan.warnings.clone();
-                    self.import.plan = Some(plan);
-                }
-                Err(error) => self.import.error = Some(error),
-            }
-            changed = true;
-        }
-
-        if let Some(result) = self.import.run.take() {
-            self.import.running = false;
-            match result {
-                Ok(run) => {
-                    if let Some(library) = run.library {
-                        self.set_library(library);
-                    }
-                    if run.outcome.verified {
-                        self.mark_imported_candidate();
-                    }
-                    self.import.outcome = Some(run.outcome);
-                }
-                Err(error) => self.import.error = Some(error),
-            }
-            changed = true;
-        }
-
-        changed
     }
 }
 

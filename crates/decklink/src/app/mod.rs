@@ -20,10 +20,11 @@ use self::library_view::{
 };
 pub use self::sample::{
     sample_artwork_assets, sample_artwork_games, sample_artwork_picker, sample_batch_import,
-    sample_bulk_artwork, sample_bulk_artwork_results, sample_candidate_artwork,
-    sample_catalog_status, sample_compatibility_tools, sample_empty_library, sample_import_backups,
-    sample_import_review, sample_library, sample_roots, sample_scan_job, sample_steam_matches,
-    sample_steam_overview, sample_steam_status,
+    sample_batch_import_close, sample_bulk_artwork, sample_bulk_artwork_results,
+    sample_candidate_artwork, sample_catalog_status, sample_compatibility_tools,
+    sample_empty_library, sample_import_backups, sample_import_close, sample_import_review,
+    sample_library, sample_roots, sample_scan_job, sample_steam_matches, sample_steam_overview,
+    sample_steam_status,
 };
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;

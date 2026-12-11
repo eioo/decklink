@@ -15,6 +15,7 @@ use crate::services::discovery::scan::ScanJobView;
 use crate::services::offline_import::OfflineImportState;
 use crate::services::steam::SteamTargetRequest;
 use crate::steam::compatibility::CompatibilityTool;
+use crate::steam::lifecycle::SteamLifecycleOutcome;
 use crate::steam::live::models::{
     LiveArtworkResult, LiveShortcutDraft, LiveShortcutList, LiveShortcutUpdate,
     LiveShortcutWriteResult, SteamLiveStatus,
@@ -197,6 +198,15 @@ impl AppContext {
         self.runtime
             .block_on(crate::services::steam::list_live_shortcuts())
             .map_err(|error| error.message)
+    }
+
+    pub fn close_steam(self: &Arc<Self>) -> Result<SteamLifecycleOutcome, String> {
+        self.runtime
+            .block_on(crate::services::steam::close_steam(true))
+    }
+
+    pub fn launch_steam(self: &Arc<Self>) -> Result<(), String> {
+        crate::services::steam::launch_steam(self.clone(), true)
     }
 
     pub fn create_live_shortcut(
