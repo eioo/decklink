@@ -60,6 +60,79 @@ pub fn run() {
                 s.settings.catalog = Some(catalog);
                 s.settings.catalog_loading = false;
             }),
+            ("library-loading", |s: &mut AppState| {
+                s.context = None;
+                s.library = None;
+                s.library_loading = true;
+                s.library_error = None;
+                s.roots = Some(app::sample_roots());
+                s.roots_error = None;
+                s.steam = Some(app::sample_steam_status());
+                s.scan = None;
+                s.scan_notice = None;
+                s.scan_error = None;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.report.open = false;
+                s.skip_link_visible = false;
+            }),
+            ("library-empty", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_empty_library());
+                s.library_loading = false;
+                s.library_error = None;
+                s.roots = Some(Vec::new());
+                s.roots_error = None;
+                s.steam = Some(app::sample_steam_status());
+                s.scan = None;
+                s.scan_notice = None;
+                s.scan_error = None;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.report.open = false;
+                s.skip_link_visible = false;
+            }),
+            ("library-scanning", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.library_loading = false;
+                s.library_error = None;
+                s.roots = Some(app::sample_roots());
+                s.roots_error = None;
+                s.steam = Some(app::sample_steam_status());
+                s.scan = Some(app::sample_scan_job());
+                s.scan_notice = None;
+                s.scan_error = None;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.report.open = false;
+                s.skip_link_visible = false;
+            }),
+            ("library-scan-error", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.library_loading = false;
+                s.library_error = None;
+                s.roots = Some(app::sample_roots());
+                s.roots_error = None;
+                s.steam = Some(app::sample_steam_status());
+                s.scan = None;
+                s.scan_notice = None;
+                s.scan_error =
+                    Some("Scanning failed: permission denied for /home/player/Games.".to_owned());
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.report.open = false;
+                s.skip_link_visible = false;
+            }),
             ("report", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
@@ -449,6 +522,11 @@ pub fn run() {
                 .resizable(true)
                 .min_size((960.0, 600.0)),
         )
+        .on_focus(|s: &mut AppState, focused, _tx| {
+            if focused {
+                s.refresh_steam_live();
+            }
+        })
         .on_key_capture(|s: &mut AppState, event, tx| {
             if event.key != Key::Escape {
                 return false;

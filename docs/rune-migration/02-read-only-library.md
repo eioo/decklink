@@ -49,7 +49,7 @@ Scope: the browsing surface from `src/features/library/` and
 - [x] Port scan-root loading/add/remove/busy/error state.
 - [x] Port `useCatalogBootstrap`: status, background refresh, retry, 350 ms
       progress poll, and the rule that a cached catalog never blocks the library.
-- [ ] Port `useSteamLiveStatus`: 45 s refresh plus refresh on window focus.
+- [x] Port `useSteamLiveStatus`: 45 s refresh plus refresh on window focus.
 
 ## Library header and toolbar
 
@@ -144,6 +144,7 @@ Scope: the browsing surface from `src/features/library/` and
 - [x] Header status never changes shelf position.
 - [x] Covers show real artwork or the deterministic fallback, with no broken
       image boxes while loading.
-- [ ] Headless scenes cover: loading, cached library, scanning, empty roots,
-      empty results, no matches, selection with hidden games, scan error,
-      library error.
+- [x] Headless scenes cover loading, cached library, scanning, empty roots and
+      scan error.
+- [ ] Headless scenes cover empty results, no matches, selection with hidden
+      games and library error.

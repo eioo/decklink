@@ -18,8 +18,9 @@ use self::library_view::{
 };
 pub use self::sample::{
     sample_artwork_assets, sample_artwork_games, sample_artwork_picker, sample_candidate_artwork,
-    sample_catalog_status, sample_compatibility_tools, sample_import_backups, sample_import_review,
-    sample_library, sample_roots, sample_steam_matches, sample_steam_overview, sample_steam_status,
+    sample_catalog_status, sample_compatibility_tools, sample_empty_library, sample_import_backups,
+    sample_import_review, sample_library, sample_roots, sample_scan_job, sample_steam_matches,
+    sample_steam_overview, sample_steam_status,
 };
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;
@@ -79,8 +80,10 @@ pub struct AppState {
     pub import: import_ui::ImportUi,
     pub scan: Option<ScanJobView>,
     pub scan_notice: Option<String>,
+    pub scan_error: Option<String>,
     pub skip_link_visible: bool,
     last_scan_poll: f64,
+    last_steam_poll: f64,
     scan_started: bool,
 }
 
@@ -124,8 +127,10 @@ impl Default for AppState {
             import: import_ui::ImportUi::default(),
             scan: None,
             scan_notice: None,
+            scan_error: None,
             skip_link_visible: false,
             last_scan_poll: 0.0,
+            last_steam_poll: 0.0,
             scan_started: false,
         }
     }
@@ -165,6 +170,17 @@ impl AppState {
             Ok(_) => {}
             Err(error) => self.library_error = Some(error),
         }
+    }
+
+    pub fn refresh_steam_live(&mut self) {
+        if self.steam_load.is_pending() {
+            return;
+        }
+        let Some(context) = self.context.clone() else {
+            return;
+        };
+        self.steam_load
+            .request(context, |context| context.steam_live_status());
     }
 
     pub fn poll(&mut self, now: f64, tx: &mut rune::Tx) -> bool {
@@ -231,6 +247,12 @@ impl AppState {
             changed |= self.poll_scan();
         }
 
+        if steam_refresh_due(now, self.last_steam_poll, self.steam_load.is_pending()) {
+            self.last_steam_poll = now;
+            self.refresh_steam_live();
+            changed = true;
+        }
+
         if changed {
             tx.instant();
         }
@@ -253,10 +275,11 @@ impl AppState {
         self.scan_started = true;
         match ctx.start_scan() {
             Ok(job) => {
+                self.scan_error = None;
                 self.scan_notice = Some("Scanning approved folders".to_owned());
                 self.scan = Some(job);
             }
-            Err(error) => self.scan_notice = Some(error),
+            Err(error) => self.scan_error = Some(error),
         }
     }
 
@@ -271,14 +294,37 @@ impl AppState {
             return false;
         };
         let done = job.state != ScanJobState::Running;
+        let outcome = job.clone();
         self.scan = Some(job);
         if done {
             self.scan = None;
-            self.scan_notice = None;
+            self.apply_scan_outcome(&outcome);
             self.library_load.request(ctx, |ctx| ctx.library());
             self.library_loading = true;
         }
         true
+    }
+
+    fn apply_scan_outcome(&mut self, job: &ScanJobView) {
+        match job.state {
+            ScanJobState::Running => {}
+            ScanJobState::Completed => {
+                self.scan_notice = None;
+                self.scan_error = None;
+            }
+            ScanJobState::Cancelled => {
+                self.scan_notice = Some("Scan cancelled.".to_owned());
+                self.scan_error = None;
+            }
+            ScanJobState::Failed => {
+                self.scan_notice = None;
+                self.scan_error = Some(
+                    job.error
+                        .clone()
+                        .unwrap_or_else(|| "The scan failed.".to_owned()),
+                );
+            }
+        }
     }
 
     pub fn refresh_library(&mut self) {
@@ -295,6 +341,7 @@ impl AppState {
         }
         self.scan_started = false;
         self.scan_notice = None;
+        self.scan_error = None;
         self.maybe_start_scan();
     }
 
@@ -501,6 +548,10 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         root = root.child(dialog);
     }
     root
+}
+
+fn steam_refresh_due(now: f64, last: f64, pending: bool) -> bool {
+    !pending && now - last >= 45.0
 }
 
 #[cfg(test)]
@@ -1446,6 +1497,40 @@ mod tests {
             runtime.presented_focus_key(),
             Some(format!("report-alternative-{first}").as_str())
         );
+    }
+
+    #[test]
+    fn scan_outcomes_set_cancellation_notices_and_failures() {
+        let mut state = sample_state();
+        let job = |state, error| ScanJobView {
+            job_id: "scan-1".to_owned(),
+            state,
+            progress: crate::discovery::scanner::ScanProgress::default(),
+            snapshot: None,
+            error,
+        };
+        state.apply_scan_outcome(&job(ScanJobState::Cancelled, None));
+        assert_eq!(state.scan_notice.as_deref(), Some("Scan cancelled."));
+        assert!(state.scan_error.is_none());
+
+        state.apply_scan_outcome(&job(
+            ScanJobState::Failed,
+            Some("Permission denied.".to_owned()),
+        ));
+        assert!(state.scan_notice.is_none());
+        assert_eq!(state.scan_error.as_deref(), Some("Permission denied."));
+
+        state.apply_scan_outcome(&job(ScanJobState::Completed, None));
+        assert!(state.scan_notice.is_none());
+        assert!(state.scan_error.is_none());
+    }
+
+    #[test]
+    fn steam_status_refresh_is_due_every_45_seconds_without_overlapping() {
+        assert!(!steam_refresh_due(44.9, 0.0, false));
+        assert!(steam_refresh_due(45.0, 0.0, false));
+        assert!(!steam_refresh_due(90.0, 0.0, true));
+        assert!(steam_refresh_due(120.0, 45.0, false));
     }
 
     #[test]

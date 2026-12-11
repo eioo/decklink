@@ -95,17 +95,20 @@ the phase files.
   update service and `Validate with PICS` uses the identity validation service.
 - The Library status rail keeps notices and warnings beside each other, splits
   scan counts out of the live announcement, and keeps catalog progress within
-  the 960px layout. Tab traversal is covered for the Library and report.
+  the 960px layout. Scan completion, cancellation and failure have distinct
+  notices, and the live Steam status refreshes every 45 seconds and on focus.
+  Tab traversal is covered for the Library and report.
 - Settings lists offline-import backups with status, target path, damaged-journal
   errors, inline restore confirmation and restored-row disabling. Diagnostics use
   a two-column definition grid; the import-limits notice sits at the bottom.
-- `cargo test -p decklink`: 349 passed, 8 ignored.
+- Headless scenes cover a keyboard skip link, loading, cached, scanning,
+  empty-root and scan-error library states.
+- `cargo test -p decklink`: 351 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
-- The 45 s Steam live-status refresh with window-focus refresh.
 - Header bulk actions for review and official artwork.
-- Loading, empty-root and scan-error headless scenes.
+- Headless scenes for empty results, hidden selection and library errors.
 
 ## Next in Phase 3
 
@@ -137,6 +140,6 @@ implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 349 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
+| 2026-12-11 | pending | `cargo test -p decklink` | 351 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, scanning and scan error, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
 

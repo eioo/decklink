@@ -115,6 +115,12 @@ fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
             message: error.clone(),
             detail: None,
         }
+    } else if let Some(error) = &s.scan_error {
+        BaseStatus {
+            color: t.danger,
+            message: error.clone(),
+            detail: None,
+        }
     } else if let Some(scan) = &s.scan {
         BaseStatus {
             color: t.accent,
@@ -152,7 +158,11 @@ fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
 }
 
 fn library_warning(s: &AppState) -> Option<String> {
-    if s.startup_error.is_some() || s.library_error.is_some() || s.roots_error.is_some() {
+    if s.startup_error.is_some()
+        || s.library_error.is_some()
+        || s.roots_error.is_some()
+        || s.scan_error.is_some()
+    {
         return None;
     }
     let warnings = &s.library.as_ref()?.warnings;

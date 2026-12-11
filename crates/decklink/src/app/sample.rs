@@ -440,6 +440,38 @@ pub fn sample_import_review(candidate_id: &str) -> crate::app::import_ui::Import
     import
 }
 
+pub fn sample_scan_job() -> crate::services::discovery::scan::ScanJobView {
+    use crate::discovery::scanner::ScanProgress;
+    use crate::services::discovery::scan::{ScanJobState, ScanJobView};
+
+    ScanJobView {
+        job_id: "sample-scan".to_owned(),
+        state: ScanJobState::Running,
+        progress: ScanProgress {
+            directories_visited: 18,
+            entries_visited: 642,
+            files_inspected: 412,
+            candidates_found: 7,
+            elapsed_ms: 2_400,
+            directories_skipped: 3,
+            metadata_bytes_read: 1_200_000,
+        },
+        snapshot: None,
+        error: None,
+    }
+}
+
+pub fn sample_empty_library() -> LibrarySnapshot {
+    let mut library = sample_library();
+    library.candidates.clear();
+    library.installations.clear();
+    library.shortcuts.clear();
+    library.shortcut_matches.clear();
+    library.warnings.clear();
+    library.scanned_at = None;
+    library
+}
+
 pub fn sample_import_backups() -> crate::steam::offline_import::ImportBackupList {
     use crate::steam::offline_import::{
         ImportBackupList, ImportBackupSummary, ImportStatus, UnreadableImportBackup,
