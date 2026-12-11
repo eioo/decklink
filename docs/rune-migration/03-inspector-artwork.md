@@ -44,11 +44,18 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 - [x] Port launch-settings fields: executable, working directory, launch options
       and compatibility. Paths use the system mono stack at 11px; display name
       uses UI type. 40px fields, 11px muted labels.
-- [ ] Port detection disclosure:
+- [x] Port detection disclosure:
       role/engine, independent selection/launch/identity confidence as dot +
       text, discovery reasons, evidence, App ID source, SGDB identity, PICS
       validation, launch-option count and excluded helper/ignored paths.
       `Open detection report` closes the inspector and opens the report at top.
+- [x] Port the read-only discovery report section above the shelf, opened from
+      the toolbar shield or detection link: installation and target rows,
+      confidence dots, identity summary, evidence and debug JSON disclosure,
+      close focus return and Escape close.
+- [ ] Port installation decisions in the report: title, local App ID, SGDB
+      identity, preferred/alternative/ignore targets, `Save decisions` and
+      `Validate with PICS`.
 - [x] Port manual removal:
       only manual selections; `Remove from DeckLink`, copy `Game files are not
       deleted.`; inline `Confirm removal` / `Keep selection`; then call the
@@ -145,7 +152,7 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 - [x] All inspector fields edit, dirty tracking is correct, save and discard work.
 - [x] Compatibility values survive save/reopen; missing saved tools stay visible.
-- [ ] Detection details and report link work.
+- [x] Detection details and report link open the read-only report at top.
 - [x] Manual removal needs a second confirmation and never deletes game files.
 - [x] Official Steam artwork, saved-artwork gallery and deletion work through
       the real service paths.

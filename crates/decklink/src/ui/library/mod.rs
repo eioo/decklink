@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use rune::{El, ScrollSpec, col, row, text};
 
-use self::card::{grid, list};
+use self::card::{grid, grid_plain, list, list_plain};
 use crate::app::AppState;
 use crate::discovery::candidate::CandidateStatus;
 use crate::ui::components::{Variant, button, status_dot};
@@ -10,6 +10,7 @@ use crate::ui::theme::{Theme, type_};
 
 mod card;
 mod footer;
+mod report;
 mod status;
 mod toolbar;
 
@@ -153,16 +154,21 @@ fn body(
     }
 
     let content = match s.view_mode() {
+        crate::app::library_view::LibraryView::Grid if s.report_open => grid_plain(s, t, &groups),
         crate::app::library_view::LibraryView::Grid => grid(s, t, groups, shelf_width),
+        crate::app::library_view::LibraryView::List if s.report_open => list_plain(s, t, &groups),
         crate::app::library_view::LibraryView::List => list(t, groups),
     };
-    col()
+    let mut shelf = col()
         .key("library-shelf")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .scroll(ScrollSpec::default())
-        .child(content)
+        .scroll(ScrollSpec::default());
+    if s.report_open {
+        shelf = shelf.child(report::view(s, t));
+    }
+    shelf.child(content)
 }
 
 fn skeleton(t: &Theme) -> El {

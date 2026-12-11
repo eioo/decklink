@@ -29,7 +29,7 @@ pub fn grid(s: &AppState, t: &Theme, groups: Rc<Vec<LibraryGroup>>, shelf_width:
     col()
         .key("library-grid")
         .w_full()
-        .gaps(20.0, GAP)
+        .gaps(20.0, 16.0)
         .growth(GrowthSpec::default())
         .virtual_grid_cols(columns)
         .virtual_grid(
@@ -39,6 +39,28 @@ pub fn grid(s: &AppState, t: &Theme, groups: Rc<Vec<LibraryGroup>>, shelf_width:
             move |state: &AppState, index| card(state, &theme, &build_groups[index]),
         )
         .virtual_overscan(1.0, 0.5)
+}
+
+/// Plain grid used while the discovery report is open. The report and grid share
+/// one scroll container, so the virtual window (which needs to own its scroll
+/// ancestry) is replaced temporarily; normal browsing stays virtualized.
+pub fn grid_plain(s: &AppState, t: &Theme, groups: &[LibraryGroup]) -> El {
+    let theme = *t;
+    col()
+        .key("library-grid")
+        .w_full()
+        .auto_fill_columns(s.density().card_width())
+        .gaps(20.0, 16.0)
+        .children(groups.iter().map(|group| card(s, &theme, group)))
+}
+
+/// Plain list used while the discovery report is open.
+pub fn list_plain(s: &AppState, t: &Theme, groups: &[LibraryGroup]) -> El {
+    let theme = *t;
+    col()
+        .key("library-list")
+        .w_full()
+        .children(groups.iter().map(|group| row_item(s, &theme, group)))
 }
 
 pub fn list(t: &Theme, groups: Rc<Vec<LibraryGroup>>) -> El {

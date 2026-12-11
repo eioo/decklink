@@ -2,6 +2,7 @@ pub(crate) mod artwork_ui;
 pub(crate) mod import_ui;
 pub(crate) mod inspector;
 pub(crate) mod library_view;
+mod report;
 mod sample;
 pub(crate) mod settings;
 
@@ -72,6 +73,8 @@ pub struct AppState {
     pub view: LibraryViewPreferences,
     pub selection_mode: bool,
     pub selected: HashSet<String>,
+    pub report_open: bool,
+    pub report_evidence: HashSet<String>,
     pub inspector: inspector::InspectorState,
     pub artwork_ui: artwork_ui::ArtworkUi,
     pub import: import_ui::ImportUi,
@@ -115,6 +118,8 @@ impl Default for AppState {
             view,
             selection_mode: false,
             selected: HashSet::new(),
+            report_open: false,
+            report_evidence: HashSet::new(),
             inspector: inspector::InspectorState::default(),
             artwork_ui: artwork_ui::ArtworkUi::default(),
             import: import_ui::ImportUi::default(),
@@ -972,6 +977,110 @@ mod tests {
         assert!(runtime.find("artwork-picker-query").is_none());
         assert!(runtime.find("artwork-category-portrait").is_none());
         assert!(runtime.find("artwork-picker-clear").is_some());
+    }
+
+    #[test]
+    fn report_keeps_the_shelf_scrollable() {
+        let mut state = sample_state();
+        state.report_open = true;
+        let last = state.groups().last().unwrap().id.clone();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        runtime.update(|_, tx| tx.scroll_to_bottom_instant("library-shelf"));
+        runtime.frame(1.0);
+        assert!(runtime.find(&format!("game-{last}")).is_some());
+    }
+
+    #[test]
+    fn toolbar_report_toggle_opens_and_closes_the_report() {
+        let state = sample_state();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        runtime.click("library-report");
+        runtime.frame(1.0);
+        runtime.update(|s: &mut AppState, _| assert!(s.report_open));
+        assert!(runtime.find("library-report-section").is_some());
+        assert!(runtime.find("report-close").is_some());
+        assert_eq!(runtime.presented_focus_key(), Some("report-close"));
+        runtime.click("library-report");
+        runtime.frame(2.0);
+        runtime.update(|s: &mut AppState, _| assert!(!s.report_open));
+        assert_eq!(runtime.presented_focus_key(), Some("library-report"));
+    }
+
+    #[test]
+    fn report_opens_from_the_inspector_and_returns_focus_to_the_toolbar() {
+        let mut state = sample_state();
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        state.inspector.detection_open = true;
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("inspector-detection-report").is_some());
+        runtime.update(|_, tx| tx.scroll_to_bottom_instant("inspector-body"));
+        runtime.frame(0.5);
+        runtime.click("inspector-detection-report");
+        runtime.frame(1.0);
+        runtime.update(|s: &mut AppState, _| {
+            assert!(s.report_open);
+            assert!(!s.inspector.is_open());
+        });
+        assert!(runtime.find("library-report-section").is_some());
+        assert!(runtime.find("report-close").is_some());
+
+        let installation = runtime
+            .state
+            .library
+            .as_ref()
+            .unwrap()
+            .installations
+            .first()
+            .unwrap()
+            .id
+            .clone();
+        runtime.click(&format!("report-evidence-{installation}"));
+        runtime.frame(2.0);
+        runtime.update(|s: &mut AppState, _| {
+            assert!(s.report_evidence.contains(&installation));
+        });
+
+        runtime.click("report-close");
+        runtime.frame(3.0);
+        runtime.update(|s: &mut AppState, _| assert!(!s.report_open));
+        assert_eq!(runtime.presented_focus_key(), Some("library-report"));
     }
 
     #[test]
