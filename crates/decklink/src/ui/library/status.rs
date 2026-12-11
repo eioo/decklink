@@ -49,7 +49,7 @@ pub(super) fn rail(s: &AppState, t: &Theme) -> El {
     let mut bar = row()
         .key("library-status")
         .w_full()
-        .h(36.0)
+        .h(44.0)
         .gap(8.0)
         .center_y()
         .child(messages);
@@ -103,22 +103,10 @@ fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
             message: error.clone(),
             detail: None,
         }
-    } else if let Some(error) = &s.library_error {
+    } else if s.library_error.is_some() || s.roots_error.is_some() || s.scan_error.is_some() {
         BaseStatus {
             color: t.danger,
-            message: error.clone(),
-            detail: None,
-        }
-    } else if let Some(error) = &s.roots_error {
-        BaseStatus {
-            color: t.danger,
-            message: error.clone(),
-            detail: None,
-        }
-    } else if let Some(error) = &s.scan_error {
-        BaseStatus {
-            color: t.danger,
-            message: error.clone(),
+            message: "Needs attention".to_owned(),
             detail: None,
         }
     } else if let Some(scan) = &s.scan {

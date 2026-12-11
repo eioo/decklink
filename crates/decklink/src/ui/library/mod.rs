@@ -9,6 +9,7 @@ use crate::ui::components::{Variant, button, status_dot};
 use crate::ui::theme::{Theme, type_};
 
 mod card;
+mod errors;
 mod footer;
 mod report;
 mod status;
@@ -27,7 +28,11 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
         .padding(if narrow { 16.0 } else { 24.0 })
         .gap(if narrow { 12.0 } else { 16.0 })
         .child(header(s, t, total, roots, scanning))
-        .child(status::rail(s, t))
+        .child(status::rail(s, t));
+    if let Some(banners) = errors::view(s, t) {
+        screen = screen.child(banners);
+    }
+    screen = screen
         .child(toolbar::view(s, t, narrow, groups.len(), scanning))
         .child(body(s, t, groups, total, roots, shelf_width(width, narrow)));
 

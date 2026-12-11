@@ -335,6 +335,14 @@ impl AppState {
         self.library_load.request(ctx, |ctx| ctx.library());
     }
 
+    pub fn refresh_roots(&mut self) {
+        let Some(context) = self.context.clone() else {
+            return;
+        };
+        self.roots_load
+            .request(context, |context| context.scan_roots());
+    }
+
     pub fn rescan(&mut self) {
         if self.scan.is_some() {
             return;
@@ -1670,6 +1678,43 @@ mod tests {
         assert_eq!(state.filter(), LibraryFilter::All);
         assert!(state.query.text.is_empty());
         assert_eq!(state.hidden_selected_count(), 0);
+    }
+
+    #[test]
+    fn library_error_banners_offer_retries_and_fit_960() {
+        let mut state = sample_state();
+        state.library_error = Some("The library could not be read.".to_owned());
+        state.scan_error = Some("The scan could not finish.".to_owned());
+        state.roots_error = Some("The scan folders could not be read.".to_owned());
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (960.0, 600.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        for key in [
+            "library-error-banner",
+            "library-error-retry",
+            "scan-error-banner",
+            "scan-error-retry",
+            "roots-error-banner",
+            "roots-error-retry",
+        ] {
+            let element = runtime
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key}"));
+            assert!(
+                element.rect[0] + element.rect[2] <= 960.0 + 0.5,
+                "{key} overflows: {:?}",
+                element.rect
+            );
+        }
     }
 
     #[test]

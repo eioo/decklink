@@ -104,8 +104,9 @@ the phase files.
 - Headless scenes cover a keyboard skip link, loading, cached, scanning,
   empty-root, empty-result, hidden-selection, scan-error and library-error
   states. Selection offers select/deselect shown, deselect all, a hidden count
-  and `Show all`.
-- `cargo test -p decklink`: 354 passed, 8 ignored.
+  and `Show all`. Library, scan and root failures show inline error banners with
+  retry, while the 44px status rail keeps a concise danger status.
+- `cargo test -p decklink`: 355 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -141,6 +142,6 @@ implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 354 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, no results, hidden selection, scanning and scan error, library error, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
+| 2026-12-11 | pending | `cargo test -p decklink` | 355 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, no results, hidden selection, scanning and scan error, library error with retry banners, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
 
