@@ -5,9 +5,10 @@ credentials and the discovery report.
 
 ## Import review state
 
-Implemented slice: the inspector now reviews, imports or updates **one** game at
-a time through live Steam or the closed-Steam offline path. Batch selection
-import, close-and-reopen orchestration and backup restore remain below.
+Implemented slice: the inspector reviews, imports or updates **one** game at a
+time through live Steam or the closed-Steam offline path. Settings lists and
+restores offline-import backups. Batch selection import and close-and-reopen
+orchestration remain below.
 
 - [x] Single-game status check: live/offline mode, capabilities, live duplicate
       list or offline plan, executable update and name-conflict rules, plan
@@ -68,15 +69,17 @@ import, close-and-reopen orchestration and backup restore remain below.
       progress, summary, `onImported`, Steam restart. The single-game path calls
       plan/apply directly and does not need a restart because it only runs while
       Steam is already closed.
-- [ ] Port Settings → import backups:
+- [x] Port Settings → import backups:
       - divided surface, one row per backup;
       - local creation time, target `shortcuts.vdf`, status dot + text
         (`Committed`, `Restored`, `Failed and rolled back`,
         `Needs manual recovery`, `Interrupted`);
       - 36px `Restore` with inline confirmation;
       - restored backups disabled;
-      - refuse when Steam is running or the target changed.
-- [ ] Keep the explicit-confirmation requirement and no force-kill rule.
+      - refuse when Steam is running or the target changed. The refusal comes
+        from the existing backend restore path; live restore remains a hardware
+        check.
+- [x] Keep the explicit-confirmation requirement and no force-kill rule.
 
 ## Settings
 
@@ -106,36 +109,41 @@ import, close-and-reopen orchestration and backup restore remain below.
       - password-style key field, `Save`, `Test`, `Replace`, `Clear`;
       - saved key never echoed;
       - file fallback warning and unencrypted-at-rest copy.
-- [ ] Port diagnostics definition grid; single column below 640px.
-- [ ] Port the one bottom notice for live/offline import limits and the enabled
-      Steam-writes value.
-- [ ] Port app info version.
+- [x] Port diagnostics two-column definition grid with a single-column fallback
+      below 640px.
+- [x] Port the one bottom notice for live/offline import limits; the enabled
+      Steam-writes value is data in diagnostics, not a repeated banner.
+- [x] Port app info name and version.
 
 ## Discovery report
 
-- [ ] Port `InstallationReport` as a flat full-width section above the grid,
+- [x] Port `InstallationReport` as a flat full-width section above the grid,
       not a dialog.
-- [ ] Port one row per installation:
+- [x] Port one row per installation:
       title, root path, engine, root/identity/launch confidence as dot + text,
       recommended target, alternatives, auxiliary/ignored targets, identity
       source, PICS launch evidence and a disclosure with debug JSON.
-- [ ] Port controls: 40px title/local App ID/SGDB identity inputs, preferred
+- [x] Port controls: 40px title/local App ID/SGDB identity inputs, preferred
       target radio, `Alternative`/`Ignore` checkboxes, `Save decisions`,
-      `Validate with PICS`.
-- [ ] Port two-column layout at ≥1024px with a 300px decision column; one column
+      `Validate with PICS`. PICS validation is wired to the identity service;
+      live network verification remains a hardware check.
+- [x] Port two-column layout at ≥1024px with a 300px decision column; one column
       below. Inputs full width and shrinkable.
-- [ ] Port `scannedAt` formatting, warnings and save/validate notices.
-- [ ] Keep PICS arguments non-applied and evidence as text, never decoration.
+- [x] Port `scannedAt` formatting, warnings and save/validate notices.
+- [x] Keep PICS arguments non-applied and evidence as text, never decoration.
 
 ## Acceptance
 
 - [ ] Live import adds shortcuts one at a time and applies saved artwork.
-- [ ] Offline import writes one backed-up transaction and can restore it.
+- [x] Offline import writes one backed-up transaction and Settings can restore it
+      through the confirmed backend path.
 - [ ] Duplicate detection and update-only flows never create a second entry.
 - [ ] Steam closed/reopen flow completes and the dialog ends in Done/Close.
-- [ ] Settings can select a target, add/remove roots, add a manual executable,
-      refresh catalog, change artwork source and manage the SteamGridDB key.
-- [ ] Discovery report saves decisions and validates with PICS.
+- [x] Settings can select a target, add/remove roots, add a manual executable,
+      refresh catalog, change artwork source, manage the SteamGridDB key and
+      restore import backups.
+- [x] Discovery report saves decisions and validates with PICS; live PICS
+      verification remains a hardware check.
 - [ ] Headless scenes cover: live ready, offline ready, unavailable, duplicates,
       running progress, partial failure, retry, backup restore, settings sections,
       report open/closed.

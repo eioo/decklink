@@ -1,4 +1,5 @@
 mod artwork;
+mod backups;
 mod catalog;
 mod roots;
 mod steam;
@@ -6,7 +7,8 @@ mod steam;
 use rune::{El, ScrollSpec, col, row, spacer, text};
 
 use crate::app::AppState;
-use crate::ui::theme::{Theme, type_};
+use crate::services::app::get_app_info;
+use crate::ui::theme::{RADIUS, Theme, type_};
 
 pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
     let content_width = content_width(width, narrow);
@@ -30,7 +32,9 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
                     .child(roots::view(s, t, false))
                     .child(artwork::view(s, t, false))
                     .child(catalog::view(s, t, false, content_width))
-                    .child(diagnostics_section(s, t, false)),
+                    .child(backups::view(s, t, false))
+                    .child(diagnostics_section(t, false, content_width))
+                    .child(import_notice(t)),
             ),
         )
 }
@@ -87,49 +91,143 @@ fn header_row(t: &Theme, label: &str, action: Option<El>) -> El {
     line
 }
 
-fn diagnostics_section(s: &AppState, t: &Theme, first: bool) -> El {
-    let target = s
-        .library
-        .as_ref()
-        .map(|library| library.target.label.clone())
-        .unwrap_or_else(|| "Not available".to_owned());
-    let roots = s.roots.as_ref().map_or_else(
-        || "Unavailable".to_owned(),
-        |roots| match roots.len() {
-            1 => "1 approved folder".to_owned(),
-            count => format!("{count} approved folders"),
-        },
-    );
+fn diagnostics_section(t: &Theme, first: bool, content_width: f32) -> El {
+    let info = get_app_info();
+    let writes_color = if info.steam_writes_enabled {
+        t.success
+    } else {
+        t.warning
+    };
+    let entries = [
+        (
+            "settings-diagnostic-app-version",
+            "App version",
+            format!("{} {}", info.name, info.version),
+            t.fg,
+        ),
+        (
+            "settings-diagnostic-steam-writes",
+            "Steam writes",
+            if info.steam_writes_enabled {
+                "Live + offline".to_owned()
+            } else {
+                "Disabled".to_owned()
+            },
+            writes_color,
+        ),
+        (
+            "settings-diagnostic-steam-metadata",
+            "Steam metadata",
+            "Read only".to_owned(),
+            t.fg,
+        ),
+        (
+            "settings-diagnostic-discovery",
+            "Discovery",
+            "Read-only scanner".to_owned(),
+            t.fg,
+        ),
+    ];
+
+    let body = if content_width >= 640.0 {
+        let mut grid = col().key("settings-diagnostics").w_full();
+        for chunk in entries.chunks(2) {
+            let mut line = row()
+                .w_full()
+                .gap(24.0)
+                .border_sides([0.0, 0.0, 1.0, 0.0], t.line_subtle);
+            let (key, label, value, color) = &chunk[0];
+            line = line.child(diagnostic_pair(t, key, label, value, *color));
+            if let Some((key, label, value, color)) = chunk.get(1) {
+                line = line.child(diagnostic_pair(t, key, label, value, *color));
+            } else {
+                line = line.child(spacer());
+            }
+            grid = grid.child(line);
+        }
+        grid
+    } else {
+        col().w_full().children(
+            entries
+                .into_iter()
+                .map(|(key, label, value, color)| info_row(t, key, label, &value, color)),
+        )
+    };
 
     section(
         t,
         "Diagnostics",
-        "Build information and read capabilities.",
+        "Build information and write capabilities.",
         first,
-        vec![
-            col()
-                .w_full()
-                .child(info_row(t, "App version", env!("CARGO_PKG_VERSION"))),
-            col().w_full().child(info_row(t, "Library target", &target)),
-            col().w_full().child(info_row(t, "Scan roots", &roots)),
-            col()
-                .w_full()
-                .child(info_row(t, "Steam metadata", "Read only")),
-            col()
-                .w_full()
-                .child(info_row(t, "Discovery", "Read-only scanner")),
-        ],
+        vec![body],
     )
 }
 
-fn info_row(t: &Theme, label: &str, value: &str) -> El {
+fn diagnostic_pair(
+    t: &Theme,
+    key: &'static str,
+    label: &str,
+    value: &str,
+    color: rune::Color,
+) -> El {
+    row()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(12.0)
+        .justify_between()
+        .py(8.0)
+        .child(
+            text(label.to_owned())
+                .font(type_::BODY)
+                .color(t.fg_faint)
+                .min_w(0.0),
+        )
+        .child(
+            text(value.to_owned())
+                .key(key)
+                .font(type_::COMPACT)
+                .color(color)
+                .max_lines(1),
+        )
+}
+
+fn info_row(t: &Theme, key: &'static str, label: &str, value: &str, color: rune::Color) -> El {
     row()
         .w_full()
         .gap(16.0)
         .py(8.0)
         .border_sides([0.0, 0.0, 1.0, 0.0], t.line_subtle)
         .child(text(label).font(type_::BODY).color(t.fg_faint).grow(1.0))
-        .child(text(value).font(type_::COMPACT).color(t.fg))
+        .child(
+            text(value.to_owned())
+                .key(key)
+                .font(type_::COMPACT)
+                .color(color)
+                .max_lines(1),
+        )
+}
+
+fn import_notice(t: &Theme) -> El {
+    col()
+        .key("settings-import-notice")
+        .w_full()
+        .radius(RADIUS)
+        .border(1.0, t.line_subtle)
+        .fill(t.window)
+        .px(14.0)
+        .py(10.0)
+        .gap(4.0)
+        .child(
+            text("Live and offline import")
+                .font(type_::COMPACT)
+                .color(t.fg),
+        )
+        .child(
+            text("Live import uses the running Steam client and confirms each shortcut by reading it back. Offline import works only while Steam is closed, backs up shortcuts.vdf, rejects stale plans and writes saved artwork into Steam's grid folder. When live changes are unavailable, DeckLink can close Steam, import or update offline and reopen it after you confirm.")
+                .font(type_::METADATA)
+                .color(t.fg_muted)
+                .wrap(),
+        )
 }
 
 fn error_text(t: &Theme, message: &str) -> El {

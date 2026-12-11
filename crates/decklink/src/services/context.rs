@@ -19,7 +19,10 @@ use crate::steam::live::models::{
     LiveArtworkResult, LiveShortcutDraft, LiveShortcutList, LiveShortcutUpdate,
     LiveShortcutWriteResult, SteamLiveStatus,
 };
-use crate::steam::offline_import::{OfflineImportOutcome, OfflineImportPlan, OfflineShortcutDraft};
+use crate::steam::offline_import::{
+    ImportBackupList, ImportBackupSummary, OfflineImportOutcome, OfflineImportPlan,
+    OfflineShortcutDraft,
+};
 use crate::steam::targets::SteamOverview;
 use crate::storage::scan_roots::ScanRoot;
 
@@ -249,6 +252,22 @@ impl AppContext {
                 plan,
                 true,
             ))
+    }
+
+    pub fn import_backups(self: &Arc<Self>) -> Result<ImportBackupList, String> {
+        crate::services::offline_import::list_import_backups(self.clone())
+    }
+
+    pub fn restore_import_backup(
+        self: &Arc<Self>,
+        backup_id: String,
+    ) -> Result<ImportBackupSummary, String> {
+        crate::services::offline_import::restore_import_backup(
+            self.clone(),
+            self.state(),
+            backup_id,
+            true,
+        )
     }
 
     pub fn steam_targets(self: &Arc<Self>) -> Result<SteamOverview, String> {

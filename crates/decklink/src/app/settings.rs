@@ -1,11 +1,15 @@
 //! Settings requests, Steam target confirmation and catalog refresh state.
 
 mod artwork;
+mod backups;
 mod catalog;
 
 pub use artwork::{
     begin_artwork_key_edit, cancel_artwork_key_edit, clear_artwork_key, open_artwork_source_menu,
     save_artwork_key, test_artwork_key,
+};
+pub use backups::{
+    begin_restore_backup, cancel_restore_backup, refresh as refresh_backups, restore_backup,
 };
 
 use rune::{Latest, TextEdit};
@@ -15,6 +19,7 @@ use crate::artwork::model::{ArtworkPreferences, OfficialArtworkSource};
 use crate::catalog::CatalogStatus;
 use crate::services::artwork::ArtworkKeyStatus;
 use crate::services::discovery::library::LibrarySnapshot;
+use crate::steam::offline_import::{ImportBackupList, ImportBackupSummary};
 use crate::steam::targets::SteamOverview;
 use crate::storage::scan_roots::ScanRoot;
 
@@ -65,6 +70,14 @@ pub struct SettingsState {
     catalog_poll: Latest<CatalogStatus>,
     catalog_refresh: Latest<Result<CatalogStatus, String>>,
     last_catalog_poll: f64,
+    pub backups: Option<ImportBackupList>,
+    pub backups_loading: bool,
+    pub backups_error: Option<String>,
+    pub backups_notice: Option<String>,
+    pub backup_confirm: Option<String>,
+    pub backup_restoring: Option<String>,
+    backups_load: Latest<Result<ImportBackupList, String>>,
+    backup_restore: Latest<Result<ImportBackupSummary, String>>,
 }
 
 impl SettingsState {
@@ -81,7 +94,9 @@ impl SettingsState {
         self.artwork_key_clear.set_waker(waker.clone());
         self.catalog_load.set_waker(waker.clone());
         self.catalog_poll.set_waker(waker.clone());
-        self.catalog_refresh.set_waker(waker);
+        self.catalog_refresh.set_waker(waker.clone());
+        self.backups_load.set_waker(waker.clone());
+        self.backup_restore.set_waker(waker);
     }
 }
 
@@ -96,6 +111,7 @@ pub fn open(s: &mut AppState) {
         catalog::refresh_status(s);
     }
     artwork::refresh(s);
+    backups::refresh(s);
 }
 
 pub fn refresh_steam(s: &mut AppState) {
@@ -355,6 +371,33 @@ pub fn poll(s: &mut AppState, now: f64) -> bool {
         changed = true;
     }
 
+    if let Some(result) = s.settings.backups_load.take() {
+        s.settings.backups_loading = false;
+        match result {
+            Ok(list) => {
+                s.settings.backups = Some(list);
+                s.settings.backups_error = None;
+            }
+            Err(error) => s.settings.backups_error = Some(error),
+        }
+        changed = true;
+    }
+
+    if let Some(result) = s.settings.backup_restore.take() {
+        s.settings.backup_restoring = None;
+        s.settings.backup_confirm = None;
+        match result {
+            Ok(_) => {
+                s.settings.backups_notice = Some("Backup restored.".to_owned());
+                backups::refresh(s);
+                s.refresh_library();
+                refresh_steam(s);
+            }
+            Err(error) => s.settings.backups_error = Some(error),
+        }
+        changed = true;
+    }
+
     changed |= catalog::poll(s, now);
 
     changed
@@ -372,8 +415,8 @@ fn artwork_storage_saved(storage: &str) -> &'static str {
 mod tests {
     use super::*;
     use crate::app::{
-        AppState, Screen, sample_catalog_status, sample_library, sample_roots,
-        sample_steam_overview,
+        AppState, Screen, sample_catalog_status, sample_import_backups, sample_library,
+        sample_roots, sample_steam_overview,
     };
     use rune::{Env, Runtime};
 
@@ -396,6 +439,8 @@ mod tests {
         });
         state.settings.artwork_status_loading = false;
         state.settings.artwork_editing = false;
+        state.settings.backups = Some(sample_import_backups());
+        state.settings.backups_loading = false;
         state
     }
 
@@ -430,6 +475,154 @@ mod tests {
         runtime.frame(2.0);
         assert!(runtime.find("settings-artwork-key").is_none());
         assert!(runtime.find("settings-artwork-test").is_some());
+    }
+
+    #[test]
+    fn diagnostics_use_two_columns_and_show_the_import_notice() {
+        let mut runtime = Runtime::new(
+            state(),
+            crate::app::view,
+            (960.0, 600.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let element = |runtime: &Runtime<AppState>, key: &str| {
+            runtime
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key}"))
+        };
+        let version = element(&runtime, "settings-diagnostic-app-version");
+        let writes = element(&runtime, "settings-diagnostic-steam-writes");
+        assert!((version.rect[1] - writes.rect[1]).abs() < 0.5);
+        assert!(writes.rect[0] > version.rect[0]);
+        assert_eq!(writes.text.as_deref(), Some("Live + offline"));
+        assert!(runtime.find("settings-import-notice").is_some());
+    }
+
+    #[test]
+    fn backups_render_statuses_and_damaged_entries() {
+        let mut runtime = runtime(state());
+        runtime.frame(0.0);
+        assert!(runtime.find("settings-backups").is_some());
+        assert!(runtime.find("settings-backup-1796956800000-1-1").is_some());
+        assert!(runtime.find("settings-backup-1796870400000-1-2").is_some());
+        assert!(
+            runtime
+                .find("settings-backup-unreadable-1796784000000-1-3")
+                .is_some()
+        );
+        let status = |runtime: &Runtime<AppState>, key: &str| {
+            runtime
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .and_then(|element| element.text)
+        };
+        assert_eq!(
+            status(&runtime, "settings-backup-status-1796956800000-1-1").as_deref(),
+            Some("Committed")
+        );
+        assert_eq!(
+            status(&runtime, "settings-backup-status-1796870400000-1-2").as_deref(),
+            Some("Restored")
+        );
+    }
+
+    #[test]
+    fn restoring_a_backup_requires_confirmation_then_reports_missing_context() {
+        let mut runtime = runtime(state());
+        runtime.frame(0.0);
+        runtime.click("settings-backup-restore-1796956800000-1-1");
+        runtime.frame(1.0);
+        assert_eq!(
+            runtime.state.settings.backup_confirm.as_deref(),
+            Some("1796956800000-1-1")
+        );
+        assert!(
+            runtime
+                .find("settings-backup-confirm-1796956800000-1-1")
+                .is_some()
+        );
+        assert!(
+            runtime
+                .find("settings-backup-cancel-1796956800000-1-1")
+                .is_some()
+        );
+
+        runtime.click("settings-backup-cancel-1796956800000-1-1");
+        runtime.frame(2.0);
+        assert!(runtime.state.settings.backup_confirm.is_none());
+
+        runtime.click("settings-backup-restore-1796956800000-1-1");
+        runtime.frame(3.0);
+        runtime.click("settings-backup-confirm-1796956800000-1-1");
+        runtime.frame(4.0);
+        assert!(
+            runtime
+                .state
+                .settings
+                .backups_error
+                .as_deref()
+                .is_some_and(|error| error.contains("app context"))
+        );
+        assert!(runtime.state.settings.backup_restoring.is_none());
+        assert!(runtime.find("settings-backups-error").is_some());
+    }
+
+    #[test]
+    fn backup_rows_and_confirmation_fit_a_960_window() {
+        let mut state = state();
+        state.settings.backup_confirm = Some("1796956800000-1-1".to_owned());
+        let mut runtime = Runtime::new(
+            state,
+            crate::app::view,
+            (960.0, 600.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        for key in [
+            "settings-backups",
+            "settings-backup-1796956800000-1-1",
+            "settings-backup-confirm-1796956800000-1-1",
+            "settings-backup-cancel-1796956800000-1-1",
+        ] {
+            let element = runtime
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key}"));
+            assert!(element.rect[2] > 0.0, "{key} has no width");
+            assert!(
+                element.rect[0] + element.rect[2] <= 960.0 + 0.5,
+                "{key} overflows: {:?}",
+                element.rect
+            );
+        }
+    }
+
+    #[test]
+    fn restored_backups_cannot_be_restored_again() {
+        let mut runtime = runtime(state());
+        runtime.frame(0.0);
+        let button = runtime
+            .elements()
+            .into_iter()
+            .find(|element| {
+                element.key.as_deref() == Some("settings-backup-restore-1796870400000-1-2")
+            })
+            .expect("restored backup action");
+        assert!(button.disabled);
+        runtime.click("settings-backup-restore-1796870400000-1-2");
+        runtime.frame(1.0);
+        assert!(runtime.state.settings.backup_confirm.is_none());
     }
 
     #[test]

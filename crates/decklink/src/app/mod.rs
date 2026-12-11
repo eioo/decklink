@@ -18,8 +18,8 @@ use self::library_view::{
 };
 pub use self::sample::{
     sample_artwork_assets, sample_artwork_games, sample_artwork_picker, sample_candidate_artwork,
-    sample_catalog_status, sample_compatibility_tools, sample_import_review, sample_library,
-    sample_roots, sample_steam_matches, sample_steam_overview, sample_steam_status,
+    sample_catalog_status, sample_compatibility_tools, sample_import_backups, sample_import_review,
+    sample_library, sample_roots, sample_steam_matches, sample_steam_overview, sample_steam_status,
 };
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;
@@ -503,7 +503,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
     fn sample_state() -> AppState {
         AppState {
@@ -1275,6 +1275,212 @@ mod tests {
                 .find(&format!("report-error-{installation}"))
                 .is_some()
         );
+    }
+
+    #[test]
+    fn status_rail_keeps_warnings_beside_notices_and_splits_scan_counts() {
+        let mut state = sample_state();
+        if let Some(library) = state.library.as_mut() {
+            library.warnings = vec!["One installation needs review".to_owned()];
+        }
+        state.scan_notice = Some("Scan finished".to_owned());
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let text = |runtime: &Runtime<AppState>, key: &str| {
+            runtime
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .and_then(|element| element.text)
+        };
+        assert_eq!(
+            text(&runtime, "library-status-message").as_deref(),
+            Some("Scan finished")
+        );
+        assert_eq!(
+            text(&runtime, "library-status-warning").as_deref(),
+            Some("One installation needs review")
+        );
+
+        runtime.update(|s: &mut AppState, _| {
+            s.scan = Some(ScanJobView {
+                job_id: "scan-1".to_owned(),
+                state: ScanJobState::Running,
+                progress: crate::discovery::scanner::ScanProgress {
+                    directories_visited: 2,
+                    files_inspected: 10,
+                    candidates_found: 3,
+                    ..Default::default()
+                },
+                snapshot: None,
+                error: None,
+            });
+            s.scan_notice = None;
+        });
+        runtime.frame(1.0);
+        assert_eq!(
+            text(&runtime, "library-status-message").as_deref(),
+            Some("Scanning")
+        );
+        assert_eq!(
+            text(&runtime, "library-status-progress").as_deref(),
+            Some("2 folders · 10 files · 3 candidates")
+        );
+        assert_eq!(
+            text(&runtime, "library-status-warning").as_deref(),
+            Some("One installation needs review")
+        );
+    }
+
+    #[test]
+    fn status_rail_keeps_catalog_amount_inside_a_960_window() {
+        let mut state = sample_state();
+        if let Some(library) = state.library.as_mut() {
+            library.warnings = vec!["One installation needs review".to_owned()];
+        }
+        state.scan_notice = Some("Scan finished · 12 games found".to_owned());
+        let mut catalog = sample_catalog_status();
+        catalog.ready = false;
+        catalog.refreshing = true;
+        catalog.phase = "downloading";
+        catalog.downloaded_bytes = 47_000_000;
+        catalog.total_bytes = Some(112_000_000);
+        state.settings.catalog = Some(catalog);
+        state.settings.catalog_loading = false;
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (960.0, 600.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let amount = runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some("library-catalog-amount"))
+            .expect("catalog amount");
+        assert!(amount.rect[2] > 0.0);
+        assert!(amount.rect[0] + amount.rect[2] <= 960.0 + 0.5);
+    }
+
+    #[test]
+    fn report_tab_traversal_reaches_target_controls_in_order() {
+        let state = sample_state();
+        let installation = state
+            .library
+            .as_ref()
+            .unwrap()
+            .installations
+            .first()
+            .unwrap()
+            .id
+            .clone();
+        let targets: Vec<String> = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.installation_id == installation)
+            .map(|candidate| candidate.id.clone())
+            .collect();
+        let first = targets.first().unwrap().clone();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        runtime.click("library-report");
+        runtime.frame(1.0);
+        assert_eq!(runtime.presented_focus_key(), Some("report-close"));
+        let tab = |runtime: &mut Runtime<AppState>| {
+            runtime.key(KeyEvent {
+                key: Key::Tab,
+                mods: Mods::default(),
+            });
+            runtime.frame(2.0);
+        };
+        tab(&mut runtime);
+        assert_eq!(
+            runtime.presented_focus_key(),
+            Some(format!("report-preferred-{first}").as_str())
+        );
+        tab(&mut runtime);
+        assert_eq!(
+            runtime.presented_focus_key(),
+            Some(format!("report-alternative-{first}").as_str())
+        );
+        tab(&mut runtime);
+        assert_eq!(
+            runtime.presented_focus_key(),
+            Some(format!("report-ignore-{first}").as_str())
+        );
+        runtime.key(KeyEvent {
+            key: Key::Tab,
+            mods: Mods {
+                shift: true,
+                ..Mods::default()
+            },
+        });
+        runtime.frame(2.0);
+        assert_eq!(
+            runtime.presented_focus_key(),
+            Some(format!("report-alternative-{first}").as_str())
+        );
+    }
+
+    #[test]
+    fn library_tab_traversal_moves_through_browsing_controls() {
+        let state = sample_state();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let mut keys = Vec::new();
+        for _ in 0..16 {
+            runtime.key(KeyEvent {
+                key: Key::Tab,
+                mods: Mods::default(),
+            });
+            runtime.frame(2.0);
+            if let Some(key) = runtime.presented_focus_key() {
+                keys.push(key.to_owned());
+            }
+        }
+        for expected in [
+            "selection-toggle",
+            "rescan",
+            "library-search",
+            "library-report",
+        ] {
+            assert!(
+                keys.iter().any(|key| key == expected),
+                "missing {expected}: {keys:?}"
+            );
+        }
+        assert!(keys.windows(2).all(|pair| pair[0] != pair[1]));
     }
 
     #[test]

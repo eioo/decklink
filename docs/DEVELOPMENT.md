@@ -31,6 +31,7 @@ preferences:
 cargo run -p decklink -- --scene library
 cargo run -p decklink -- --scene catalog
 cargo run -p decklink -- --scene report
+cargo run -p decklink -- --scene library-warning
 cargo run -p decklink -- --scene report-evidence
 cargo run -p decklink -- --scene catalog-error
 cargo run -p decklink -- --scene selection

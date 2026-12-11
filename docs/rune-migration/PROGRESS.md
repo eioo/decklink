@@ -93,13 +93,19 @@ the phase files.
   decisions edit title, local App ID, SteamGridDB identity, confirmed state and
   preferred/alternative/ignored targets; `Save decisions` uses the existing
   update service and `Validate with PICS` uses the identity validation service.
-- `cargo test -p decklink`: 338 passed, 8 ignored.
+- The Library status rail keeps notices and warnings beside each other, splits
+  scan counts out of the live announcement, and keeps catalog progress within
+  the 960px layout. Tab traversal is covered for the Library and report.
+- Settings lists offline-import backups with status, target path, damaged-journal
+  errors, inline restore confirmation and restored-row disabling. Diagnostics use
+  a two-column definition grid; the import-limits notice sits at the bottom.
+- `cargo test -p decklink`: 348 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
-- Keyboard focus traversal.
-- Status live regions, notice and warning coexistence, and reduced motion.
+- Skip link and the 45 s Steam live-status refresh with window-focus refresh.
 - Header bulk actions for review and official artwork.
+- Loading, empty-root and scan-error headless scenes.
 
 ## Next in Phase 3
 
@@ -118,11 +124,12 @@ the phase files.
 
 ## Current blockers
 
-None. Remaining work is artwork focus/motion polish, batch import and backup
-restore, Settings diagnostics, and hardware verification of PICS validation and
-live/offline Steam writes. The SteamGridDB picker, its Settings, official Steam
-artwork, saved-artwork viewing, report decision editing and single-game import
-are implemented.
+None. Remaining work is header bulk actions for review/official artwork, batch
+import, close-and-reopen orchestration, and hardware verification of PICS
+validation and live/offline Steam writes and backup restore. The SteamGridDB
+picker, its Settings, official Steam artwork, saved-artwork viewing, report
+decision editing, single-game import and Settings backup restore are
+implemented.
 
 ## Verification log
 
@@ -130,6 +137,6 @@ are implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 338 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, report/evidence/report grid, import review, settings |
+| 2026-12-11 | pending | `cargo test -p decklink` | 348 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
 

@@ -439,3 +439,34 @@ pub fn sample_import_review(candidate_id: &str) -> crate::app::import_ui::Import
     });
     import
 }
+
+pub fn sample_import_backups() -> crate::steam::offline_import::ImportBackupList {
+    use crate::steam::offline_import::{
+        ImportBackupList, ImportBackupSummary, ImportStatus, UnreadableImportBackup,
+    };
+
+    ImportBackupList {
+        backups: vec![
+            ImportBackupSummary {
+                id: "1796956800000-1-1".to_owned(),
+                created_at_ms: 1_796_956_800_000,
+                target_path: "/home/player/.steam/steam/userdata/123456789/config/shortcuts.vdf"
+                    .to_owned(),
+                status: ImportStatus::Committed,
+                has_original: true,
+            },
+            ImportBackupSummary {
+                id: "1796870400000-1-2".to_owned(),
+                created_at_ms: 1_796_870_400_000,
+                target_path: "/home/player/.steam/steam/userdata/123456789/config/shortcuts.vdf"
+                    .to_owned(),
+                status: ImportStatus::Restored,
+                has_original: true,
+            },
+        ],
+        unreadable: vec![UnreadableImportBackup {
+            id: "1796784000000-1-3".to_owned(),
+            error: "The recovery journal is incomplete.".to_owned(),
+        }],
+    }
+}

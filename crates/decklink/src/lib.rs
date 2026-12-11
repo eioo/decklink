@@ -33,6 +33,33 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("library-warning", |s: &mut AppState| {
+                s.context = None;
+                let mut library = app::sample_library();
+                library.warnings = vec![
+                    "One installation needs review".to_owned(),
+                    "A launch target is unavailable".to_owned(),
+                ];
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.report.open = false;
+                s.scan = None;
+                s.scan_notice = Some("Scan finished · 12 games found".to_owned());
+                let mut catalog = app::sample_catalog_status();
+                catalog.ready = false;
+                catalog.refreshing = true;
+                catalog.phase = "downloading";
+                catalog.downloaded_bytes = 47_000_000;
+                catalog.total_bytes = Some(112_000_000);
+                s.settings.catalog = Some(catalog);
+                s.settings.catalog_loading = false;
+            }),
             ("report", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
@@ -383,6 +410,8 @@ pub fn run() {
                 s.settings.steam_loading = false;
                 s.settings.catalog = Some(app::sample_catalog_status());
                 s.settings.catalog_loading = false;
+                s.settings.backups = Some(app::sample_import_backups());
+                s.settings.backups_loading = false;
                 s.settings.artwork_source = crate::artwork::model::OfficialArtworkSource::Steam;
                 s.settings.artwork_source_loading = false;
                 s.settings.artwork_status = Some(crate::services::artwork::ArtworkKeyStatus {

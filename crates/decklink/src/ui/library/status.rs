@@ -1,4 +1,4 @@
-use rune::{Color, El, row, text};
+use rune::{Color, El, LiveRegion, row, text};
 
 use crate::app::{AppState, settings as settings_state};
 use crate::ui::catalog_format;
@@ -6,35 +6,74 @@ use crate::ui::components::{Variant, button_compact, status_dot};
 use crate::ui::theme::{Theme, type_};
 
 pub(super) fn rail(s: &AppState, t: &Theme) -> El {
-    let (color, message) = base_status(s, t);
+    let status = base_status(s, t);
+    let mut messages = row()
+        .grow(1.0)
+        .shrink_by(1.0)
+        .min_w(0.0)
+        .gap(8.0)
+        .center_y()
+        .child(status_dot(status.color))
+        .child(
+            text(status.message)
+                .key("library-status-message")
+                .role("status")
+                .live_region(LiveRegion::Polite)
+                .font(type_::METADATA)
+                .color(status.color)
+                .max_lines(1)
+                .min_w(0.0),
+        );
+    if let Some(detail) = status.detail {
+        messages = messages.child(
+            text(detail)
+                .key("library-status-progress")
+                .font(type_::METADATA)
+                .color(t.fg_faint)
+                .max_lines(1)
+                .min_w(0.0),
+        );
+    }
+    if let Some(warning) = library_warning(s) {
+        messages = messages.child(status_dot(t.warning)).child(
+            text(warning)
+                .key("library-status-warning")
+                .role("status")
+                .live_region(LiveRegion::Polite)
+                .font(type_::METADATA)
+                .color(t.warning)
+                .max_lines(1)
+                .min_w(0.0),
+        );
+    }
     let mut bar = row()
         .key("library-status")
         .w_full()
         .h(36.0)
         .gap(8.0)
         .center_y()
-        .child(status_dot(color))
-        .child(
-            text(message)
-                .font(type_::METADATA)
-                .color(color)
-                .max_lines(1)
-                .grow(1.0)
-                .min_w(0.0),
-        );
+        .child(messages);
 
     if let Some(catalog) = catalog_status(s, t) {
-        let mut catalog_row = row().key("library-catalog").gap(6.0).center_y().child(
-            text(catalog.label)
-                .role("status")
-                .font(type_::METADATA)
-                .color(catalog.color)
-                .max_lines(1)
-                .min_w(0.0),
-        );
+        let mut catalog_row = row()
+            .key("library-catalog")
+            .shrink_by(0.0)
+            .gap(6.0)
+            .center_y()
+            .child(
+                text(catalog.label)
+                    .key("library-catalog-status")
+                    .role("status")
+                    .live_region(LiveRegion::Polite)
+                    .font(type_::METADATA)
+                    .color(catalog.color)
+                    .max_lines(1)
+                    .min_w(0.0),
+            );
         if let Some(amount) = catalog.amount {
             catalog_row = catalog_row.child(
                 text(amount)
+                    .key("library-catalog-amount")
                     .font(type_::METADATA)
                     .color(catalog.color)
                     .max_lines(1),
@@ -51,36 +90,78 @@ pub(super) fn rail(s: &AppState, t: &Theme) -> El {
     bar
 }
 
-fn base_status(s: &AppState, t: &Theme) -> (Color, String) {
+struct BaseStatus {
+    color: Color,
+    message: String,
+    detail: Option<String>,
+}
+
+fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
     if let Some(error) = &s.startup_error {
-        (t.danger, error.clone())
+        BaseStatus {
+            color: t.danger,
+            message: error.clone(),
+            detail: None,
+        }
     } else if let Some(error) = &s.library_error {
-        (t.danger, error.clone())
+        BaseStatus {
+            color: t.danger,
+            message: error.clone(),
+            detail: None,
+        }
     } else if let Some(error) = &s.roots_error {
-        (t.danger, error.clone())
+        BaseStatus {
+            color: t.danger,
+            message: error.clone(),
+            detail: None,
+        }
     } else if let Some(scan) = &s.scan {
-        (
-            t.accent,
-            format!(
-                "Scanning · {} folders · {} files · {} candidates",
+        BaseStatus {
+            color: t.accent,
+            message: "Scanning".to_owned(),
+            detail: Some(format!(
+                "{} folders · {} files · {} candidates",
                 scan.progress.directories_visited,
                 scan.progress.files_inspected,
                 scan.progress.candidates_found
-            ),
-        )
+            )),
+        }
     } else if let Some(notice) = &s.scan_notice {
-        (t.fg_muted, notice.clone())
+        BaseStatus {
+            color: t.fg_muted,
+            message: notice.clone(),
+            detail: None,
+        }
     } else if let Some(library) = &s.library {
-        if let Some(warning) = library.warnings.first() {
-            (t.warning, warning.clone())
-        } else if let Some(scanned) = &library.scanned_at {
-            (t.fg_faint, format!("Last scan {scanned}"))
-        } else {
-            (t.fg_faint, "Ready".to_owned())
+        BaseStatus {
+            color: t.fg_faint,
+            message: library
+                .scanned_at
+                .as_deref()
+                .map(|scanned| format!("Last scan {scanned}"))
+                .unwrap_or_else(|| "Ready".to_owned()),
+            detail: None,
         }
     } else {
-        (t.fg_faint, "Loading library".to_owned())
+        BaseStatus {
+            color: t.fg_faint,
+            message: "Loading library".to_owned(),
+            detail: None,
+        }
     }
+}
+
+fn library_warning(s: &AppState) -> Option<String> {
+    if s.startup_error.is_some() || s.library_error.is_some() || s.roots_error.is_some() {
+        return None;
+    }
+    let warnings = &s.library.as_ref()?.warnings;
+    let first = warnings.first()?;
+    Some(if warnings.len() > 1 {
+        format!("{first} (+{})", warnings.len() - 1)
+    } else {
+        first.clone()
+    })
 }
 
 struct CatalogLine {
