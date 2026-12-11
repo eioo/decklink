@@ -5,46 +5,49 @@ credentials and the discovery report.
 
 ## Import review state
 
-- [ ] Port `useImportReview`:
-      - initial Steam status and capability check;
-      - live mode only with `addShortcut` + `updateShortcut`;
-      - offline mode only when Steam is closed;
-      - artwork/update capability gates;
-      - live shortcut list or offline plan;
-      - duplicate rules (`duplicateFor`, `offlineDuplicateFor`);
-      - ready-item calculation;
-      - plan warnings deduplicated in order.
-- [ ] Port `useImportRunner`:
-      - sequential shortcut create/update;
-      - artwork concurrency 3;
-      - per-item outcome state machine;
-      - batch counters for added/updated/warnings/failed/artwork applied;
-      - summary text and determinate/indeterminate progress;
-      - retry failed;
-      - `markImported` only after verified results.
-- [ ] Use `rune::machine` for the import phase machine if the boolean/outcome
-      clusters exceed a small set: `Checking`, `Ready`, `Running`, `StoppingSteam`,
-      `RestartingSteam`, `Done`, `Failed`.
-- [ ] Keep all async work off-thread; progress updates wake the UI.
+Implemented slice: the inspector now reviews, imports or updates **one** game at
+a time through live Steam or the closed-Steam offline path. Batch selection
+import, close-and-reopen orchestration and backup restore remain below.
+
+- [x] Single-game status check: live/offline mode, capabilities, live duplicate
+      list or offline plan, executable update and name-conflict rules, plan
+      warnings and a ready calculation.
+- [x] Single-game runner: create or update one shortcut, apply saved artwork,
+      collect verified warnings, refresh the library and never close while the
+      write is in flight.
+- [x] Offline apply uses the existing plan/apply path with an explicit
+      confirmation and the freshly reviewed plan; the backend revalidates the
+      target fingerprint before writing.
+- [ ] Port batch `useImportReview`: derive the selected item set, calculate
+      per-item duplicates and readiness in stable order, and keep one shared
+      status/plan check for the batch.
+- [ ] Port batch `useImportRunner`: sequential shortcut create/update, artwork
+      concurrency 3, per-item outcome state machine, batch counters for
+      added/updated/warnings/failed/artwork applied, summary text and
+      determinate/indeterminate progress, retry failed, and `markImported` only
+      after verified results.
+- [x] Keep the import state as a small enum instead of `rune::machine`: the
+      single-game phases do not yet justify a phase machine.
+- [x] Keep all async work off-thread; completed work wakes the UI.
 
 ## Review dialog
 
-- [ ] Port 640px dialog: raised ground, 8px radius, 1px border, dialog shadow,
+- [x] Port the single-game 640px dialog: raised ground, 8px radius, 1px border, dialog shadow,
       scrolling body and fixed footer.
-- [ ] Port readiness copy:
+- [x] Port readiness copy:
       - `Live Steam`;
       - `Offline import` / `Offline update` with
         `Steam is closed · shortcuts are backed up and verified`;
       - exact unavailable reason and `Check again`.
-- [ ] Port per-item duplicate states:
+- [x] Port per-item duplicate states:
       `Ready to update`, `Already in Steam`, `Name already in Steam`,
       `Shortcut conflict`.
-- [ ] Port rows: 8px cover thumbnail, title, platform, per-item state
+- [x] Port rows: cover thumbnail, title, platform, per-item state
       (`Ready`, `Adding…`, `Added`, `Added with warnings`, `Updating…`,
       `Updated`, `Updated with warnings`, `Not added`, `Not updated`, duplicate),
       red Steam error on failure.
-- [ ] Port artwork warnings: one deduplicated block below the list, not repeated
-      under rows; a failed slot warns but never removes the shortcut.
+- [x] Port artwork warnings as one deduplicated block below the rows; a failed
+      slot warns but never removes the shortcut.
 - [ ] Port footer:
       - `Cancel` / `Close` left;
       - `Update N games in Steam` or `Update artwork for N games`;
@@ -54,15 +57,17 @@ credentials and the discovery report.
       - progress bar above the footer, indeterminate before the first completion;
       - `Close Steam and import/update` runs the write, reopens Steam, and replaces
         Cancel with Done/Close.
-- [ ] Port `Escape`/close protection while a write is in progress. Never leave a
+- [x] Port `Escape`/close protection while a write is in progress. Never leave a
       misleading enabled Cancel.
 
 ## Offline import and backups
 
-- [ ] Keep the existing plan/apply/backup/restore backend untouched except for
+- [x] Keep the existing plan/apply/backup/restore backend untouched except for
       the Tauri boundary.
-- [ ] Port `runOfflineImport` orchestration: plan refresh, outcomes, progress,
-      summary, `onImported`, Steam restart.
+- [ ] Port batch `runOfflineImport` orchestration: plan refresh, outcomes,
+      progress, summary, `onImported`, Steam restart. The single-game path calls
+      plan/apply directly and does not need a restart because it only runs while
+      Steam is already closed.
 - [ ] Port Settings → import backups:
       - divided surface, one row per backup;
       - local creation time, target `shortcuts.vdf`, status dot + text

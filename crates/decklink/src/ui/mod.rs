@@ -2,6 +2,7 @@ pub mod artwork;
 pub mod components;
 pub mod header;
 pub mod icons;
+pub mod import;
 pub mod inspector;
 pub mod library;
 pub mod nav;

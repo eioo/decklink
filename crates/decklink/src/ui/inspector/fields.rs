@@ -3,9 +3,9 @@ use rune::{Cursor, El, Icon, TextEdit, Tx, col, icon, row, text, text_input};
 use crate::app::AppState;
 use crate::app::inspector::target_label;
 use crate::app::library_view::LibraryGroup;
-use crate::discovery::candidate::ScanCandidate;
+use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::discovery::model::Confidence;
-use crate::ui::components::{Variant, button_compact, select_trigger};
+use crate::ui::components::{Variant, button_compact, button_with_label, select_trigger};
 use crate::ui::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, SETTINGS, TRASH};
 use crate::ui::theme::{CONTROL, RADIUS, Theme, type_};
 
@@ -54,6 +54,62 @@ pub fn existing_shortcut(s: &AppState, t: &Theme, candidate_id: &str) -> Option<
         .fill(t.sunken)
         .border(1.0, t.line_subtle),
     )
+}
+
+pub fn primary_action(s: &AppState, t: &Theme, target: &ScanCandidate) -> El {
+    let dirty = s.inspector_dirty();
+    let unavailable = target.status == CandidateStatus::Unavailable;
+    let can_save_first = target.status == CandidateStatus::InSteam;
+    let disabled = unavailable
+        || s.inspector.saving
+        || s.inspector.removing_manual
+        || s.artwork_ui.busy()
+        || (dirty && !can_save_first);
+    let label = match target.status {
+        CandidateStatus::Unavailable => "Executable unavailable",
+        CandidateStatus::InSteam => "Update in Steam library",
+        CandidateStatus::Conflict => "Review in Steam",
+        CandidateStatus::Discovered => "Import to Steam",
+    };
+    let label = if dirty && can_save_first {
+        "Save and update in Steam"
+    } else {
+        label
+    };
+    let mut action = button_with_label("inspector-primary", label, Variant::Primary, t).w_full();
+    if disabled {
+        action = action.disabled(true).opacity(0.6);
+    } else {
+        action = action.on_press(|s: &mut AppState| s.request_import_review());
+    }
+    let mut result = col()
+        .key("inspector-primary-section")
+        .w_full()
+        .gap(4.0)
+        .child(action);
+    if unavailable {
+        result = result.child(
+            text("This executable is not currently readable.")
+                .font(type_::METADATA)
+                .color(t.fg_faint)
+                .wrap(),
+        );
+    } else if dirty && !can_save_first {
+        result = result.child(
+            text("Save or discard your edits before importing.")
+                .font(type_::METADATA)
+                .color(t.fg_faint)
+                .wrap(),
+        );
+    } else if dirty && can_save_first {
+        result = result.child(
+            text("Your DeckLink edits are saved first, then the Steam shortcut is reviewed.")
+                .font(type_::METADATA)
+                .color(t.fg_faint)
+                .wrap(),
+        );
+    }
+    result
 }
 
 pub fn remove_manual(s: &AppState, t: &Theme) -> El {

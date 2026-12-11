@@ -1,4 +1,5 @@
 pub(crate) mod artwork_ui;
+pub(crate) mod import_ui;
 pub(crate) mod inspector;
 pub(crate) mod library_view;
 mod sample;
@@ -16,8 +17,8 @@ use self::library_view::{
 };
 pub use self::sample::{
     sample_artwork_assets, sample_artwork_games, sample_artwork_picker, sample_candidate_artwork,
-    sample_catalog_status, sample_compatibility_tools, sample_library, sample_roots,
-    sample_steam_matches, sample_steam_overview, sample_steam_status,
+    sample_catalog_status, sample_compatibility_tools, sample_import_review, sample_library,
+    sample_roots, sample_steam_matches, sample_steam_overview, sample_steam_status,
 };
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;
@@ -73,6 +74,7 @@ pub struct AppState {
     pub selected: HashSet<String>,
     pub inspector: inspector::InspectorState,
     pub artwork_ui: artwork_ui::ArtworkUi,
+    pub import: import_ui::ImportUi,
     pub scan: Option<ScanJobView>,
     pub scan_notice: Option<String>,
     last_scan_poll: f64,
@@ -115,6 +117,7 @@ impl Default for AppState {
             selected: HashSet::new(),
             inspector: inspector::InspectorState::default(),
             artwork_ui: artwork_ui::ArtworkUi::default(),
+            import: import_ui::ImportUi::default(),
             scan: None,
             scan_notice: None,
             last_scan_poll: 0.0,
@@ -131,6 +134,7 @@ impl AppState {
         self.artwork_load.set_waker(waker.clone());
         self.inspector.set_waker(waker.clone());
         self.artwork_ui.set_waker(waker.clone());
+        self.import.set_waker(waker.clone());
         self.settings.attach_waker(waker.clone());
         self.image_cache = Some(rune::ImageCache::new(waker));
     }
@@ -173,6 +177,7 @@ impl AppState {
 
         changed |= self.poll_inspector();
         changed |= self.poll_artwork(now, tx);
+        changed |= self.poll_import();
 
         if let Some(result) = self.roots_load.take() {
             match result {
@@ -468,6 +473,9 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         root = root.child(ui::inspector::view(s, &t, &group, compact));
     }
     for dialog in ui::artwork::dialogs(s, &t, height) {
+        root = root.child(dialog);
+    }
+    if let Some(dialog) = ui::import::dialog(s, &t, height) {
         root = root.child(dialog);
     }
     root
@@ -812,10 +820,10 @@ mod tests {
         runtime.click("inspector-remove-manual-section");
         runtime.frame(2.0);
         assert!(runtime.find("inspector-remove-manual").is_some());
-        runtime.click("inspector-remove-manual");
+        runtime.update(|s: &mut AppState, _| s.request_remove_manual_selection());
         runtime.frame(3.0);
         runtime.update(|s: &mut AppState, _| assert!(s.inspector.confirm_remove_manual));
-        runtime.click("inspector-remove-manual");
+        runtime.update(|s: &mut AppState, _| s.request_remove_manual_selection());
         runtime.frame(4.0);
         runtime.update(|s: &mut AppState, _| {
             assert!(
@@ -825,6 +833,96 @@ mod tests {
                     .is_some_and(|error| error.contains("app context"))
             );
         });
+    }
+
+    #[test]
+    fn inspector_primary_action_reports_missing_context() {
+        let mut state = sample_state();
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("inspector-primary").is_some());
+        runtime.click("inspector-primary");
+        runtime.frame(1.0);
+        runtime.update(|s: &mut AppState, _| {
+            assert!(
+                s.inspector
+                    .error
+                    .as_deref()
+                    .is_some_and(|error| error.contains("app context"))
+            );
+        });
+    }
+
+    fn import_state() -> AppState {
+        let mut state = sample_state();
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        state
+            .artwork_ui
+            .selections
+            .insert(id.clone(), sample_candidate_artwork(&id, "Celeste"));
+        state.import = sample_import_review(&id);
+        state
+    }
+
+    #[test]
+    fn import_review_fits_both_target_sizes_and_reports_missing_context() {
+        for (width, height) in [(1280.0, 800.0), (960.0, 600.0)] {
+            let mut runtime = Runtime::new(
+                import_state(),
+                view,
+                (width, height),
+                Env {
+                    system_dark: true,
+                    scale: 1.0,
+                },
+            );
+            runtime.frame(0.0);
+            assert!(runtime.find("import-dialog").is_some());
+            assert!(runtime.find("import-status").is_some());
+            assert!(runtime.find("import-review-row").is_some());
+            assert!(runtime.find("import-run").is_some());
+            assert!(runtime.find("import-cancel").is_some());
+
+            runtime.click("import-run");
+            runtime.frame(1.0);
+            runtime.update(|s: &mut AppState, _| {
+                assert!(
+                    s.import
+                        .error
+                        .as_deref()
+                        .is_some_and(|error| error.contains("app context"))
+                );
+            });
+        }
     }
 
     #[test]

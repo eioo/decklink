@@ -56,6 +56,10 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 - [x] Port the existing-shortcut row:
       `Existing shortcut: <name> · App ID <id>` from the snapshot's
       `shortcut_matches`.
+- [x] Port the primary import action:
+      `Import to Steam`, `Review in Steam` or `Update in Steam library`;
+      unavailable and dirty states; an `InSteam` dirty draft saves first and then
+      opens the import review.
 - [ ] Port footer: `Close` and `Save changes`, only while edits are pending.
 
 ## Artwork panel

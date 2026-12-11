@@ -31,7 +31,9 @@ pub fn view(s: &AppState, t: &Theme, group: &LibraryGroup, compact: bool) -> El 
     if let Some(shortcut) = fields::existing_shortcut(s, t, &target.id) {
         body = body.child(shortcut);
     }
-    body = body.child(artwork::panel(s, t, &target.id));
+    body = body
+        .child(fields::primary_action(s, t, target))
+        .child(artwork::panel(s, t, &target.id));
     if !s.inspector_dirty()
         && let Some(notice) = &s.inspector.saved_notice
     {

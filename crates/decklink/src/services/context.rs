@@ -15,7 +15,11 @@ use crate::services::discovery::scan::ScanJobView;
 use crate::services::offline_import::OfflineImportState;
 use crate::services::steam::SteamTargetRequest;
 use crate::steam::compatibility::CompatibilityTool;
-use crate::steam::live::models::SteamLiveStatus;
+use crate::steam::live::models::{
+    LiveArtworkResult, LiveShortcutDraft, LiveShortcutList, LiveShortcutUpdate,
+    LiveShortcutWriteResult, SteamLiveStatus,
+};
+use crate::steam::offline_import::{OfflineImportOutcome, OfflineImportPlan, OfflineShortcutDraft};
 use crate::steam::targets::SteamOverview;
 use crate::storage::scan_roots::ScanRoot;
 
@@ -171,6 +175,67 @@ impl AppContext {
         self.runtime
             .block_on(crate::services::steam::get_steam_live_status())
             .map_err(|error| error.message)
+    }
+
+    pub fn live_shortcuts(self: &Arc<Self>) -> Result<LiveShortcutList, String> {
+        self.runtime
+            .block_on(crate::services::steam::list_live_shortcuts())
+            .map_err(|error| error.message)
+    }
+
+    pub fn create_live_shortcut(
+        self: &Arc<Self>,
+        draft: LiveShortcutDraft,
+    ) -> Result<LiveShortcutWriteResult, String> {
+        self.runtime
+            .block_on(crate::services::steam::create_live_shortcut(draft))
+            .map_err(|error| error.message)
+    }
+
+    pub fn update_live_shortcut(
+        self: &Arc<Self>,
+        update: LiveShortcutUpdate,
+    ) -> Result<LiveShortcutWriteResult, String> {
+        self.runtime
+            .block_on(crate::services::steam::update_live_shortcut(update))
+            .map_err(|error| error.message)
+    }
+
+    pub fn apply_live_artwork(
+        self: &Arc<Self>,
+        candidate_id: String,
+        app_id: u32,
+    ) -> Result<LiveArtworkResult, String> {
+        self.runtime
+            .block_on(crate::services::artwork::apply_live_artwork(
+                self.clone(),
+                self.state(),
+                candidate_id,
+                app_id,
+                true,
+            ))
+            .map_err(|error| error.message)
+    }
+
+    pub fn plan_offline_import(
+        self: &Arc<Self>,
+        drafts: Vec<OfflineShortcutDraft>,
+    ) -> Result<OfflineImportPlan, String> {
+        crate::services::offline_import::plan_offline_import(self.clone(), drafts)
+    }
+
+    pub fn apply_offline_import(
+        self: &Arc<Self>,
+        plan: OfflineImportPlan,
+    ) -> Result<OfflineImportOutcome, String> {
+        self.runtime
+            .block_on(crate::services::offline_import::apply_offline_import(
+                self.clone(),
+                self.state(),
+                self.state(),
+                plan,
+                true,
+            ))
     }
 
     pub fn steam_targets(self: &Arc<Self>) -> Result<SteamOverview, String> {

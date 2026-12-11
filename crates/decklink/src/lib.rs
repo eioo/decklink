@@ -199,6 +199,33 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("import", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                let candidate_id = library
+                    .candidates
+                    .iter()
+                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .map(|candidate| candidate.id.clone())
+                    .expect("import scene candidate");
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.open_inspector(&candidate_id);
+                s.inspector.tools = Some(app::sample_compatibility_tools());
+                s.inspector.tools_loading = false;
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                s.artwork_ui
+                    .selections
+                    .insert(candidate_id.clone(), artwork);
+                s.import = app::sample_import_review(&candidate_id);
+                s.scan = None;
+                s.scan_notice = None;
+            }),
             ("artwork-picker", |s: &mut AppState| {
                 s.context = None;
                 let library = app::sample_library();
@@ -270,7 +297,10 @@ pub fn run() {
             if event.key != Key::Escape {
                 return false;
             }
-            if s.artwork_ui.picker.is_some() {
+            if s.import.open {
+                s.close_import_review(tx);
+                true
+            } else if s.artwork_ui.picker.is_some() {
                 s.close_artwork_picker(tx);
                 true
             } else if s.artwork_ui.match_dialog.is_some() {

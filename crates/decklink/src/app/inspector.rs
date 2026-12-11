@@ -59,6 +59,7 @@ pub struct InspectorState {
     pub tools_error: Option<String>,
     pub confirm_remove_manual: bool,
     pub removing_manual: bool,
+    pub import_after_save: bool,
     pending: PendingSave,
     save: Latest<Result<LibrarySnapshot, String>>,
     tools_load: Latest<Result<Vec<CompatibilityTool>, String>>,
@@ -93,6 +94,7 @@ impl InspectorState {
         self.compatibility_menu_open = false;
         self.confirm_remove_manual = false;
         self.removing_manual = false;
+        self.import_after_save = false;
         self.pending = PendingSave::Candidate;
     }
 
@@ -110,6 +112,7 @@ impl InspectorState {
         self.compatibility_menu_open = false;
         self.confirm_remove_manual = false;
         self.removing_manual = false;
+        self.import_after_save = false;
         self.pending = PendingSave::Candidate;
     }
 
@@ -154,7 +157,11 @@ impl AppState {
     }
 
     pub fn request_close_inspector(&mut self) {
-        if self.inspector.saving || self.inspector.removing_manual || self.artwork_ui.busy() {
+        if self.inspector.saving
+            || self.inspector.removing_manual
+            || self.import.running
+            || self.artwork_ui.busy()
+        {
             return;
         }
         if self.inspector_dirty() {
@@ -226,6 +233,29 @@ impl AppState {
 
     pub fn keep_manual_selection(&mut self) {
         self.inspector.confirm_remove_manual = false;
+    }
+
+    pub fn request_import_review(&mut self) {
+        if self.inspector.saving || self.inspector.removing_manual || self.artwork_ui.busy() {
+            return;
+        }
+        let Some(group) = self.inspected_group() else {
+            return;
+        };
+        if group.target.status == crate::discovery::candidate::CandidateStatus::Unavailable {
+            return;
+        }
+        if self.inspector_dirty() {
+            if group.target.status == crate::discovery::candidate::CandidateStatus::InSteam {
+                self.inspector.import_after_save = true;
+                self.save_inspector();
+                if !self.inspector.saving {
+                    self.inspector.import_after_save = false;
+                }
+            }
+            return;
+        }
+        self.open_import_review();
     }
 
     fn reset_inspector_draft(&mut self) {
@@ -400,8 +430,15 @@ impl AppState {
                         self.inspector.saved_notice = Some("Saved.".to_owned());
                     }
                     self.reset_inspector_draft();
+                    if self.inspector.import_after_save {
+                        self.inspector.import_after_save = false;
+                        self.open_import_review();
+                    }
                 }
-                Err(error) => self.inspector.error = Some(error),
+                Err(error) => {
+                    self.inspector.import_after_save = false;
+                    self.inspector.error = Some(error);
+                }
             }
             changed = true;
         }

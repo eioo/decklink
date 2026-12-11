@@ -402,3 +402,40 @@ pub fn sample_artwork_picker(
         has_existing: true,
     }
 }
+
+pub fn sample_import_review(candidate_id: &str) -> crate::app::import_ui::ImportUi {
+    use crate::app::import_ui::{ImportMode, ImportUi};
+    use crate::steam::offline_import::{OfflineImportPlan, PlannedShortcut};
+
+    let library = sample_library();
+    let candidate = library
+        .candidates
+        .iter()
+        .find(|candidate| candidate.id == candidate_id)
+        .expect("sample import candidate");
+    let mut import = ImportUi::default();
+    import.open = true;
+    import.candidate_id = Some(candidate_id.to_owned());
+    import.mode = ImportMode::Offline;
+    import.status = Some(sample_steam_status());
+    import.plan_warnings = vec![
+        "Steam is closed, so DeckLink will write and verify shortcuts.vdf offline.".to_owned(),
+    ];
+    import.plan = Some(OfflineImportPlan {
+        target_path: "/home/player/.steam/steam/userdata/123456789/config/shortcuts.vdf".to_owned(),
+        expected_fingerprint: "sample-fingerprint".to_owned(),
+        shortcuts: vec![PlannedShortcut {
+            name: candidate.title.clone(),
+            executable: candidate.executable.clone(),
+            start_dir: candidate.working_directory.clone(),
+            launch_options: candidate.launch_options.clone(),
+            stored_executable: format!("\"{}\"", candidate.executable),
+            app_id: 3_012_004_200,
+            candidate_id: candidate.id.clone(),
+        }],
+        updates: Vec::new(),
+        skipped: Vec::new(),
+        warnings: Vec::new(),
+    });
+    import
+}

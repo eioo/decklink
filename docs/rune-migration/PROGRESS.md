@@ -74,7 +74,11 @@ the phase files.
 - Inspector existing-shortcut row from live shortcut matches, plus manual
   removal with explicit confirmation and the existing candidate override
   service.
-- `cargo test -p decklink`: 318 passed, 8 ignored.
+- Single-game import review: live/offline status with capability checks,
+  executable duplicate updates, name conflicts, offline plan warnings, saved
+  artwork application, library refresh and a 640px modal that blocks closing
+  while writing.
+- `cargo test -p decklink`: 325 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -86,7 +90,7 @@ the phase files.
 
 - Focus return from the match chooser and saved-artwork dialog.
 - The reduced-motion name-change highlight after a confirmed Steam match.
-- Inspector primary actions and detection report link.
+- Detection report link.
 
 ## Decisions
 
@@ -101,9 +105,10 @@ the phase files.
 
 ## Current blockers
 
-None. Remaining artwork work is focus/motion polish and the inspector actions
-that follow it; the SteamGridDB picker, its Settings, official Steam artwork and
-saved-artwork viewing are implemented.
+None. Remaining work is detection report, artwork focus/motion polish, batch
+import and backup restore, Settings diagnostics, and hardware verification of
+live/offline Steam writes. The SteamGridDB picker, its Settings, official Steam
+artwork, saved-artwork viewing and single-game import are implemented.
 
 ## Verification log
 
@@ -111,6 +116,6 @@ saved-artwork viewing are implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 318 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, artwork panel, Steam match, saved artwork, SteamGridDB picker, settings |
+| 2026-12-11 | pending | `cargo test -p decklink` | 325 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, import review, settings |
 
