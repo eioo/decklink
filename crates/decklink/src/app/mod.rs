@@ -1,8 +1,10 @@
 pub(crate) mod library_view;
 mod sample;
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 use rune::{Cx, El, Latest, TextEdit, col, row};
 
@@ -25,6 +27,14 @@ pub enum Screen {
     Settings,
 }
 
+struct CachedGroups {
+    revision: u64,
+    query: String,
+    filter: LibraryFilter,
+    sort: LibrarySort,
+    groups: Rc<Vec<LibraryGroup>>,
+}
+
 pub struct AppState {
     pub screen: Screen,
     pub context: Option<Arc<AppContext>>,
@@ -44,6 +54,8 @@ pub struct AppState {
     steam_load: Latest<Result<SteamLiveStatus, String>>,
 
     pub query: TextEdit,
+    library_revision: u64,
+    groups_cache: RefCell<Option<CachedGroups>>,
     pub artwork: HashMap<String, rune::Image>,
     image_cache: Option<rune::ImageCache>,
     artwork_load: Latest<ArtworkBatch>,
@@ -86,6 +98,8 @@ impl Default for AppState {
             steam_error: None,
             steam_load: Latest::default(),
             query: TextEdit::default(),
+            library_revision: 0,
+            groups_cache: RefCell::new(None),
             artwork: HashMap::new(),
             image_cache: None,
             artwork_load: Latest::default(),
@@ -142,10 +156,25 @@ impl AppState {
             self.library_loading = false;
             match result {
                 Ok(library) => {
-                    self.library = Some(library);
+                    self.set_library(library);
                     self.library_error = None;
                 }
                 Err(error) => self.library_error = Some(error),
+            }
+            changed = true;
+        }
+
+        if let Some(result) = self.inspector_save.take() {
+            self.inspector_saving = false;
+            match result {
+                Ok(library) => {
+                    self.set_library(library);
+                    self.inspector_error = None;
+                    if let Some(group) = self.inspected_group() {
+                        self.inspector_title = TextEdit::new(group.target.title.clone());
+                    }
+                }
+                Err(error) => self.inspector_error = Some(error),
             }
             changed = true;
         }
@@ -340,37 +369,85 @@ impl AppState {
     pub fn inspected_group(&self) -> Option<LibraryGroup> {
         let library = self.library.as_ref()?;
         let candidate_id = self.inspector.as_deref()?;
-        let all = LibraryViewPreferences {
-            filter: LibraryFilter::All,
-            sort: LibrarySort::TitleAsc,
-            ..self.view
-        };
-        library_view::groups(library, all, "")
-            .into_iter()
-            .find(|group| group.target.id == candidate_id)
+        let target = library
+            .candidates
+            .iter()
+            .find(|candidate| candidate.id == candidate_id)?;
+        let installation = library
+            .installations
+            .iter()
+            .find(|installation| installation.id == target.installation_id);
+        let targets: Vec<_> = library
+            .candidates
+            .iter()
+            .filter(|candidate| {
+                candidate.installation_id == target.installation_id
+                    && !candidate.auxiliary
+                    && !candidate.ignored
+            })
+            .cloned()
+            .collect();
+        Some(LibraryGroup {
+            id: target.installation_id.clone(),
+            title: installation
+                .map(|installation| installation.title.clone())
+                .unwrap_or_else(|| target.title.clone()),
+            root: installation
+                .map(|installation| installation.root.clone())
+                .unwrap_or_else(|| target.installation_root.clone()),
+            target: target.clone(),
+            targets,
+        })
     }
 
     pub fn artwork_for(&self, candidate_id: &str) -> Option<&rune::Image> {
         self.artwork.get(candidate_id)
     }
 
-    pub fn groups(&self) -> Vec<LibraryGroup> {
+    pub fn groups(&self) -> Rc<Vec<LibraryGroup>> {
         let Some(library) = &self.library else {
-            return Vec::new();
+            return Rc::new(Vec::new());
         };
-        library_view::groups(library, self.view, &self.query.text)
+        let query = self.query.text.clone();
+        {
+            let cache = self.groups_cache.borrow();
+            if let Some(cached) = cache.as_ref()
+                && cached.revision == self.library_revision
+                && cached.query == query
+                && cached.filter == self.view.filter
+                && cached.sort == self.view.sort
+            {
+                return Rc::clone(&cached.groups);
+            }
+        }
+        let groups = Rc::new(library_view::groups(library, self.view, &query));
+        *self.groups_cache.borrow_mut() = Some(CachedGroups {
+            revision: self.library_revision,
+            query,
+            filter: self.view.filter,
+            sort: self.view.sort,
+            groups: Rc::clone(&groups),
+        });
+        groups
     }
 
     pub fn total_group_count(&self) -> usize {
         let Some(library) = &self.library else {
             return 0;
         };
-        let all = LibraryViewPreferences {
-            filter: LibraryFilter::All,
-            sort: LibrarySort::TitleAsc,
-            ..self.view
-        };
-        library_view::groups(library, all, "").len()
+        library
+            .candidates
+            .iter()
+            .filter(|candidate| !candidate.auxiliary && !candidate.ignored)
+            .map(|candidate| candidate.installation_id.as_str())
+            .collect::<HashSet<_>>()
+            .len()
+    }
+
+    fn set_library(&mut self, library: LibrarySnapshot) {
+        self.library = Some(library);
+        self.library_revision = self.library_revision.wrapping_add(1);
+        *self.groups_cache.borrow_mut() = None;
     }
 
     pub fn set_filter(&mut self, filter: LibraryFilter) {
@@ -455,13 +532,14 @@ impl AppState {
 }
 
 pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
-    let t = Theme::dark();
+    static THEME: OnceLock<Theme> = OnceLock::new();
+    let t = *THEME.get_or_init(Theme::dark);
     let (width, _) = cx.window_size();
     let compact = width < 768.0;
     let narrow = width < 1100.0;
 
     let body = match s.screen {
-        Screen::Library => ui::library::view(s, &t, narrow),
+        Screen::Library => ui::library::view(s, &t, narrow, width),
         Screen::Settings => ui::settings::placeholder(&t),
     };
 
@@ -559,7 +637,7 @@ mod tests {
             },
         );
         runtime.frame(0.0);
-        assert!(runtime.find("game-/home/player/Library/celeste").is_some());
+        assert!(runtime.find("/home/player/Library/celeste").is_some());
         assert!(runtime.find("selection-footer").is_some());
     }
 }
@@ -605,6 +683,73 @@ mod inspector_tests {
         assert!(runtime.find("inspector").is_some());
         assert!(runtime.find("inspector-body").is_some());
         assert!(runtime.find("inspector-footer").is_none());
+    }
+
+    #[test]
+    fn virtual_library_mounts_only_the_visible_window_at_both_widths() {
+        fn many_library(count: usize) -> LibrarySnapshot {
+            let mut library = sample_library();
+            let base = library
+                .candidates
+                .iter()
+                .find(|candidate| {
+                    candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+                })
+                .unwrap()
+                .clone();
+            library.candidates = (0..count)
+                .map(|index| {
+                    let mut candidate = base.clone();
+                    let root = format!("/games/game-{index:04}");
+                    candidate.id = format!("{root}/game.exe");
+                    candidate.installation_id = root.clone();
+                    candidate.installation_root = root;
+                    candidate.executable = format!("{}/game.exe", candidate.installation_id);
+                    candidate.working_directory = candidate.installation_id.clone();
+                    candidate.title = format!("Game {index:04}");
+                    candidate
+                })
+                .collect();
+            library.installations.clear();
+            library
+        }
+
+        fn mounted_cards(width: f32, height: f32) -> usize {
+            let state = AppState {
+                context: None,
+                library: Some(many_library(500)),
+                roots: Some(sample_roots()),
+                library_loading: false,
+                view: Default::default(),
+                ..AppState::default()
+            };
+            let mut runtime = Runtime::new(
+                state,
+                view,
+                (width, height),
+                Env {
+                    system_dark: true,
+                    scale: 1.0,
+                },
+            );
+            runtime.frame(0.0);
+            runtime
+                .elements()
+                .iter()
+                .filter(|element| {
+                    element
+                        .key
+                        .as_deref()
+                        .is_some_and(|key| key.contains("/games/game-"))
+                })
+                .count()
+        }
+
+        let primary = mounted_cards(1280.0, 800.0);
+        let minimum = mounted_cards(960.0, 600.0);
+        assert!(primary > 0 && minimum > 0);
+        assert!(primary < 80, "mounted {primary} cards at 1280");
+        assert!(minimum < 80, "mounted {minimum} cards at 960");
     }
 
     #[test]

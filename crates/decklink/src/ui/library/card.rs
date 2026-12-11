@@ -1,4 +1,7 @@
-use rune::{Color, Cursor, El, SurfaceFit, col, el, icon, row, spacer, text};
+use std::borrow::Cow;
+use std::rc::Rc;
+
+use rune::{Color, Cursor, El, GrowthSpec, SurfaceFit, col, el, icon, row, spacer, text};
 
 use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
@@ -10,19 +13,51 @@ use crate::ui::theme::{RADIUS, RADIUS_CARD, Theme, type_};
 
 const TITLE_BLOCK: f32 = 36.0;
 
-pub fn grid(s: &AppState, t: &Theme, groups: &[LibraryGroup]) -> El {
-    let cards: Vec<El> = groups.iter().map(|group| card(s, t, group)).collect();
-    rune::el()
+pub fn grid(s: &AppState, t: &Theme, groups: Rc<Vec<LibraryGroup>>, shelf_width: f32) -> El {
+    const GAP: f32 = 16.0;
+    let min_width = s.density().card_width();
+    let columns = (((shelf_width + GAP) / (min_width + GAP)).floor() as usize).max(1);
+    let cell_width =
+        ((shelf_width - GAP * (columns.saturating_sub(1) as f32)) / columns as f32).max(1.0);
+    let cell_height = cell_width * 1.5 + 68.0;
+
+    let key_groups = Rc::clone(&groups);
+    let build_groups = Rc::clone(&groups);
+    let count = groups.len();
+    let theme = *t;
+
+    col()
         .key("library-grid")
         .w_full()
-        .auto_fill_columns(s.density().card_width())
-        .gaps(20.0, 16.0)
-        .children(cards)
+        .gaps(20.0, GAP)
+        .growth(GrowthSpec::default())
+        .virtual_grid_cols(columns)
+        .virtual_grid(
+            count,
+            (cell_width, cell_height),
+            move |_: &AppState, index| Cow::Owned(key_groups[index].id.clone()),
+            move |state: &AppState, index| card(state, &theme, &build_groups[index]),
+        )
+        .virtual_overscan(1.0, 0.5)
 }
 
-pub fn list(s: &AppState, t: &Theme, groups: &[LibraryGroup]) -> El {
-    let rows: Vec<El> = groups.iter().map(|group| row_item(s, t, group)).collect();
-    col().key("library-list").w_full().gap(4.0).children(rows)
+pub fn list(t: &Theme, groups: Rc<Vec<LibraryGroup>>) -> El {
+    let key_groups = Rc::clone(&groups);
+    let build_groups = Rc::clone(&groups);
+    let count = groups.len();
+    let theme = *t;
+
+    col()
+        .key("library-list")
+        .w_full()
+        .growth(GrowthSpec::default())
+        .virtual_rows(
+            count,
+            68.0,
+            move |_: &AppState, index| Cow::Owned(key_groups[index].id.clone()),
+            move |state: &AppState, index| row_item(state, &theme, &build_groups[index]),
+        )
+        .virtual_overscan(1.0, 0.5)
 }
 
 fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {

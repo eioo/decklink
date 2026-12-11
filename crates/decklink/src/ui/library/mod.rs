@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use rune::{El, ScrollSpec, col, row, text};
 
 use self::card::{grid, list};
@@ -10,7 +12,7 @@ mod card;
 mod footer;
 mod toolbar;
 
-pub fn view(s: &AppState, t: &Theme, narrow: bool) -> El {
+pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
     let groups = s.groups();
     let total = s.total_group_count();
     let roots = s.roots.as_ref().map_or(0, Vec::len);
@@ -25,7 +27,7 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool) -> El {
         .child(header(s, t, total, roots, scanning))
         .child(status_rail(s, t))
         .child(toolbar::view(s, t, narrow, groups.len(), scanning))
-        .child(body(s, t, &groups, total, roots));
+        .child(body(s, t, groups, total, roots, shelf_width(width, narrow)));
 
     if s.selection_mode {
         screen = screen.child(footer::view(s, t));
@@ -140,12 +142,19 @@ fn status_rail(s: &AppState, t: &Theme) -> El {
         )
 }
 
+fn shelf_width(width: f32, narrow: bool) -> f32 {
+    let rail = if width < 768.0 { 0.0 } else { 56.0 };
+    let padding = if narrow { 16.0 } else { 24.0 };
+    (width - rail - padding * 2.0).max(1.0)
+}
+
 fn body(
     s: &AppState,
     t: &Theme,
-    groups: &[crate::app::library_view::LibraryGroup],
+    groups: Rc<Vec<crate::app::library_view::LibraryGroup>>,
     total: usize,
     roots: usize,
+    shelf_width: f32,
 ) -> El {
     if let Some(error) = &s.startup_error {
         return error_state(t, "DeckLink could not start", error);
@@ -179,8 +188,8 @@ fn body(
     }
 
     let content = match s.view_mode() {
-        crate::app::library_view::LibraryView::Grid => grid(s, t, groups),
-        crate::app::library_view::LibraryView::List => list(s, t, groups),
+        crate::app::library_view::LibraryView::Grid => grid(s, t, groups, shelf_width),
+        crate::app::library_view::LibraryView::List => list(t, groups),
     };
     col()
         .key("library-shelf")
