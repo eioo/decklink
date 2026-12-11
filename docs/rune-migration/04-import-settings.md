@@ -6,9 +6,9 @@ credentials and the discovery report.
 ## Import review state
 
 Implemented slice: the inspector reviews, imports or updates **one** game at a
-time through live Steam or the closed-Steam offline path. Settings lists and
-restores offline-import backups. Batch selection import and close-and-reopen
-orchestration remain below.
+time, and the Library header reviews a selected or visible batch. Both use live
+Steam or the closed-Steam offline path. Settings lists and restores
+offline-import backups. Close-and-reopen orchestration remains below.
 
 - [x] Single-game status check: live/offline mode, capabilities, live duplicate
       list or offline plan, executable update and name-conflict rules, plan
@@ -19,14 +19,16 @@ orchestration remain below.
 - [x] Offline apply uses the existing plan/apply path with an explicit
       confirmation and the freshly reviewed plan; the backend revalidates the
       target fingerprint before writing.
-- [ ] Port batch `useImportReview`: derive the selected item set, calculate
-      per-item duplicates and readiness in stable order, and keep one shared
-      status/plan check for the batch.
-- [ ] Port batch `useImportRunner`: sequential shortcut create/update, artwork
-      concurrency 3, per-item outcome state machine, batch counters for
-      added/updated/warnings/failed/artwork applied, summary text and
-      determinate/indeterminate progress, retry failed, and `markImported` only
-      after verified results.
+- [x] Port batch review: selected games in selection mode, eligible shown games
+      in browse mode, one shared status/plan check, stable order, live duplicate
+      and name checks, in-batch executable/title collisions, and offline skip
+      reasons.
+- [x] Port batch runner: sequential live create/update, artwork after each
+      verified shortcut, one offline backed-up transaction, per-item outcomes,
+      added/updated/skipped/failed counters, a live progress bar, `Check again`
+      after a blocked or failed run, and `markImported` only after verified
+      results. Saved artwork is applied one game at a time; the old JS runner's
+      artwork concurrency of three is not preserved.
 - [x] Keep the import state as a small enum instead of `rune::machine`: the
       single-game phases do not yet justify a phase machine.
 - [x] Keep all async work off-thread; completed work wakes the UI.
@@ -49,15 +51,11 @@ orchestration remain below.
       red Steam error on failure.
 - [x] Port artwork warnings as one deduplicated block below the rows; a failed
       slot warns but never removes the shortcut.
-- [ ] Port footer:
-      - `Cancel` / `Close` left;
-      - `Update N games in Steam` or `Update artwork for N games`;
-      - `Retry failed`;
-      - primary `Add N games to Steam` / `Done`;
-      - disabled while checking, importing or nothing ready;
-      - progress bar above the footer, indeterminate before the first completion;
-      - `Close Steam and import/update` runs the write, reopens Steam, and replaces
-        Cancel with Done/Close.
+- [x] Port footer: batch summary, `Cancel` / `Close`, `Add` / `Update` primary
+      actions, disabled while checking, importing or nothing ready, and a
+      progress bar above the footer. `Check again` replaces retry-failed.
+- [ ] Port `Close Steam and import/update`: runs the offline write, reopens
+      Steam, and replaces Cancel with Done/Close.
 - [x] Port `Escape`/close protection while a write is in progress. Never leave a
       misleading enabled Cancel.
 
@@ -65,10 +63,10 @@ orchestration remain below.
 
 - [x] Keep the existing plan/apply/backup/restore backend untouched except for
       the Tauri boundary.
-- [ ] Port batch `runOfflineImport` orchestration: plan refresh, outcomes,
-      progress, summary, `onImported`, Steam restart. The single-game path calls
-      plan/apply directly and does not need a restart because it only runs while
-      Steam is already closed.
+- [x] Port batch offline orchestration: one plan/apply transaction for every
+      target, outcomes, summary, `onImported` and library refresh.
+- [ ] Add the Steam closed/reopen path around offline batch import; the current
+      path only runs while Steam is already closed.
 - [x] Port Settings → import backups:
       - divided surface, one row per backup;
       - local creation time, target `shortcuts.vdf`, status dot + text
@@ -135,9 +133,11 @@ orchestration remain below.
 ## Acceptance
 
 - [ ] Live import adds shortcuts one at a time and applies saved artwork.
+      Implemented and covered by state tests; hardware verification is pending.
 - [x] Offline import writes one backed-up transaction and Settings can restore it
       through the confirmed backend path.
 - [ ] Duplicate detection and update-only flows never create a second entry.
+      Implemented and covered by state tests; live hardware verification is pending.
 - [ ] Steam closed/reopen flow completes and the dialog ends in Done/Close.
 - [x] Settings can select a target, add/remove roots, add a manual executable,
       refresh catalog, change artwork source, manage the SteamGridDB key and

@@ -1,3 +1,4 @@
+mod bulk;
 mod match_dialog;
 mod picker;
 mod saved;
@@ -6,6 +7,10 @@ use rune::El;
 
 use crate::app::AppState;
 use crate::ui::theme::Theme;
+
+pub fn bulk_dialog(s: &AppState, t: &Theme, height: f32) -> Option<El> {
+    bulk::dialog(s, t, height)
+}
 
 pub fn dialogs(s: &AppState, t: &Theme, height: f32) -> Vec<El> {
     let mut dialogs = Vec::new();

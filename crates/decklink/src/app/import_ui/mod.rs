@@ -254,21 +254,7 @@ impl AppState {
         let Some(candidate_id) = self.import.candidate_id.clone() else {
             return;
         };
-        let Some(library) = self.library.as_mut() else {
-            return;
-        };
-        let Some(candidate) = library
-            .candidates
-            .iter_mut()
-            .find(|candidate| candidate.id == candidate_id)
-        else {
-            return;
-        };
-        if candidate.status != CandidateStatus::InSteam {
-            candidate.status = CandidateStatus::InSteam;
-            self.library_revision = self.library_revision.wrapping_add(1);
-            *self.groups_cache.borrow_mut() = None;
-        }
+        self.mark_candidate_imported(&candidate_id);
     }
 
     fn start_live_shortcut_check(&mut self) -> bool {

@@ -59,7 +59,7 @@ Scope: the browsing surface from `src/features/library/` and
       - icon-only `Rescan` that becomes `Cancel scan`, with correct disabled and
         cancelling states;
       - reserve one status line so scan/catalog changes never move the shelf.
-- [ ] Add the header bulk actions `Apply official artwork` and `Review import`
+- [x] Add the header bulk actions `Apply official artwork` and `Review import`
       with their documented disabled reasons.
 - [x] Port `LibraryHeaderStatus`: latest notice, warnings, real scan counts, no
       fake percentage, catalog phases, `Retry catalog`, and a reserved 36px status

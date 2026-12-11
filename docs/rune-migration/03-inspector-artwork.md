@@ -130,24 +130,18 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 ## Bulk official artwork
 
-- [ ] Port scope confirmation:
-      - selected games when available, otherwise games with no saved artwork,
-        otherwise all games;
-      - radio options with real counts;
-      - global options ignore search and filters;
-      - no Steam change.
-- [ ] Port `BulkArtworkDialog`:
-      - dialog stays open after scope confirmation;
-      - shared progress bar; scrollable one-row-per-game list;
-      - ordered rows with waiting/fetching/saved/needs-match/failed states as
-        icon + text;
-      - compact saved-artwork preview, preferring portrait;
-      - per-row `Steam official` and `SteamGridDB` actions reuse the picker and
-        match chooser without changing the default provider;
-      - closing either picker keeps batch results;
-      - counts stay in the dialog.
-- [ ] Port `useBulkOfficialArtwork` state machine. Use `rune::machine` if the
-      retries/needs-match transitions become branch-heavy.
+- [x] Port scope confirmation: selected games when available, otherwise games
+      with no saved artwork, then all games; radio options with real counts;
+      global options ignore search and filters; no Steam change.
+- [x] Port `BulkArtworkDialog`: stays open after scope confirmation, shared
+      progress bar, scrollable one-row-per-game list, ordered rows with applying,
+      saved, needs-match and failed states as dot + text, portrait preview when
+      loaded, and counts in the dialog.
+- [x] Port the bulk pass as one sequential worker with per-row results and cover
+      refresh. `Review match` opens the game in the inspector and reuses the
+      existing Steam match chooser rather than nesting a second picker in the
+      batch; the configured official source is not changed.
+- [x] Completed and failed results stay in the dialog until it is closed.
 
 ## Acceptance
 
@@ -160,7 +154,7 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 - [ ] SteamGridDB picker flow works with a real provider key.
 - [x] Match chooser traps focus, closes with Escape and restores focus to
       `Use official artwork`.
-- [ ] Bulk pass keeps row order and results after a nested picker closes.
+- [x] Bulk pass keeps row order and results until the dialog closes; match recovery moves the game into the inspector.
 - [ ] Headless scenes cover: new game, existing shortcut, conflict, unavailable
       executable, dirty draft, discard prompt, official match needed, picker with
       each category, saved-artwork dialog, bulk running/partial/failed.

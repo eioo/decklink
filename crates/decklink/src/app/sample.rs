@@ -440,6 +440,117 @@ pub fn sample_import_review(candidate_id: &str) -> crate::app::import_ui::Import
     import
 }
 
+pub fn sample_batch_import() -> crate::app::import_batch::BatchImportState {
+    use crate::app::import_batch::{BatchImportState, BatchRow, BatchRowState};
+    use crate::app::import_ui::ImportMode;
+    use crate::steam::live::models::LiveShortcut;
+
+    let library = sample_library();
+    let targets: Vec<_> = library
+        .candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+        })
+        .take(4)
+        .cloned()
+        .collect();
+    let mut batch = BatchImportState::default();
+    batch.open = true;
+    batch.mode = ImportMode::Offline;
+    batch.status = Some(sample_steam_status());
+    batch.rows = targets
+        .into_iter()
+        .map(|candidate| BatchRow {
+            candidate,
+            state: BatchRowState::Ready,
+            label: None,
+            detail: String::new(),
+            warned: false,
+            duplicate: None,
+        })
+        .collect();
+    batch.plan_warnings = vec![
+        "Steam is closed, so DeckLink will write and verify shortcuts.vdf offline.".to_owned(),
+    ];
+    if let Some(row) = batch.rows.get_mut(1) {
+        row.state = BatchRowState::Update;
+        row.duplicate = Some(LiveShortcut {
+            app_id: 2_921_060,
+            app_name: row.candidate.title.clone(),
+            executable: row.candidate.executable.clone(),
+            stored_executable: format!("\"{}\"", row.candidate.executable),
+            start_dir: row.candidate.working_directory.clone(),
+            launch_options: String::new(),
+            shortcut_path: "/home/player/.steam/steam/userdata/123456789/config/shortcuts.vdf"
+                .to_owned(),
+        });
+    }
+    if let Some(row) = batch.rows.get_mut(2) {
+        row.state = BatchRowState::Skipped;
+        row.label = Some("Already in Steam".to_owned());
+        row.detail =
+            "An existing shortcut with the same executable is queued for update.".to_owned();
+    }
+    batch
+}
+
+pub fn sample_bulk_artwork() -> crate::app::artwork_bulk::BulkArtworkState {
+    use crate::app::artwork_bulk::BulkArtworkScope;
+
+    let mut bulk = crate::app::artwork_bulk::BulkArtworkState::default();
+    bulk.open = true;
+    bulk.scope = BulkArtworkScope::Missing;
+    bulk
+}
+
+pub fn sample_bulk_artwork_results() -> crate::app::artwork_bulk::BulkArtworkState {
+    use crate::app::artwork_bulk::{
+        BulkArtworkOutcome, BulkArtworkRow, BulkArtworkRowState, BulkArtworkScope,
+    };
+
+    let library = sample_library();
+    let targets: Vec<_> = library
+        .candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+        })
+        .take(4)
+        .collect();
+    let mut bulk = crate::app::artwork_bulk::BulkArtworkState::default();
+    bulk.open = true;
+    bulk.scope = BulkArtworkScope::Missing;
+    bulk.total = targets.len();
+    bulk.finished = targets.len();
+    bulk.done = true;
+    bulk.rows = targets
+        .into_iter()
+        .enumerate()
+        .map(|(index, candidate)| BulkArtworkRow {
+            candidate_id: candidate.id.clone(),
+            title: candidate.title.clone(),
+            state: match index {
+                0 => BulkArtworkRowState::Saved,
+                1 => BulkArtworkRowState::Saved,
+                2 => BulkArtworkRowState::NeedsMatch,
+                _ => BulkArtworkRowState::Failed,
+            },
+            detail: match index {
+                2 => "Steam needs a confirmed match before artwork can be applied.".to_owned(),
+                3 => "The official artwork source returned no usable images.".to_owned(),
+                _ => String::new(),
+            },
+        })
+        .collect();
+    bulk.outcome = Some(BulkArtworkOutcome {
+        saved: 2,
+        needs_match: 1,
+        failed: 1,
+    });
+    bulk
+}
+
 pub fn sample_scan_job() -> crate::services::discovery::scan::ScanJobView {
     use crate::discovery::scanner::ScanProgress;
     use crate::services::discovery::scan::{ScanJobState, ScanJobView};

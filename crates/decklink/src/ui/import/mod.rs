@@ -1,3 +1,4 @@
+mod batch;
 mod body;
 
 use rune::{Color, Cursor, El, ScrollSpec, col, el, icon, row, spacer, text};
@@ -10,6 +11,10 @@ use crate::ui::icons::CLOSE;
 use crate::ui::theme::{CONTROL, RADIUS, RADIUS_CARD, Theme, type_};
 
 const WIDTH: f32 = 640.0;
+
+pub fn batch_dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
+    batch::dialog(s, t, window_height)
+}
 
 pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     let import = &s.import;

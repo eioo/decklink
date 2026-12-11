@@ -47,11 +47,14 @@ cargo run -p decklink -- --scene inspector
 cargo run -p decklink -- --scene name-feedback
 cargo run -p decklink -- --scene shortcut
 cargo run -p decklink -- --scene import
+cargo run -p decklink -- --scene batch-import
 cargo run -p decklink -- --scene list
 cargo run -p decklink -- --scene artwork
 cargo run -p decklink -- --scene match
 cargo run -p decklink -- --scene saved-artwork
 cargo run -p decklink -- --scene artwork-picker
+cargo run -p decklink -- --scene bulk-artwork
+cargo run -p decklink -- --scene bulk-artwork-results
 cargo run -p decklink -- --scene settings
 ```
 

@@ -58,7 +58,7 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
             .any(|candidate| candidate.status == CandidateStatus::Discovered)
     });
 
-    let mut actions = row().gap(8.0).center_y();
+    let mut actions = row().gap(8.0).center_y().flex_wrap();
     if selectable || s.selection_mode {
         actions = actions.child(
             button(
@@ -85,6 +85,34 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
                 .on_press(|s: &mut AppState| s.rescan()),
         );
     }
+    let artwork_count = total;
+    let mut artwork = button(
+        "apply-official-artwork",
+        "Apply official artwork",
+        Variant::Secondary,
+        t,
+    );
+    if artwork_count == 0
+        || s.report.open
+        || s.batch.open
+        || s.bulk_artwork.open
+        || s.artwork_ui.busy()
+        || s.artwork_ui.selections_loading
+    {
+        artwork = artwork.disabled(true).opacity(0.6);
+    } else {
+        artwork = artwork.on_press(|s: &mut AppState| s.open_bulk_artwork());
+    }
+    actions = actions.child(artwork);
+
+    let review_count = s.review_import_count();
+    let mut review = button("review-import", "Review import", Variant::Primary, t);
+    if review_count == 0 || s.report.open || s.batch.open {
+        review = review.disabled(true).opacity(0.6);
+    } else {
+        review = review.on_press(|s: &mut AppState| s.open_batch_import_review());
+    }
+    actions = actions.child(review);
 
     row()
         .w_full()

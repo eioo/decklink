@@ -1,4 +1,6 @@
+pub(crate) mod artwork_bulk;
 pub(crate) mod artwork_ui;
+pub(crate) mod import_batch;
 pub(crate) mod import_ui;
 pub(crate) mod inspector;
 pub(crate) mod library_view;
@@ -17,7 +19,8 @@ use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
 };
 pub use self::sample::{
-    sample_artwork_assets, sample_artwork_games, sample_artwork_picker, sample_candidate_artwork,
+    sample_artwork_assets, sample_artwork_games, sample_artwork_picker, sample_batch_import,
+    sample_bulk_artwork, sample_bulk_artwork_results, sample_candidate_artwork,
     sample_catalog_status, sample_compatibility_tools, sample_empty_library, sample_import_backups,
     sample_import_review, sample_library, sample_roots, sample_scan_job, sample_steam_matches,
     sample_steam_overview, sample_steam_status,
@@ -77,7 +80,9 @@ pub struct AppState {
     pub report: report::ReportState,
     pub inspector: inspector::InspectorState,
     pub artwork_ui: artwork_ui::ArtworkUi,
+    pub bulk_artwork: artwork_bulk::BulkArtworkState,
     pub import: import_ui::ImportUi,
+    pub batch: import_batch::BatchImportState,
     pub scan: Option<ScanJobView>,
     pub scan_notice: Option<String>,
     pub scan_error: Option<String>,
@@ -124,7 +129,9 @@ impl Default for AppState {
             report: report::ReportState::default(),
             inspector: inspector::InspectorState::default(),
             artwork_ui: artwork_ui::ArtworkUi::default(),
+            bulk_artwork: artwork_bulk::BulkArtworkState::default(),
             import: import_ui::ImportUi::default(),
+            batch: import_batch::BatchImportState::default(),
             scan: None,
             scan_notice: None,
             scan_error: None,
@@ -144,7 +151,9 @@ impl AppState {
         self.artwork_load.set_waker(waker.clone());
         self.inspector.set_waker(waker.clone());
         self.artwork_ui.set_waker(waker.clone());
+        self.bulk_artwork.set_waker(waker.clone());
         self.import.set_waker(waker.clone());
+        self.batch.set_waker(waker.clone());
         self.report.attach_waker(waker.clone());
         self.settings.attach_waker(waker.clone());
         self.image_cache = Some(rune::ImageCache::new(waker));
@@ -200,7 +209,9 @@ impl AppState {
 
         changed |= self.poll_inspector();
         changed |= self.poll_artwork(now, tx);
+        changed |= self.poll_bulk_artwork();
         changed |= self.poll_import();
+        changed |= self.poll_batch_import();
         changed |= self.poll_report();
         changed |= self.poll_name_feedback(now);
 
@@ -371,6 +382,24 @@ impl AppState {
 
     pub fn artwork_for(&self, candidate_id: &str) -> Option<&rune::Image> {
         self.artwork.get(candidate_id)
+    }
+
+    pub(super) fn mark_candidate_imported(&mut self, candidate_id: &str) {
+        let Some(library) = self.library.as_mut() else {
+            return;
+        };
+        let Some(candidate) = library
+            .candidates
+            .iter_mut()
+            .find(|candidate| candidate.id == candidate_id)
+        else {
+            return;
+        };
+        if candidate.status != crate::discovery::candidate::CandidateStatus::InSteam {
+            candidate.status = crate::discovery::candidate::CandidateStatus::InSteam;
+            self.library_revision = self.library_revision.wrapping_add(1);
+            *self.groups_cache.borrow_mut() = None;
+        }
     }
 
     pub fn groups(&self) -> Rc<Vec<LibraryGroup>> {
@@ -619,6 +648,12 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         root = root.child(dialog);
     }
     if let Some(dialog) = ui::import::dialog(s, &t, height) {
+        root = root.child(dialog);
+    }
+    if let Some(dialog) = ui::import::batch_dialog(s, &t, height) {
+        root = root.child(dialog);
+    }
+    if let Some(dialog) = ui::artwork::bulk_dialog(s, &t, height) {
         root = root.child(dialog);
     }
     root

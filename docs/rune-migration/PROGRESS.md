@@ -7,7 +7,7 @@ the phase files.
 
 - [x] M0 — native Rune window opens; no Tauri/React in the run path.
 - [x] M1 — backend services callable from Rune; no `tauri` symbols.
-- [ ] M2 — read-only library usable at 1280×800 and 960×600.
+- [x] M2 — read-only library usable at 1280×800 and 960×600.
 - [ ] M3 — inspector and artwork flows usable.
 - [ ] M4 — live and offline import usable; settings and report usable.
 - [ ] M5 — tests, CI, AppImage and docs complete; JS/Tauri deleted.
@@ -18,7 +18,7 @@ the phase files.
 | --- | --- | --- |
 | 0 — branch + skeleton | [`01-foundation.md`](01-foundation.md) | Done |
 | 1 — backend without Tauri | [`01-foundation.md`](01-foundation.md) | Done |
-| 2 — read-only library | [`02-read-only-library.md`](02-read-only-library.md) | In progress |
+| 2 — read-only library | [`02-read-only-library.md`](02-read-only-library.md) | Done |
 | 3 — inspector + artwork | [`03-inspector-artwork.md`](03-inspector-artwork.md) | In progress |
 | 4 — import + settings | [`04-import-settings.md`](04-import-settings.md) | In progress |
 | 5 — parity + packaging | [`05-parity-packaging.md`](05-parity-packaging.md) | Not started |
@@ -78,6 +78,19 @@ the phase files.
   executable duplicate updates, name conflicts, offline plan warnings, saved
   artwork application, library refresh and a 640px modal that blocks closing
   while writing.
+- Header batch import: `Review import` uses selected games in selection mode and
+  eligible shown games in browse mode. The 640px review lists every game,
+  pre-checks live duplicates and name or in-batch conflicts, plans one offline
+  `shortcuts.vdf` transaction, and runs live writes one game at a time with a
+  progress bar, per-row outcomes, deduplicated warnings, a batch summary and
+  `Check again` after a blocked or failed run. Imported games are marked
+  `In Steam`, removed from the selection and followed by a library refresh.
+- Header bulk official artwork: a 480px scope confirmation offers selected games,
+  games without saved artwork and all games, ignoring search and filters. The
+  apply pass runs one game at a time with a progress bar and per-row saved,
+  needs-match and failed states. `Review match` opens the game in the inspector
+  and reuses the Steam match chooser. Saved portraits refresh in the Library;
+  nothing is written to Steam.
 - Match and saved-artwork dialogs restore focus to their inspector actions; the
   display name briefly gains an accent border after a confirmed Steam rename,
   suppressed under reduced motion.
@@ -106,11 +119,11 @@ the phase files.
   states. Selection offers select/deselect shown, deselect all, a hidden count
   and `Show all`. Library, scan and root failures show inline error banners with
   retry, while the 44px status rail keeps a concise danger status.
-- `cargo test -p decklink`: 355 passed, 8 ignored.
+- `cargo test -p decklink`: 371 passed, 8 ignored; workspace 372 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
-- Header bulk actions for review and official artwork.
+- None.
 
 ## Next in Phase 3
 
@@ -129,12 +142,11 @@ the phase files.
 
 ## Current blockers
 
-None. Remaining work is header bulk actions for review/official artwork, batch
-import, close-and-reopen orchestration, and hardware verification of PICS
-validation and live/offline Steam writes and backup restore. The SteamGridDB
-picker, its Settings, official Steam artwork, saved-artwork viewing, report
-decision editing, single-game import and Settings backup restore are
-implemented.
+None. Remaining work is close-and-reopen orchestration for live-unavailable
+Steam, and hardware verification of PICS validation and live/offline Steam
+writes and backup restore. The SteamGridDB picker, its Settings, official Steam
+artwork, bulk official artwork, saved-artwork viewing, report decision editing,
+single-game and batch import and Settings backup restore are implemented.
 
 ## Verification log
 
@@ -142,6 +154,6 @@ implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 355 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, no results, hidden selection, scanning and scan error, library error with retry banners, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
+| 2026-12-11 | pending | `cargo test -p decklink` | 371 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, no results, hidden selection, scanning and scan error, library error with retry banners, report/evidence/report grid, import review, batch import, bulk artwork scope/results, settings backups/restore confirmation, diagnostics and import notice |
 

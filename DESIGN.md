@@ -768,19 +768,24 @@ artwork). Global options ignore search and filters. No changes are made in Steam
 - **Hidden warning:** when selected games are filtered out, a warning icon and
   amber text state `N selected games are hidden by filters`, with a `Show all`
   action that resets search and filters without discarding selection.
-- **Header actions:** Review import opens the existing preview, never writes on
-  click, and is disabled in selection mode until a game is selected.
+- **Header actions:** Review import opens the batch preview, never writes on
+  click, and is disabled in selection mode until a game is selected. Apply
+  official artwork opens the scope confirmation.
 
 ### Bulk Official Artwork Dialog
 
-After scope confirmation, the dialog stays open. It uses the shared progress
-bar and a scrollable list with one row per game. Rows stay in order and label
-waiting, fetching, saved, needs-match and failed states with an icon and text.
-Counts stay in the dialog, not the Library header. Rows show a compact preview
-of saved artwork, preferring the portrait. Once the pass finishes, each row
-offers `Steam official` and `SteamGridDB`, reusing the inspector's title chooser
-and artwork picker. Saving updates only that row without changing the default
-provider. Closing either picker keeps the batch results.
+The scope dialog is 480px wide with radio options for selected games, games
+without saved artwork and all games. Counts come from the whole library and
+ignore search and filters. Applying widens the dialog to 560px and keeps it
+open. A 4px progress bar and the footer report finished games; a scrollable list
+keeps one row per game in scope. Rows label `Applying…`, `Artwork saved`,
+`Steam match needed` and `Not saved` with a dot and text, plus the exact error
+for a failed game. Saved rows show the portrait preview when it is loaded.
+`Review match` on a needs-match row closes the batch, opens that game in the
+inspector and starts the existing Steam match chooser. The configured official
+source is used for every game; the batch never changes that preference. Closing
+the dialog keeps completed results, and no Steam shortcut or Steam artwork is
+changed.
 
 ### Library Header Status
 
@@ -854,27 +859,26 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   duplicate executable reads `Already in Steam`; a duplicate display name reads
   `Name already in Steam`; an AppID or in-batch collision reads `Shortcut
   conflict`.
-- **Rows:** an 8px cover thumbnail, the title, platform and a per-item state:
-  `Ready`, `Adding…`, `Added`, `Added with warnings`, `Updating…`, `Updated`,
-  `Updated with warnings`, `Not added`, `Not updated` or a duplicate state. A
-  failed row shows the Steam error in red.
+- **Rows:** a 32×48px cover thumbnail, the title, platform and a per-item
+  state: `Ready to import`, `Ready to update`, `Adding…`, `Added`, `Added with
+  warnings`, `Updating…`, `Updated`, `Updated with warnings`, `Not added`,
+  `Not updated`, `Already in Steam`, `Name already in Steam`, `Shortcut
+  conflict` or `Not ready`. A failed row shows the Steam error in red.
 - **Artwork:** saved portrait, wide, hero, logo and icon selections are applied
   after each live shortcut is verified. Official Steam artwork includes the
   game's real icon; DeckLink does not generate an icon from a logo or cover.
-  Warnings are deduplicated and shown once below the list, not under every
-  affected row. A failed artwork slot adds a warning but never removes the
-  shortcut. Offline mode writes saved artwork into the account's `grid` folder
-  as part of the backed-up transaction.
-- **Footer:** `Cancel` or `Close` on the left; `Update N games in Steam` when an
-  executable match has a changed saved name or launch details, or `Update
-  artwork for N games` when only saved art changed; `Retry failed` when a
-  shortcut failed; primary `Add N games to Steam` or `Done` on the right. After
-  `Close Steam and import` or `Close Steam and update`, updates and additions
-  run automatically, Steam is reopened, and the dialog offers `Done` / `Close`
-  instead of leaving `Cancel` active. A determinate progress bar above the footer reports finished games
-  out of the batch; it is indeterminate until the first game finishes. The batch
-  summary and progress copy appear once in the footer. Adding is disabled while
-  the client check runs, importing is in progress or nothing new is ready.
+  Warnings are prefixed with the game title, deduplicated and shown once below
+  the list, not under every affected row. A failed artwork slot adds a warning
+  but never removes the shortcut. Offline mode writes saved artwork into the
+  account's `grid` folder as part of the backed-up transaction.
+- **Footer:** the batch summary sits on the left (`3 ready · 1 skipped`, then
+  added/updated/skipped/failed counts). `Cancel` or `Close`, then `Done` after
+  completion, and the primary `Add N games to Steam`, `Update N games in Steam`
+  or `Add X and update Y in Steam` are on the right; offline mode uses `offline`
+  in those labels. `Check again` appears after an unavailable check or a failed
+  import. While a live batch is writing, a 4px progress bar above the footer and
+  the footer copy report finished games out of the batch. Adding is disabled
+  while the client check runs, importing is in progress or nothing new is ready.
   Updating an existing shortcut never creates a second entry.
 
 ### Discovery Report

@@ -1,0 +1,164 @@
+//! Multi-game live or offline Steam import review.
+//!
+//! The header action reviews every eligible game in one dialog. Live imports
+//! list shortcuts once, then create or update each shortcut through Steam and
+//! apply saved artwork; offline imports plan every draft and apply one verified
+//! `shortcuts.vdf` transaction.
+
+use rune::Latest;
+use std::sync::atomic::AtomicUsize;
+use std::sync::{Arc, Mutex};
+
+mod poll;
+mod review;
+mod worker;
+
+use self::worker::{BatchItemResult, BatchRun};
+
+use super::import_ui::ImportMode;
+use crate::discovery::candidate::ScanCandidate;
+use crate::steam::live::models::{LiveShortcut, LiveShortcutList, SteamLiveStatus};
+use crate::steam::offline_import::OfflineImportPlan;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BatchRowState {
+    Ready,
+    Update,
+    Conflict,
+    Skipped,
+    Running,
+    Added,
+    Updated,
+    Failed,
+}
+
+#[derive(Clone, Debug)]
+pub struct BatchRow {
+    pub candidate: ScanCandidate,
+    pub state: BatchRowState,
+    pub label: Option<String>,
+    pub detail: String,
+    pub warned: bool,
+    pub duplicate: Option<LiveShortcut>,
+}
+
+impl BatchRow {
+    fn ready(candidate: ScanCandidate) -> Self {
+        Self {
+            candidate,
+            state: BatchRowState::Ready,
+            label: None,
+            detail: String::new(),
+            warned: false,
+            duplicate: None,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.state = BatchRowState::Ready;
+        self.label = None;
+        self.detail.clear();
+        self.warned = false;
+        self.duplicate = None;
+    }
+
+    pub fn actionable(&self) -> bool {
+        matches!(self.state, BatchRowState::Ready | BatchRowState::Update)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BatchOutcome {
+    pub added: usize,
+    pub updated: usize,
+    pub failed: usize,
+    pub skipped: usize,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Default)]
+pub struct BatchImportState {
+    pub open: bool,
+    pub mode: ImportMode,
+    pub status: Option<SteamLiveStatus>,
+    pub checking: bool,
+    pub rows: Vec<BatchRow>,
+    pub plan: Option<OfflineImportPlan>,
+    pub plan_warnings: Vec<String>,
+    pub running: bool,
+    pub done: bool,
+    pub error: Option<String>,
+    pub outcome: Option<BatchOutcome>,
+    pub total: usize,
+    pub finished: usize,
+    run_warnings: Vec<String>,
+    applied_results: usize,
+    progress: Option<Arc<AtomicUsize>>,
+    results: Option<Arc<Mutex<Vec<BatchItemResult>>>>,
+    waker: Option<rune::Waker>,
+    status_load: Latest<Result<SteamLiveStatus, String>>,
+    shortcuts_load: Latest<Result<LiveShortcutList, String>>,
+    plan_load: Latest<Result<OfflineImportPlan, String>>,
+    run: Latest<Result<BatchRun, String>>,
+}
+
+impl BatchImportState {
+    pub fn set_waker(&mut self, waker: rune::Waker) {
+        self.waker = Some(waker.clone());
+        self.status_load.set_waker(waker.clone());
+        self.shortcuts_load.set_waker(waker.clone());
+        self.plan_load.set_waker(waker.clone());
+        self.run.set_waker(waker);
+    }
+
+    fn reset(&mut self) {
+        let waker = self.waker.clone();
+        *self = Self::default();
+        if let Some(waker) = waker {
+            self.set_waker(waker);
+        }
+    }
+
+    pub fn additions(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|row| row.state == BatchRowState::Ready)
+            .count()
+    }
+
+    pub fn updates(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|row| row.state == BatchRowState::Update)
+            .count()
+    }
+
+    pub fn actionable_count(&self) -> usize {
+        self.rows.iter().filter(|row| row.actionable()).count()
+    }
+
+    pub fn updates_existing(&self) -> bool {
+        self.updates() > 0
+    }
+
+    pub fn only_updates(&self) -> bool {
+        self.additions() == 0 && self.updates() > 0
+    }
+
+    pub fn can_run(&self) -> bool {
+        if !self.open || self.running || self.checking || self.done || self.error.is_some() {
+            return false;
+        }
+        self.actionable_count() > 0 && matches!(self.mode, ImportMode::Live | ImportMode::Offline)
+    }
+
+    pub fn failed_count(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|row| row.state == BatchRowState::Failed)
+            .count()
+    }
+}
+
+#[cfg(test)]
+mod tests;
