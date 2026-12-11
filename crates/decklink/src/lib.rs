@@ -1,0 +1,55 @@
+pub mod app;
+pub mod artwork;
+pub mod catalog;
+pub mod discovery;
+pub mod services;
+pub mod steam;
+pub mod storage;
+pub mod ui;
+
+use app::AppState;
+use rune::{App, AppSpec, Titlebar, WindowOptions};
+
+pub fn run() {
+    rune::set_app_id("com.eioo.decklink");
+
+    let spec = AppSpec {
+        min_size: Some((960.0, 600.0)),
+        families: (
+            "system-ui, Noto Sans, Cantarell, Segoe UI, sans-serif",
+            "ui-monospace, monospace",
+        ),
+        scenes: &[
+            ("library", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.scan = None;
+                s.scan_notice = None;
+            }),
+            ("settings", |s: &mut AppState| {
+                s.screen = app::Screen::Settings
+            }),
+        ],
+        setup: Some(|s: &mut AppState, waker| s.attach_waker(waker)),
+        poll: Some(|s: &mut AppState, now, tx| s.poll(now, tx)),
+        ..AppSpec::new("DeckLink", (1280.0, 800.0), AppState::default, app::view)
+    };
+
+    let app = App::new(spec)
+        .titlebar(Titlebar::new(56.0).controls(false).own_frame(true))
+        .window_options(
+            WindowOptions::default()
+                .transparent(true)
+                .resizable(true)
+                .min_size((960.0, 600.0)),
+        );
+    let handle = app.handle();
+    app.on_ready(move |_| {
+        let handle = handle.clone();
+        handle.update(|state, _| state.begin_startup());
+    })
+    .run();
+}

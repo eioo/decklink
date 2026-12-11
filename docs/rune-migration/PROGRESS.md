@@ -1,0 +1,73 @@
+# Progress tracker
+
+Update this file at the end of each work session. Keep it short; details live in
+the phase files.
+
+## Milestones
+
+- [x] M0 — native Rune window opens; no Tauri/React in the run path.
+- [x] M1 — backend services callable from Rune; no `tauri` symbols.
+- [ ] M2 — read-only library usable at 1280×800 and 960×600.
+- [ ] M3 — inspector and artwork flows usable.
+- [ ] M4 — live and offline import usable; settings and report usable.
+- [ ] M5 — tests, CI, AppImage and docs complete; JS/Tauri deleted.
+
+## Phase status
+
+| Phase | File | Status |
+| --- | --- | --- |
+| 0 — branch + skeleton | [`01-foundation.md`](01-foundation.md) | Done |
+| 1 — backend without Tauri | [`01-foundation.md`](01-foundation.md) | Done |
+| 2 — read-only library | [`02-read-only-library.md`](02-read-only-library.md) | In progress |
+| 3 — inspector + artwork | [`03-inspector-artwork.md`](03-inspector-artwork.md) | Not started |
+| 4 — import + settings | [`04-import-settings.md`](04-import-settings.md) | Not started |
+| 5 — parity + packaging | [`05-parity-packaging.md`](05-parity-packaging.md) | Not started |
+
+## Done in the first slice
+
+- Root Cargo workspace and `crates/decklink`; no Bun manifest or Tauri crate.
+- Rune pinned to `2c6764ffb503a59d28bcd64191d766c27aa29cee` with the four required
+  `[patch.crates-io]` forks.
+- Native frameless translucent window, custom 56px drag header, 40×40 window
+  controls, 12px window radius, 56px rail and responsive 48px mobile nav.
+- Backend moved from `src-tauri/src` to `crates/decklink/src`; Tauri command
+  attributes, `AppHandle`, paths and async-runtime calls replaced by
+  `services::context`.
+- Same Linux paths as Tauri (`~/.config|.local/share|.cache/com.eioo.decklink`).
+- Library reads the real cached/merged snapshot, approved roots and live Steam
+  status; startup scan runs and progress polls from `AppSpec::poll`.
+- Search, empty/loading/error states, fallback covers and 5/4-column grid.
+- `cargo test -p decklink`: 289 passed, 8 ignored.
+
+## Remaining in Phase 2
+
+- Sort, status/artwork filters, density, grid/list switch and saved preferences.
+- Selection mode, shift-range select, 64px selection footer and batch actions.
+- Real artwork loading through the bounded image service.
+- Keyboard traversal, focus rings, empty/error live regions and reduced motion.
+- Catalog status in the library header and scan-root management entry point.
+- Narrow-layout check with the full toolbar cluster.
+
+## Decisions
+
+- [x] Rune dependency source confirmed: git rev
+      `2c6764ffb503a59d28bcd64191d766c27aa29cee`.
+- [x] Crate layout confirmed: single `crates/decklink` crate for now; extract
+      `decklink-core` only when navigation demands it.
+- [ ] rune-kit reuse confirmed.
+- [ ] Linux window chrome approach confirmed on hardware.
+- [ ] Artwork cache strategy confirmed.
+
+## Current blockers
+
+None. Artwork loading is the next real gap; native Rune does not fetch HTTP
+image URLs.
+
+## Verification log
+
+| Date | Commit | Check | Result |
+| --- | --- | --- | --- |
+| 2026-12-11 | pending | `cargo check -p decklink` | Pass |
+| 2026-12-11 | pending | `cargo test -p decklink` | 289 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers |
+

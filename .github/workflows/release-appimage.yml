@@ -21,7 +21,7 @@ concurrency:
 jobs:
   appimage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -35,7 +35,8 @@ jobs:
           elif [[ -n "${{ inputs.tag }}" ]]; then
             tag="${{ inputs.tag }}"
           else
-            tag="v$(jq -r .version src-tauri/tauri.conf.json)"
+            version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+            tag="v${version}"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -43,56 +44,42 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential curl file libayatana-appindicator3-dev \
-            librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
+            build-essential pkg-config curl file wget \
+            libasound2-dev libvulkan-dev libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcb1-dev libxcursor-dev libxi-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri -> target
           cache-on-failure: true
 
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-
-      - name: Install frontend dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Cache Tauri bundler tools
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/tauri
-          key: tauri-bundler-tools-${{ runner.os }}-${{ hashFiles('bun.lock', 'src-tauri/Cargo.lock') }}
-          restore-keys: |
-            tauri-bundler-tools-${{ runner.os }}-
+      - name: Build release binary
+        run: cargo build --locked --release -p decklink
 
       - name: Build AppImage
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do
-            if bun tauri build --bundles appimage; then
-              exit 0
-            fi
-            if [[ "$attempt" -eq 3 ]]; then
-              exit 1
-            fi
-            echo "::warning::AppImage build failed on attempt $attempt; retrying after a transient failure"
-            sleep $((attempt * 15))
-          done
+          appdir="dist/DeckLink.AppDir"
+          mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" \
+            "$appdir/usr/share/icons/hicolor/256x256/apps"
+          install -m 0755 target/release/decklink "$appdir/usr/bin/decklink"
+          install -m 0644 assets/app-icons/transparent/256.png \
+            "$appdir/usr/share/icons/hicolor/256x256/apps/com.eioo.decklink.png"
+          install -m 0644 packaging/com.eioo.decklink.desktop \
+            "$appdir/usr/share/applications/com.eioo.decklink.desktop"
+          ln -sf usr/bin/decklink "$appdir/AppRun"
+          cp packaging/com.eioo.decklink.desktop "$appdir/com.eioo.decklink.desktop"
+          cp assets/app-icons/transparent/256.png "$appdir/com.eioo.decklink.png"
+          cp assets/app-icons/transparent/256.png "$appdir/.DirIcon"
+
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage \
+            -O /tmp/appimagetool.AppImage
+          chmod +x /tmp/appimagetool.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 /tmp/appimagetool.AppImage "$appdir" \
+            "dist/DeckLink-${{ steps.release.outputs.tag }}-x86_64.AppImage"
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
@@ -102,4 +89,4 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            src-tauri/target/release/bundle/appimage/*.AppImage
+            dist/*.AppImage
