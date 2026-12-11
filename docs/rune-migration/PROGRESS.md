@@ -161,4 +161,8 @@ single-game and batch import and Settings backup restore are implemented.
 | 2026-12-11 | 79d1f52 | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
 | 2026-12-11 | 79d1f52 | `cargo test -p decklink` | 371 passed, 8 ignored |
 | 2026-12-11 | 79d1f52 | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, no results, hidden selection, scanning and scan error, library error with retry banners, report/evidence/report grid, import review, batch import, bulk artwork scope/results, settings backups/restore confirmation, diagnostics and import notice |
+| 2026-12-11 | 1478c38 | `cargo check -p decklink` | Pass |
+| 2026-12-11 | 1478c38 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
+| 2026-12-11 | 1478c38 | `cargo test --workspace` | 383 passed, 8 ignored |
+| 2026-12-11 | 1478c38 | Headless snapshots at 1280×800 and 960×600 | import and batch reviews, import close confirmation, batch close confirmation; library and remaining scenes unchanged |
 
