@@ -102,13 +102,14 @@ the phase files.
   errors, inline restore confirmation and restored-row disabling. Diagnostics use
   a two-column definition grid; the import-limits notice sits at the bottom.
 - Headless scenes cover a keyboard skip link, loading, cached, scanning,
-  empty-root and scan-error library states.
-- `cargo test -p decklink`: 351 passed, 8 ignored.
+  empty-root, empty-result, hidden-selection, scan-error and library-error
+  states. Selection offers select/deselect shown, deselect all, a hidden count
+  and `Show all`.
+- `cargo test -p decklink`: 354 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
 - Header bulk actions for review and official artwork.
-- Headless scenes for empty results, hidden selection and library errors.
 
 ## Next in Phase 3
 
@@ -140,6 +141,6 @@ implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 351 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, scanning and scan error, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
+| 2026-12-11 | pending | `cargo test -p decklink` | 354 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, catalog progress/error, library warning + notice + catalog, skip link, loading, empty roots, no results, hidden selection, scanning and scan error, library error, report/evidence/report grid, import review, settings backups/restore confirmation, diagnostics and import notice |
 

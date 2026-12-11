@@ -33,6 +33,9 @@ cargo run -p decklink -- --scene skip-link
 cargo run -p decklink -- --scene catalog
 cargo run -p decklink -- --scene report
 cargo run -p decklink -- --scene library-warning
+cargo run -p decklink -- --scene library-no-results
+cargo run -p decklink -- --scene library-selection-hidden
+cargo run -p decklink -- --scene library-error
 cargo run -p decklink -- --scene library-loading
 cargo run -p decklink -- --scene library-empty
 cargo run -p decklink -- --scene library-scanning

@@ -406,6 +406,15 @@ impl AppState {
     }
 
     fn set_library(&mut self, library: LibrarySnapshot) {
+        if !self.selected.is_empty() {
+            let available: HashSet<&str> = library
+                .candidates
+                .iter()
+                .filter(|candidate| !candidate.auxiliary && !candidate.ignored)
+                .map(|candidate| candidate.id.as_str())
+                .collect();
+            self.selected.retain(|id| available.contains(id.as_str()));
+        }
         self.library = Some(library);
         self.library_revision = self.library_revision.wrapping_add(1);
         *self.groups_cache.borrow_mut() = None;
@@ -479,6 +488,63 @@ impl AppState {
 
     pub fn selected_count(&self) -> usize {
         self.selected.len()
+    }
+
+    pub fn visible_selectable_ids(&self) -> Vec<String> {
+        let groups = self.groups();
+        groups
+            .iter()
+            .flat_map(|group| group.targets.iter())
+            .filter(|candidate| {
+                candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+            })
+            .map(|candidate| candidate.id.clone())
+            .collect()
+    }
+
+    pub fn all_visible_selected(&self) -> bool {
+        let ids = self.visible_selectable_ids();
+        !ids.is_empty() && ids.iter().all(|id| self.selected.contains(id))
+    }
+
+    pub fn toggle_visible_selection(&mut self) {
+        if !self.selection_mode {
+            return;
+        }
+        let ids = self.visible_selectable_ids();
+        if ids.is_empty() {
+            return;
+        }
+        if self.all_visible_selected() {
+            for id in ids {
+                self.selected.remove(&id);
+            }
+        } else {
+            self.selected.extend(ids);
+        }
+    }
+
+    pub fn hidden_selected_count(&self) -> usize {
+        if self.selected.is_empty() {
+            return 0;
+        }
+        let groups = self.groups();
+        let visible: HashSet<&str> = groups
+            .iter()
+            .flat_map(|group| {
+                std::iter::once(group.id.as_str())
+                    .chain(group.targets.iter().map(|target| target.id.as_str()))
+            })
+            .collect();
+        self.selected
+            .iter()
+            .filter(|id| !visible.contains(id.as_str()))
+            .count()
+    }
+
+    pub fn show_all_selected(&mut self) {
+        self.query = TextEdit::new("");
+        self.set_filter(LibraryFilter::All);
     }
 
     pub fn sort(&self) -> LibrarySort {
@@ -1526,11 +1592,84 @@ mod tests {
     }
 
     #[test]
+    fn hidden_selection_footer_warns_and_show_all_restores_filters() {
+        let mut state = sample_state();
+        let selected = state
+            .library
+            .as_ref()
+            .and_then(|library| {
+                library.candidates.iter().find(|candidate| {
+                    candidate.status == crate::discovery::candidate::CandidateStatus::InSteam
+                })
+            })
+            .map(|candidate| candidate.id.clone())
+            .expect("in-steam candidate");
+        state.selection_mode = true;
+        state.selected.insert(selected);
+        state.set_filter(LibraryFilter::New);
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("selection-hidden").is_some());
+        assert!(runtime.find("selection-show-all").is_some());
+        runtime.click("selection-show-all");
+        runtime.frame(1.0);
+        assert_eq!(runtime.state.filter(), LibraryFilter::All);
+        assert!(runtime.find("selection-hidden").is_none());
+    }
+
+    #[test]
     fn steam_status_refresh_is_due_every_45_seconds_without_overlapping() {
         assert!(!steam_refresh_due(44.9, 0.0, false));
         assert!(steam_refresh_due(45.0, 0.0, false));
         assert!(!steam_refresh_due(90.0, 0.0, true));
         assert!(steam_refresh_due(120.0, 45.0, false));
+    }
+
+    #[test]
+    fn select_all_shown_toggles_only_visible_discovered_games() {
+        let mut state = sample_state();
+        state.selection_mode = true;
+        state.set_filter(LibraryFilter::New);
+        let visible = state.visible_selectable_ids();
+        assert!(!visible.is_empty());
+        state.toggle_visible_selection();
+        assert!(state.all_visible_selected());
+        assert!(visible.iter().all(|id| state.selected.contains(id)));
+        state.toggle_visible_selection();
+        assert!(!state.all_visible_selected());
+        assert!(state.selected.is_empty());
+    }
+
+    #[test]
+    fn hidden_selection_offers_show_all_and_clears_filters() {
+        let mut state = sample_state();
+        let selected = state
+            .library
+            .as_ref()
+            .and_then(|library| {
+                library.candidates.iter().find(|candidate| {
+                    candidate.status == crate::discovery::candidate::CandidateStatus::InSteam
+                })
+            })
+            .map(|candidate| candidate.id.clone())
+            .expect("in-steam candidate");
+        state.selection_mode = true;
+        state.selected.insert(selected);
+        state.set_filter(LibraryFilter::New);
+        assert_eq!(state.hidden_selected_count(), 1);
+
+        state.show_all_selected();
+        assert_eq!(state.filter(), LibraryFilter::All);
+        assert!(state.query.text.is_empty());
+        assert_eq!(state.hidden_selected_count(), 0);
     }
 
     #[test]

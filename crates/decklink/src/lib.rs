@@ -60,6 +60,72 @@ pub fn run() {
                 s.settings.catalog = Some(catalog);
                 s.settings.catalog_loading = false;
             }),
+            ("library-no-results", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.library_loading = false;
+                s.library_error = None;
+                s.roots = Some(app::sample_roots());
+                s.roots_error = None;
+                s.steam = Some(app::sample_steam_status());
+                s.query = rune::TextEdit::new("no such game");
+                s.scan = None;
+                s.scan_notice = None;
+                s.scan_error = None;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.report.open = false;
+                s.skip_link_visible = false;
+            }),
+            ("library-selection-hidden", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                s.selected = library
+                    .candidates
+                    .iter()
+                    .filter(|candidate| {
+                        candidate.status == crate::discovery::candidate::CandidateStatus::InSteam
+                    })
+                    .take(1)
+                    .map(|candidate| candidate.id.clone())
+                    .collect();
+                s.library = Some(library);
+                s.library_loading = false;
+                s.library_error = None;
+                s.roots = Some(app::sample_roots());
+                s.roots_error = None;
+                s.steam = Some(app::sample_steam_status());
+                s.scan = None;
+                s.scan_notice = None;
+                s.scan_error = None;
+                s.view = Default::default();
+                s.selection_mode = true;
+                s.set_filter(crate::app::library_view::LibraryFilter::New);
+                s.close_inspector();
+                s.report.open = false;
+                s.skip_link_visible = false;
+            }),
+            ("library-error", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.library_loading = false;
+                s.library_error =
+                    Some("The saved library could not be read: permission denied.".to_owned());
+                s.roots = Some(app::sample_roots());
+                s.roots_error = None;
+                s.steam = Some(app::sample_steam_status());
+                s.scan = None;
+                s.scan_notice = None;
+                s.scan_error = None;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.report.open = false;
+                s.skip_link_visible = false;
+            }),
             ("library-loading", |s: &mut AppState| {
                 s.context = None;
                 s.library = None;

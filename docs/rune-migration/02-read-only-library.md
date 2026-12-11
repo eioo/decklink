@@ -144,7 +144,5 @@ Scope: the browsing surface from `src/features/library/` and
 - [x] Header status never changes shelf position.
 - [x] Covers show real artwork or the deterministic fallback, with no broken
       image boxes while loading.
-- [x] Headless scenes cover loading, cached library, scanning, empty roots and
-      scan error.
-- [ ] Headless scenes cover empty results, no matches, selection with hidden
-      games and library error.
+- [x] Headless scenes cover loading, cached library, scanning, empty roots,
+      empty results, selection with hidden games, scan error and library error.
