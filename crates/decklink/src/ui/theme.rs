@@ -65,6 +65,8 @@ pub mod type_ {
     pub const PAGE: TextStyle = TextStyle::new(27.0, 600.0);
     pub const DIALOG: TextStyle = TextStyle::new(22.0, 600.0);
     pub const SECTION: TextStyle = TextStyle::new(16.0, 600.0);
+    pub const SECTION_LABEL: TextStyle = TextStyle::new(12.0, 600.0);
+    pub const INSPECTOR_TITLE: TextStyle = TextStyle::new(22.0, 600.0);
     pub const TITLE: TextStyle = TextStyle::new(18.0, 600.0);
     pub const CARD: TextStyle = TextStyle::new(14.0, 600.0);
     pub const BODY: TextStyle = TextStyle::new(13.0, 400.0);

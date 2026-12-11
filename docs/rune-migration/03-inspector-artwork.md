@@ -26,21 +26,23 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 ## Editing and disclosures
 
-- [ ] Keep an `InspectorDraft` in `AppState`:
+- [x] Keep an `InspectorDraft` in `AppState`:
       `title`, `executable`, `working_directory`, `launch_options`,
       `compatibility_tool`, plus dirty/error/saving state.
 - [ ] Port dirty detection and the three close behaviours:
       - clean close;
       - dirty close asks to discard;
       - official-artwork or match work in progress blocks close.
-- [ ] Port reset edits, save changes, saved notice and discarded changes.
-- [ ] Port launch target select only when the installation has alternatives;
+      Clean close and the discard prompt are implemented; the artwork busy guard
+      arrives with the artwork panel.
+- [x] Port reset edits, save changes, saved notice and discarded changes.
+- [x] Port launch target select only when the installation has alternatives;
       save through `update_installation`.
-- [ ] Port compatibility select for Windows executables:
+- [x] Port compatibility select for Windows executables:
       real installed Proton/custom tools plus `Steam default`;
       keep a saved-but-missing tool visible as `Saved (id)`;
       save with the candidate and apply on import.
-- [ ] Port launch-settings fields: executable, working directory, launch options
+- [x] Port launch-settings fields: executable, working directory, launch options
       and compatibility. Paths use the system mono stack at 11px; display name
       uses UI type. 40px fields, 11px muted labels.
 - [ ] Port detection disclosure:
@@ -129,8 +131,8 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 ## Acceptance
 
-- [ ] All inspector fields edit, dirty tracking is correct, save and discard work.
-- [ ] Compatibility values survive save/reopen; missing saved tools stay visible.
+- [x] All inspector fields edit, dirty tracking is correct, save and discard work.
+- [x] Compatibility values survive save/reopen; missing saved tools stay visible.
 - [ ] Detection details and report link work.
 - [ ] Manual removal needs a second confirmation and never deletes game files.
 - [ ] Official, SteamGridDB and saved-artwork flows work with real providers.

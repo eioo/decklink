@@ -29,18 +29,19 @@ pub fn run() {
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
-                s.inspector = None;
+                s.close_inspector();
                 s.scan = None;
                 s.scan_notice = None;
             }),
             ("inspector", |s: &mut AppState| {
                 s.context = None;
                 let library = app::sample_library();
-                s.inspector = library
+                let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Celeste")
-                    .map(|candidate| candidate.id.clone());
+                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .map(|candidate| candidate.id.clone())
+                    .expect("inspector scene candidate");
                 s.library = Some(library);
                 s.roots = Some(app::sample_roots());
                 s.steam = Some(app::sample_steam_status());
@@ -48,6 +49,9 @@ pub fn run() {
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
+                s.open_inspector(&candidate_id);
+                s.inspector.tools = Some(app::sample_compatibility_tools());
+                s.inspector.tools_loading = false;
                 s.scan = None;
                 s.scan_notice = None;
             }),
@@ -120,7 +124,7 @@ pub fn run() {
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
-                s.inspector = None;
+                s.close_inspector();
                 s.scan = None;
                 s.scan_notice = None;
                 s.settings.steam = Some(app::sample_steam_overview());
@@ -146,8 +150,8 @@ pub fn run() {
             if event.key != Key::Escape {
                 return false;
             }
-            if s.inspector.is_some() {
-                s.close_inspector();
+            if s.inspector.is_open() {
+                s.request_close_inspector();
                 true
             } else if s.selection_mode {
                 s.toggle_selection_mode();

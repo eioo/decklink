@@ -1,3 +1,4 @@
+pub(crate) mod inspector;
 pub(crate) mod library_view;
 mod sample;
 pub(crate) mod settings;
@@ -13,10 +14,11 @@ use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
 };
 pub use self::sample::{
-    sample_catalog_status, sample_library, sample_roots, sample_steam_overview, sample_steam_status,
+    sample_catalog_status, sample_compatibility_tools, sample_library, sample_roots,
+    sample_steam_overview, sample_steam_status,
 };
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
-use crate::services::discovery::library::{CandidateEdit, LibrarySnapshot};
+use crate::services::discovery::library::LibrarySnapshot;
 use crate::services::discovery::scan::{ScanJobState, ScanJobView};
 use crate::steam::live::models::SteamLiveStatus;
 use crate::storage::scan_roots::ScanRoot;
@@ -67,11 +69,7 @@ pub struct AppState {
     pub view: LibraryViewPreferences,
     pub selection_mode: bool,
     pub selected: HashSet<String>,
-    pub inspector: Option<String>,
-    pub inspector_title: TextEdit,
-    pub inspector_saving: bool,
-    pub inspector_error: Option<String>,
-    inspector_save: Latest<Result<LibrarySnapshot, String>>,
+    pub inspector: inspector::InspectorState,
     pub scan: Option<ScanJobView>,
     pub scan_notice: Option<String>,
     last_scan_poll: f64,
@@ -112,11 +110,7 @@ impl Default for AppState {
             view,
             selection_mode: false,
             selected: HashSet::new(),
-            inspector: None,
-            inspector_title: TextEdit::default(),
-            inspector_saving: false,
-            inspector_error: None,
-            inspector_save: Latest::default(),
+            inspector: inspector::InspectorState::default(),
             scan: None,
             scan_notice: None,
             last_scan_poll: 0.0,
@@ -131,7 +125,7 @@ impl AppState {
         self.roots_load.set_waker(waker.clone());
         self.steam_load.set_waker(waker.clone());
         self.artwork_load.set_waker(waker.clone());
-        self.inspector_save.set_waker(waker.clone());
+        self.inspector.set_waker(waker.clone());
         self.settings.attach_waker(waker.clone());
         self.image_cache = Some(rune::ImageCache::new(waker));
     }
@@ -171,20 +165,7 @@ impl AppState {
             changed = true;
         }
 
-        if let Some(result) = self.inspector_save.take() {
-            self.inspector_saving = false;
-            match result {
-                Ok(library) => {
-                    self.set_library(library);
-                    self.inspector_error = None;
-                    if let Some(group) = self.inspected_group() {
-                        self.inspector_title = TextEdit::new(group.target.title.clone());
-                    }
-                }
-                Err(error) => self.inspector_error = Some(error),
-            }
-            changed = true;
-        }
+        changed |= self.poll_inspector();
 
         if let Some(result) = self.roots_load.take() {
             match result {
@@ -310,107 +291,6 @@ impl AppState {
     pub fn open_settings(&mut self) {
         self.screen = Screen::Settings;
         settings::open(self);
-    }
-
-    pub fn open_inspector(&mut self, candidate_id: &str) {
-        if self.selection_mode {
-            return;
-        }
-        let title = self.library.as_ref().and_then(|library| {
-            library
-                .candidates
-                .iter()
-                .find(|candidate| candidate.id == candidate_id)
-                .map(|candidate| candidate.title.clone())
-        });
-        let Some(title) = title else { return };
-        self.inspector = Some(candidate_id.to_owned());
-        self.inspector_title = TextEdit::new(title);
-        self.inspector_error = None;
-        self.inspector_saving = false;
-    }
-
-    pub fn close_inspector(&mut self) {
-        self.inspector = None;
-        self.inspector_error = None;
-        self.inspector_saving = false;
-    }
-
-    pub fn inspector_dirty(&self) -> bool {
-        let Some(group) = self.inspected_group() else {
-            return false;
-        };
-        self.inspector_title.text.trim() != group.target.title.trim()
-    }
-
-    pub fn cancel_inspector_edit(&mut self) {
-        if let Some(group) = self.inspected_group() {
-            self.inspector_title = TextEdit::new(group.target.title.clone());
-        }
-        self.inspector_error = None;
-    }
-
-    pub fn save_inspector(&mut self) {
-        if self.inspector_saving {
-            return;
-        }
-        let Some(group) = self.inspected_group() else {
-            return;
-        };
-        let Some(context) = self.context.clone() else {
-            self.inspector_error =
-                Some("DeckLink cannot save changes without its app context.".to_owned());
-            return;
-        };
-        let target = &group.target;
-        let edit = CandidateEdit {
-            id: target.id.clone(),
-            title: self.inspector_title.text.trim().to_owned(),
-            executable: target.executable.clone(),
-            working_directory: target.working_directory.clone(),
-            launch_options: target.launch_options.clone(),
-            compatibility_tool: target.compatibility_tool.clone().unwrap_or_default(),
-        };
-        self.inspector_saving = true;
-        self.inspector_error = None;
-        self.inspector_save
-            .request((context, edit), |(context, edit)| {
-                context.update_candidate(edit)
-            });
-    }
-
-    pub fn inspected_group(&self) -> Option<LibraryGroup> {
-        let library = self.library.as_ref()?;
-        let candidate_id = self.inspector.as_deref()?;
-        let target = library
-            .candidates
-            .iter()
-            .find(|candidate| candidate.id == candidate_id)?;
-        let installation = library
-            .installations
-            .iter()
-            .find(|installation| installation.id == target.installation_id);
-        let targets: Vec<_> = library
-            .candidates
-            .iter()
-            .filter(|candidate| {
-                candidate.installation_id == target.installation_id
-                    && !candidate.auxiliary
-                    && !candidate.ignored
-            })
-            .cloned()
-            .collect();
-        Some(LibraryGroup {
-            id: target.installation_id.clone(),
-            title: installation
-                .map(|installation| installation.title.clone())
-                .unwrap_or_else(|| target.title.clone()),
-            root: installation
-                .map(|installation| installation.root.clone())
-                .unwrap_or_else(|| target.installation_root.clone()),
-            target: target.clone(),
-            targets,
-        })
     }
 
     pub fn artwork_for(&self, candidate_id: &str) -> Option<&rune::Image> {
@@ -782,6 +662,70 @@ mod inspector_tests {
     }
 
     #[test]
+    fn inspector_exposes_launch_target_settings_and_discard_prompt() {
+        let mut state = AppState {
+            context: None,
+            library: Some(sample_library()),
+            roots: Some(sample_roots()),
+            library_loading: false,
+            view: Default::default(),
+            ..AppState::default()
+        };
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        state.inspector.tools = Some(sample_compatibility_tools());
+
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("inspector-target-select").is_some());
+        assert!(runtime.find("inspector-launch-settings").is_some());
+        assert!(runtime.find("inspector-detection").is_some());
+        assert!(runtime.find("inspector-executable").is_none());
+
+        runtime.click("inspector-launch-settings");
+        runtime.frame(1.0);
+        assert!(runtime.find("inspector-executable").is_some());
+        assert!(runtime.find("inspector-working-directory").is_some());
+        assert!(runtime.find("inspector-launch-options").is_some());
+        assert!(runtime.find("inspector-compatibility-select").is_some());
+
+        runtime.update(|s: &mut AppState, _| {
+            s.inspector.draft.launch_options = TextEdit::new("-windowed");
+        });
+        runtime.frame(2.0);
+        assert!(runtime.find("inspector-footer").is_some());
+        runtime.click("inspector-close");
+        runtime.frame(3.0);
+        assert!(runtime.find("inspector-keep-editing").is_some());
+        assert!(runtime.find("inspector-discard-close").is_some());
+        runtime.click("inspector-keep-editing");
+        runtime.frame(4.0);
+        assert!(runtime.find("inspector-footer").is_some());
+        runtime.click("inspector-close");
+        runtime.frame(5.0);
+        runtime.click("inspector-discard-close");
+        runtime.frame(6.0);
+        assert!(runtime.find("inspector").is_none());
+    }
+
+    #[test]
     fn virtual_library_mounts_only_the_visible_window_at_both_widths() {
         fn many_library(count: usize) -> LibrarySnapshot {
             let mut library = sample_library();
@@ -870,7 +814,7 @@ mod inspector_tests {
             .clone();
         state.open_inspector(&id);
         assert!(!state.inspector_dirty());
-        state.inspector_title = TextEdit::new("Celeste Prime");
+        state.inspector.draft.title = TextEdit::new("Celeste Prime");
         assert!(state.inspector_dirty());
         state.cancel_inspector_edit();
         assert!(!state.inspector_dirty());

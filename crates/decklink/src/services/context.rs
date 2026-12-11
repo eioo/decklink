@@ -7,10 +7,11 @@ use crate::artwork::model::ArtworkCategory;
 use crate::catalog::CatalogState;
 use crate::services::artwork::ArtworkState;
 use crate::services::discovery::DiscoveryState;
-use crate::services::discovery::library::{CandidateEdit, LibrarySnapshot};
+use crate::services::discovery::library::{CandidateEdit, InstallationEdit, LibrarySnapshot};
 use crate::services::discovery::scan::ScanJobView;
 use crate::services::offline_import::OfflineImportState;
 use crate::services::steam::SteamTargetRequest;
+use crate::steam::compatibility::CompatibilityTool;
 use crate::steam::live::models::SteamLiveStatus;
 use crate::steam::targets::SteamOverview;
 use crate::storage::scan_roots::ScanRoot;
@@ -112,6 +113,17 @@ impl AppContext {
         edit: CandidateEdit,
     ) -> Result<LibrarySnapshot, String> {
         crate::services::discovery::library::update_candidate(self.clone(), self.state(), edit)
+    }
+
+    pub fn update_installation(
+        self: &Arc<Self>,
+        edit: InstallationEdit,
+    ) -> Result<LibrarySnapshot, String> {
+        crate::services::discovery::library::update_installation(self.clone(), self.state(), edit)
+    }
+
+    pub fn compatibility_tools(self: &Arc<Self>) -> Result<Vec<CompatibilityTool>, String> {
+        crate::services::steam::list_compatibility_tools()
     }
 
     pub fn scan_roots(self: &Arc<Self>) -> Result<Vec<ScanRoot>, String> {

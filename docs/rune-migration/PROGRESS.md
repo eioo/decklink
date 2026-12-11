@@ -43,9 +43,12 @@ the phase files.
   and a 64px selection footer.
 - Saved-artwork covers: validated URLs, no redirects, 20s timeout, 8 MiB cap,
   four concurrent fetches, 256-image bound, decoded through Rune `ImageCache`.
-- Right-hand 328px inspector above the shelf: hero, launch target, detection
-  rows, other targets, editable display name and dirty save footer; Escape and
-  the close control dismiss it.
+- Right-hand 328px inspector above the shelf: hero, editable display name,
+  draft launch-settings disclosure (executable, working directory, launch
+  arguments), Windows compatibility select, collapsible detection details and a
+  dirty footer with discard prompt. Launch-target switching uses a native picker
+  and persists through `update_installation`; compatibility tools load in the
+  background and keep a removed saved tool visible as `Saved (id)`.
 - Virtualized shelf with `El::virtual_grid` and `El::virtual_rows`, one viewport
   of overscan and a cached group list keyed by library revision, query, filter
   and sort; a 500-game headless test keeps the mounted window below 80 cards.
@@ -55,7 +58,7 @@ the phase files.
   status/refresh with byte progress, and read-only diagnostics.
 - The Library empty state opens Settings, and manually added executables remain
   visible without an approved scan root.
-- `cargo test -p decklink`: 300 passed, 8 ignored.
+- `cargo test -p decklink`: 307 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -84,6 +87,7 @@ image URLs.
 | Date | Commit | Check | Result |
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 300 passed, 8 ignored |
+| 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
+| 2026-12-11 | pending | `cargo test -p decklink` | 307 passed, 8 ignored |
 | 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, settings |
 

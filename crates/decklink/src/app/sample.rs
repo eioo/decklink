@@ -44,7 +44,7 @@ pub fn sample_library() -> LibrarySnapshot {
         ),
     ];
 
-    let candidates = TITLES
+    let mut candidates: Vec<ScanCandidate> = TITLES
         .into_iter()
         .enumerate()
         .map(|(index, (title, status, engine))| {
@@ -88,6 +88,36 @@ pub fn sample_library() -> LibrarySnapshot {
         })
         .collect();
 
+    let celeste = candidates
+        .iter()
+        .find(|candidate| candidate.title == "Celeste")
+        .cloned()
+        .expect("sample Celeste target");
+    let mut alternate = celeste.clone();
+    alternate.id = format!("{}/celeste-gl.exe", celeste.installation_id);
+    alternate.executable = alternate.id.clone();
+    alternate.relative_path = "celeste/celeste-gl.exe".to_owned();
+    alternate.title = "Celeste (OpenGL)".to_owned();
+    alternate.recommended = false;
+    alternate.selection_confidence = Confidence::Low;
+    candidates.push(alternate.clone());
+
+    let installations = vec![crate::discovery::model::Installation {
+        id: celeste.installation_id.clone(),
+        root_id: celeste.root_id.clone(),
+        root: celeste.installation_root.clone(),
+        title: "Celeste".to_owned(),
+        engine: celeste.engine,
+        root_confidence: celeste.root_confidence,
+        identity_confidence: celeste.identity_confidence,
+        identity: Default::default(),
+        launch_confidence: celeste.launch_confidence,
+        recommended_target: Some(celeste.id.clone()),
+        targets: vec![celeste.id.clone(), alternate.id.clone()],
+        evidence: vec!["Sample installation with two launch targets".to_owned()],
+        provisional: false,
+    }];
+
     LibrarySnapshot {
         target: LibraryTarget {
             installation_id: "local".to_owned(),
@@ -96,12 +126,25 @@ pub fn sample_library() -> LibrarySnapshot {
             confirmed: false,
         },
         candidates,
-        installations: Vec::new(),
+        installations,
         shortcuts: Vec::new(),
         shortcut_matches: Vec::new(),
         scanned_at: Some("Today".to_owned()),
         warnings: Vec::new(),
     }
+}
+
+pub fn sample_compatibility_tools() -> Vec<crate::steam::compatibility::CompatibilityTool> {
+    vec![
+        crate::steam::compatibility::CompatibilityTool {
+            id: "proton_experimental".to_owned(),
+            label: "Proton - Experimental".to_owned(),
+        },
+        crate::steam::compatibility::CompatibilityTool {
+            id: "proton_9".to_owned(),
+            label: "Proton 9.0".to_owned(),
+        },
+    ]
 }
 
 pub fn sample_steam_status() -> SteamLiveStatus {
