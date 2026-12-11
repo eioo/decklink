@@ -28,13 +28,19 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
                 .on_edit(|s: &mut AppState| &mut s.query),
         );
 
-    let mut bar = row().w_full().gap(8.0).center_y().child(search).child(
-        row().key("status-filters").gap(4.0).center_y().children(
-            LibraryFilter::ALL
-                .into_iter()
-                .map(|filter| filter_choice(filter, s.filter() == filter, t)),
-        ),
-    );
+    let mut bar = row()
+        .key("library-toolbar")
+        .w_full()
+        .gap(8.0)
+        .center_y()
+        .child(search)
+        .child(
+            row().key("status-filters").gap(4.0).center_y().children(
+                LibraryFilter::ALL
+                    .into_iter()
+                    .map(|filter| filter_choice(filter, s.filter() == filter, t)),
+            ),
+        );
 
     bar = bar.child(rune::spacer());
 

@@ -47,8 +47,8 @@ Scope: the browsing surface from `src/features/library/` and
 - [ ] Poll `get_scan_status` every 500 ms while running. Cancel stops the flag and
       keeps partial results.
 - [ ] Port `useScanRoots` loading/add/remove/busy/error state.
-- [ ] Port `useCatalogBootstrap`: status, refresh, retry, 350 ms progress poll,
-      and the rule that a cached catalog never blocks the library.
+- [x] Port `useCatalogBootstrap`: status, background refresh, retry, 350 ms
+      progress poll, and the rule that a cached catalog never blocks the library.
 - [ ] Port `useSteamLiveStatus`: 45 s refresh plus refresh on window focus.
 
 ## Library header and toolbar
@@ -61,8 +61,9 @@ Scope: the browsing surface from `src/features/library/` and
       - `Apply official artwork`, `Review import` with the documented disabled
         reasons;
       - reserve one status line so scan/catalog changes never move the shelf.
-- [ ] Port `LibraryHeaderStatus`: latest notice, warnings, real scan counts, no
-      fake percentage, catalog phases, `Retry catalog`.
+- [x] Port `LibraryHeaderStatus`: latest notice, warnings, real scan counts, no
+      fake percentage, catalog phases, `Retry catalog`, and a reserved 36px status
+      row so catalog progress and retry never move the toolbar or shelf.
 - [ ] Port `LibraryToolbar`:
       - 40px search, 320px maximum on wide windows, full width below 640px;
       - status select (`All games`, `Not imported`, `In Steam`,

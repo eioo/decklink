@@ -109,6 +109,46 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("catalog", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.scan = None;
+                s.scan_notice = None;
+                let mut status = app::sample_catalog_status();
+                status.ready = false;
+                status.refreshing = true;
+                status.phase = "downloading";
+                status.downloaded_bytes = 47_000_000;
+                status.total_bytes = Some(112_000_000);
+                s.settings.catalog = Some(status);
+                s.settings.catalog_loading = false;
+            }),
+            ("catalog-error", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.scan = None;
+                s.scan_notice = None;
+                let mut status = app::sample_catalog_status();
+                status.ready = false;
+                status.refreshing = false;
+                status.phase = "error";
+                status.last_error =
+                    Some("The catalog manifest could not be downloaded.".to_owned());
+                s.settings.catalog = Some(status);
+                s.settings.catalog_loading = false;
+            }),
             ("selection", |s: &mut AppState| {
                 s.context = None;
                 let library = app::sample_library();

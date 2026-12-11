@@ -1,6 +1,14 @@
 //! Settings requests, Steam target confirmation and catalog refresh state.
 
-use rune::{Latest, TextEdit, Tx};
+mod artwork;
+mod catalog;
+
+pub use artwork::{
+    begin_artwork_key_edit, cancel_artwork_key_edit, clear_artwork_key, open_artwork_source_menu,
+    save_artwork_key, test_artwork_key,
+};
+
+use rune::{Latest, TextEdit};
 
 use crate::app::AppState;
 use crate::artwork::model::{ArtworkPreferences, OfficialArtworkSource};
@@ -52,6 +60,7 @@ pub struct SettingsState {
     pub catalog: Option<CatalogStatus>,
     pub catalog_loading: bool,
     pub catalog_error: Option<String>,
+    catalog_bootstrap: bool,
     catalog_load: Latest<CatalogStatus>,
     catalog_poll: Latest<CatalogStatus>,
     catalog_refresh: Latest<Result<CatalogStatus, String>>,
@@ -84,154 +93,9 @@ pub fn open(s: &mut AppState) {
         refresh_steam(s);
     }
     if s.settings.catalog.is_none() && !s.settings.catalog_loading {
-        refresh_catalog_status(s);
+        catalog::refresh_status(s);
     }
-    refresh_artwork(s);
-}
-
-fn refresh_artwork(s: &mut AppState) {
-    if s.settings.artwork_source_loading
-        || s.settings.artwork_source_busy
-        || s.settings.artwork_status_loading
-        || s.settings.artwork_key_busy
-    {
-        return;
-    }
-    let Some(context) = s.context.clone() else {
-        return;
-    };
-    s.settings.artwork_source_loading = true;
-    s.settings.artwork_status_loading = true;
-    s.settings
-        .artwork_source_load
-        .request(context.clone(), |context| context.artwork_preferences());
-    s.settings
-        .artwork_status_load
-        .request(context, |context| context.artwork_key_status());
-}
-
-pub fn set_artwork_source(s: &mut AppState, source: OfficialArtworkSource) {
-    if s.settings.artwork_source_busy || s.settings.artwork_source == source {
-        return;
-    }
-    let Some(context) = s.context.clone() else {
-        s.settings.artwork_source_error =
-            Some("DeckLink cannot save the artwork source without its app context.".to_owned());
-        return;
-    };
-    s.settings.artwork_source_busy = true;
-    s.settings.artwork_source_error = None;
-    s.settings
-        .artwork_source_save
-        .request((context, source), |(context, source)| {
-            context.set_artwork_source(source)
-        });
-}
-
-pub fn open_artwork_source_menu(s: &mut AppState, tx: &mut Tx) {
-    if s.settings.artwork_source_loading || s.settings.artwork_source_busy {
-        return;
-    }
-    let current = match s.settings.artwork_source {
-        OfficialArtworkSource::Steam => "steam",
-        OfficialArtworkSource::SteamGridDb => "steamgriddb",
-    };
-    let choices = vec![
-        ("steam".to_owned(), "Steam Store (default)".to_owned()),
-        ("steamgriddb".to_owned(), "SteamGridDB".to_owned()),
-    ];
-    s.settings.artwork_source_menu_open = true;
-    tx.popup_menu(
-        rune::PopupMenu::picker(choices, current),
-        "settings-artwork-source",
-        |s: &mut AppState, picked, _| {
-            s.settings.artwork_source_menu_open = false;
-            match picked {
-                Some("steam") => set_artwork_source(s, OfficialArtworkSource::Steam),
-                Some("steamgriddb") => set_artwork_source(s, OfficialArtworkSource::SteamGridDb),
-                _ => {}
-            }
-        },
-    );
-}
-
-pub fn begin_artwork_key_edit(s: &mut AppState) {
-    s.settings.artwork_editing = true;
-    s.settings.artwork_key = TextEdit::default();
-    s.settings.artwork_feedback = None;
-}
-
-pub fn cancel_artwork_key_edit(s: &mut AppState) {
-    if s.settings.artwork_key_busy {
-        return;
-    }
-    s.settings.artwork_editing = false;
-    s.settings.artwork_key = TextEdit::default();
-    s.settings.artwork_feedback = None;
-}
-
-pub fn save_artwork_key(s: &mut AppState) {
-    if s.settings.artwork_key_busy {
-        return;
-    }
-    let key = s.settings.artwork_key.text.trim().to_owned();
-    if key.is_empty() {
-        s.settings.artwork_feedback = Some(ArtworkFeedback {
-            error: true,
-            text: "Enter a SteamGridDB API key first.".to_owned(),
-        });
-        return;
-    }
-    let Some(context) = s.context.clone() else {
-        s.settings.artwork_feedback = Some(ArtworkFeedback {
-            error: true,
-            text: "DeckLink cannot save the key without its app context.".to_owned(),
-        });
-        return;
-    };
-    s.settings.artwork_key_busy = true;
-    s.settings.artwork_feedback = None;
-    s.settings
-        .artwork_key_write
-        .request((context, key), |(context, key)| {
-            context.save_artwork_key(key)
-        });
-}
-
-pub fn test_artwork_key(s: &mut AppState) {
-    if s.settings.artwork_key_busy {
-        return;
-    }
-    let Some(context) = s.context.clone() else {
-        s.settings.artwork_feedback = Some(ArtworkFeedback {
-            error: true,
-            text: "DeckLink cannot test the key without its app context.".to_owned(),
-        });
-        return;
-    };
-    s.settings.artwork_key_busy = true;
-    s.settings.artwork_feedback = None;
-    s.settings
-        .artwork_key_test
-        .request(context, |context| context.test_artwork_key());
-}
-
-pub fn clear_artwork_key(s: &mut AppState) {
-    if s.settings.artwork_key_busy {
-        return;
-    }
-    let Some(context) = s.context.clone() else {
-        s.settings.artwork_feedback = Some(ArtworkFeedback {
-            error: true,
-            text: "DeckLink cannot clear the key without its app context.".to_owned(),
-        });
-        return;
-    };
-    s.settings.artwork_key_busy = true;
-    s.settings.artwork_feedback = None;
-    s.settings
-        .artwork_key_clear
-        .request(context, |context| context.clear_artwork_key());
+    artwork::refresh(s);
 }
 
 pub fn refresh_steam(s: &mut AppState) {
@@ -324,33 +188,12 @@ pub fn add_manual_executable(s: &mut AppState, path: String) {
         });
 }
 
-fn refresh_catalog_status(s: &mut AppState) {
-    let Some(context) = s.context.clone() else {
-        return;
-    };
-    s.settings.catalog_loading = true;
-    s.settings.catalog_error = None;
-    s.settings
-        .catalog_load
-        .request(context, |context| context.catalog_status());
+pub fn bootstrap_catalog(s: &mut AppState) {
+    catalog::bootstrap(s);
 }
 
 pub fn refresh_catalog(s: &mut AppState) {
-    if s.settings.catalog_loading {
-        return;
-    }
-    let Some(context) = s.context.clone() else {
-        s.settings.catalog_error =
-            Some("DeckLink cannot refresh the catalog without its app context.".to_owned());
-        return;
-    };
-    s.settings.catalog_loading = true;
-    s.settings.catalog_error = None;
-    s.settings.last_catalog_poll = 0.0;
-    s.settings.catalog_poll.cancel();
-    s.settings
-        .catalog_refresh
-        .request(context, |context| context.refresh_catalog());
+    catalog::refresh(s);
 }
 
 pub fn poll(s: &mut AppState, now: f64) -> bool {
@@ -512,40 +355,7 @@ pub fn poll(s: &mut AppState, now: f64) -> bool {
         changed = true;
     }
 
-    if let Some(status) = s.settings.catalog_load.take() {
-        s.settings.catalog = Some(status);
-        s.settings.catalog_loading = false;
-        changed = true;
-    }
-
-    if let Some(status) = s.settings.catalog_poll.take() {
-        s.settings.catalog = Some(status);
-        changed = true;
-    }
-
-    if let Some(result) = s.settings.catalog_refresh.take() {
-        s.settings.catalog_loading = false;
-        s.settings.catalog_poll.cancel();
-        match result {
-            Ok(status) => {
-                s.settings.catalog = Some(status);
-                s.settings.catalog_error = None;
-            }
-            Err(error) => s.settings.catalog_error = Some(error),
-        }
-        changed = true;
-    }
-
-    if s.settings.catalog_loading
-        && s.settings.catalog.is_some()
-        && now - s.settings.last_catalog_poll >= 0.25
-        && let Some(context) = s.context.clone()
-    {
-        s.settings.last_catalog_poll = now;
-        s.settings
-            .catalog_poll
-            .request(context, |context| context.catalog_status());
-    }
+    changed |= catalog::poll(s, now);
 
     changed
 }

@@ -29,6 +29,8 @@ preferences:
 
 ```sh
 cargo run -p decklink -- --scene library
+cargo run -p decklink -- --scene catalog
+cargo run -p decklink -- --scene catalog-error
 cargo run -p decklink -- --scene selection
 cargo run -p decklink -- --scene inspector
 cargo run -p decklink -- --scene name-feedback

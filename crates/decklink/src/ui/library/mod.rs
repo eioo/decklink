@@ -10,6 +10,7 @@ use crate::ui::theme::{Theme, type_};
 
 mod card;
 mod footer;
+mod status;
 mod toolbar;
 
 pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
@@ -25,7 +26,7 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
         .padding(if narrow { 16.0 } else { 24.0 })
         .gap(if narrow { 12.0 } else { 16.0 })
         .child(header(s, t, total, roots, scanning))
-        .child(status_rail(s, t))
+        .child(status::rail(s, t))
         .child(toolbar::view(s, t, narrow, groups.len(), scanning))
         .child(body(s, t, groups, total, roots, shelf_width(width, narrow)));
 
@@ -96,50 +97,6 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
                 ),
         )
         .child(actions)
-}
-
-fn status_rail(s: &AppState, t: &Theme) -> El {
-    let (color, message) = if let Some(error) = &s.startup_error {
-        (t.danger, error.clone())
-    } else if let Some(error) = &s.library_error {
-        (t.danger, error.clone())
-    } else if let Some(error) = &s.roots_error {
-        (t.danger, error.clone())
-    } else if let Some(scan) = &s.scan {
-        (
-            t.accent,
-            format!(
-                "Scanning · {} candidates found",
-                scan.progress.candidates_found
-            ),
-        )
-    } else if let Some(notice) = &s.scan_notice {
-        (t.fg_muted, notice.clone())
-    } else if let Some(library) = &s.library {
-        if let Some(warning) = library.warnings.first() {
-            (t.warning, warning.clone())
-        } else if let Some(scanned) = &library.scanned_at {
-            (t.fg_faint, format!("Last scan {scanned}"))
-        } else {
-            (t.fg_faint, "Ready".to_owned())
-        }
-    } else {
-        (t.fg_faint, "Loading library".to_owned())
-    };
-
-    row()
-        .key("library-status")
-        .w_full()
-        .h(22.0)
-        .gap(8.0)
-        .center_y()
-        .child(status_dot(color))
-        .child(
-            text(message)
-                .font(type_::METADATA)
-                .color(color)
-                .max_lines(1),
-        )
 }
 
 fn shelf_width(width: f32, narrow: bool) -> f32 {

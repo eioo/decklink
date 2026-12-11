@@ -262,11 +262,24 @@ impl AppContext {
     }
 
     pub fn refresh_catalog(self: &Arc<Self>) -> Result<crate::catalog::CatalogStatus, String> {
+        self.refresh_catalog_with(true)
+    }
+
+    pub fn refresh_catalog_in_background(
+        self: &Arc<Self>,
+    ) -> Result<crate::catalog::CatalogStatus, String> {
+        self.refresh_catalog_with(false)
+    }
+
+    fn refresh_catalog_with(
+        self: &Arc<Self>,
+        force: bool,
+    ) -> Result<crate::catalog::CatalogStatus, String> {
         self.runtime
             .block_on(crate::services::catalog::steam_catalog_refresh(
                 self.clone(),
                 self.state(),
-                true,
+                force,
             ))
     }
 

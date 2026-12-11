@@ -2,6 +2,7 @@ use rune::{El, col, el, row, text};
 
 use crate::app::{AppState, settings as settings_state};
 use crate::catalog::CatalogStatus;
+use crate::ui::catalog_format;
 use crate::ui::components::{Variant, button_with_label};
 use crate::ui::theme::{RADIUS, Theme, type_};
 
@@ -102,7 +103,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool, content_width: f32) -> 
 
 fn catalog_count(status: &CatalogStatus) -> String {
     if status.ready {
-        format!("{} Steam games", grouped(status.count))
+        format!("{} Steam games", catalog_format::grouped(status.count))
     } else {
         "Catalog not downloaded".to_owned()
     }
@@ -123,7 +124,7 @@ fn catalog_progress(status: &CatalogStatus, t: &Theme, content_width: f32) -> El
     let mut lines = col().w_full().gap(6.0);
     if status.refreshing || status.phase != "ready" && status.phase != "idle" {
         lines = lines.child(
-            text(catalog_phase(status))
+            text(catalog_format::phase_label(status))
                 .font(type_::METADATA)
                 .color(t.fg_muted),
         );
@@ -136,8 +137,8 @@ fn catalog_progress(status: &CatalogStatus, t: &Theme, content_width: f32) -> El
                 .child(
                     text(format!(
                         "{} / {}",
-                        megabytes(status.downloaded_bytes),
-                        megabytes(total)
+                        catalog_format::format_bytes(status.downloaded_bytes),
+                        catalog_format::format_bytes(total)
                     ))
                     .font(type_::METADATA)
                     .color(t.fg_faint),
@@ -157,39 +158,14 @@ fn catalog_progress(status: &CatalogStatus, t: &Theme, content_width: f32) -> El
                 );
         } else {
             lines = lines.child(
-                text(format!("{} received", megabytes(status.downloaded_bytes)))
-                    .font(type_::METADATA)
-                    .color(t.fg_faint),
+                text(format!(
+                    "{} received",
+                    catalog_format::format_bytes(status.downloaded_bytes)
+                ))
+                .font(type_::METADATA)
+                .color(t.fg_faint),
             );
         }
     }
     lines
-}
-
-fn catalog_phase(status: &CatalogStatus) -> &'static str {
-    match status.phase {
-        "loading" => "Reading the cached catalog",
-        "checking" => "Checking for catalog updates",
-        "downloading" => "Downloading the catalog",
-        "preparing" => "Preparing the catalog",
-        "error" => "Catalog unavailable",
-        _ if status.refreshing => "Updating the catalog",
-        _ => "Catalog ready",
-    }
-}
-
-fn megabytes(bytes: u64) -> String {
-    format!("{:.1} MB", bytes as f64 / 1_048_576.0)
-}
-
-fn grouped(value: usize) -> String {
-    let digits = value.to_string();
-    let mut output = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % 3 == 0 {
-            output.push(',');
-        }
-        output.push(digit);
-    }
-    output
 }

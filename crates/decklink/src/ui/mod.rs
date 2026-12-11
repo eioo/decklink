@@ -1,5 +1,6 @@
 pub mod artwork;
-pub mod components;
+pub mod catalog_format;
+mod components;
 pub mod header;
 pub mod icons;
 pub mod import;

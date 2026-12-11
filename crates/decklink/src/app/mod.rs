@@ -150,6 +150,7 @@ impl AppState {
         self.roots_load.request(ctx.clone(), |ctx| ctx.scan_roots());
         self.steam_load
             .request(ctx.clone(), |ctx| ctx.steam_live_status());
+        settings::bootstrap_catalog(self);
         match ctx.saved_artwork_urls() {
             Ok(urls) if !urls.is_empty() => {
                 self.artwork_load
@@ -589,6 +590,69 @@ mod tests {
         runtime.click("open-settings");
         runtime.frame(1.0);
         assert!(runtime.find("settings-screen").is_some());
+    }
+
+    #[test]
+    fn catalog_status_appears_only_while_working() {
+        let mut state = sample_state();
+        state.settings.catalog = Some(sample_catalog_status());
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("library-catalog").is_none());
+
+        runtime.update(|s: &mut AppState, _| {
+            let status = s.settings.catalog.as_mut().unwrap();
+            status.ready = false;
+            status.refreshing = true;
+            status.phase = "downloading";
+            status.downloaded_bytes = 47_000_000;
+            status.total_bytes = Some(112_000_000);
+        });
+        runtime.frame(1.0);
+        assert!(runtime.find("library-catalog").is_some());
+        assert!(runtime.find("catalog-retry").is_none());
+
+        let toolbar_y = runtime.find("library-toolbar").unwrap().1;
+        runtime.update(|s: &mut AppState, _| {
+            let status = s.settings.catalog.as_mut().unwrap();
+            status.refreshing = false;
+            status.phase = "error";
+            status.last_error = Some("The catalog manifest could not be downloaded.".to_owned());
+        });
+        runtime.frame(2.0);
+        assert!(runtime.find("catalog-retry").is_some());
+        assert_eq!(runtime.find("library-toolbar").unwrap().1, toolbar_y);
+    }
+
+    #[test]
+    fn failed_catalog_update_offers_retry() {
+        let mut state = sample_state();
+        let mut status = sample_catalog_status();
+        status.ready = false;
+        status.refreshing = false;
+        status.phase = "error";
+        status.last_error = Some("The catalog manifest could not be downloaded.".to_owned());
+        state.settings.catalog = Some(status);
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("library-catalog").is_some());
+        assert!(runtime.find("catalog-retry").is_some());
     }
 
     #[test]
