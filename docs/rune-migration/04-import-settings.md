@@ -93,9 +93,9 @@ credentials and the discovery report.
       - `Refresh now`;
       - real progress track and byte counts while refreshing;
       - never present an unverified count as ready.
-- [ ] Port official artwork source select (`Steam Store (default)` /
+- [x] Port official artwork source select (`Steam Store (default)` /
       `SteamGridDB`) and helper copy.
-- [ ] Port SteamGridDB credentials:
+- [x] Port SteamGridDB credentials:
       - status row with shield badge (`System keyring`, `Local file`,
         `Session only`);
       - password-style key field, `Save`, `Test`, `Replace`, `Clear`;

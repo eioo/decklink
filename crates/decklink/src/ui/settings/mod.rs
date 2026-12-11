@@ -1,3 +1,4 @@
+mod artwork;
 mod catalog;
 mod roots;
 mod steam;
@@ -27,6 +28,7 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
                     .children(s.startup_error.iter().map(|error| error_text(t, error)))
                     .child(steam::view(s, t, true))
                     .child(roots::view(s, t, false))
+                    .child(artwork::view(s, t, false))
                     .child(catalog::view(s, t, false, content_width))
                     .child(diagnostics_section(s, t, false)),
             ),

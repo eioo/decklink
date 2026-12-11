@@ -3,9 +3,11 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::artwork::model::{ArtworkCategory, CandidateArtwork};
+use crate::artwork::model::{
+    ArtworkCategory, ArtworkPreferences, CandidateArtwork, OfficialArtworkSource,
+};
 use crate::catalog::CatalogState;
-use crate::services::artwork::ArtworkState;
+use crate::services::artwork::{ArtworkKeyStatus, ArtworkState};
 use crate::services::discovery::DiscoveryState;
 use crate::services::discovery::library::{CandidateEdit, InstallationEdit, LibrarySnapshot};
 use crate::services::discovery::scan::ScanJobView;
@@ -216,6 +218,37 @@ impl AppContext {
 
     pub fn candidate_artwork(self: &Arc<Self>) -> Result<Vec<CandidateArtwork>, String> {
         crate::services::artwork::list_candidate_artwork(self.clone(), self.state())
+    }
+
+    pub fn artwork_preferences(self: &Arc<Self>) -> Result<ArtworkPreferences, String> {
+        crate::services::artwork::get_artwork_preferences(self.clone())
+    }
+
+    pub fn set_artwork_source(
+        self: &Arc<Self>,
+        source: OfficialArtworkSource,
+    ) -> Result<ArtworkPreferences, String> {
+        crate::services::artwork::set_official_artwork_source(self.clone(), source)
+    }
+
+    pub fn artwork_key_status(self: &Arc<Self>) -> Result<ArtworkKeyStatus, String> {
+        crate::services::artwork::get_artwork_key_status(self.clone(), self.state())
+    }
+
+    pub fn save_artwork_key(self: &Arc<Self>, key: String) -> Result<ArtworkKeyStatus, String> {
+        crate::services::artwork::set_artwork_key(self.clone(), self.state(), key)
+    }
+
+    pub fn clear_artwork_key(self: &Arc<Self>) -> Result<ArtworkKeyStatus, String> {
+        crate::services::artwork::clear_artwork_key(self.clone(), self.state())
+    }
+
+    pub fn test_artwork_key(self: &Arc<Self>) -> Result<(), String> {
+        self.runtime
+            .block_on(crate::services::artwork::test_artwork_key(
+                self.clone(),
+                self.state(),
+            ))
     }
 
     pub fn apply_official_artwork(

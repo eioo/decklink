@@ -194,6 +194,14 @@ pub fn run() {
                 s.settings.steam_loading = false;
                 s.settings.catalog = Some(app::sample_catalog_status());
                 s.settings.catalog_loading = false;
+                s.settings.artwork_source = crate::artwork::model::OfficialArtworkSource::Steam;
+                s.settings.artwork_source_loading = false;
+                s.settings.artwork_status = Some(crate::services::artwork::ArtworkKeyStatus {
+                    configured: true,
+                    storage: "keyring",
+                });
+                s.settings.artwork_status_loading = false;
+                s.settings.artwork_editing = false;
             }),
         ],
         setup: Some(|s: &mut AppState, waker| s.attach_waker(waker)),

@@ -1,5 +1,6 @@
-use rune::{Color, Cursor, El, Tx, el, icon, row, text};
+use rune::{Color, Cursor, El, HasPopup, Tx, el, icon, row, text};
 
+use crate::ui::icons::CHEVRON_DOWN;
 use crate::ui::theme::{COMPACT_CONTROL, CONTROL, RADIUS, Theme, type_};
 
 pub enum Variant {
@@ -143,3 +144,47 @@ impl Theme {
 }
 
 pub fn _tx(_: &mut Tx) {}
+
+pub fn select_trigger(
+    key: impl Into<String>,
+    label: &str,
+    value: &str,
+    disabled: bool,
+    expanded: bool,
+    t: &Theme,
+    action: impl Fn(&mut crate::app::AppState, &mut Tx) + 'static,
+) -> El {
+    let key = key.into();
+    let mut trigger = row()
+        .key(key)
+        .role("combobox")
+        .label(label.to_owned())
+        .h(CONTROL)
+        .w_full()
+        .px(12.0)
+        .gap(8.0)
+        .center_y()
+        .radius(RADIUS)
+        .focusable(true)
+        .press_on_return()
+        .expanded(expanded)
+        .has_popup(HasPopup::Listbox)
+        .fill(t.window)
+        .border(1.0, t.line)
+        .hover_border(t.line_hover)
+        .child(
+            text(value.to_owned())
+                .font(type_::BODY)
+                .color(if disabled { t.fg_faint } else { t.fg })
+                .grow(1.0)
+                .min_w(0.0)
+                .max_lines(1),
+        )
+        .child(icon(&CHEVRON_DOWN, 16.0).color(t.fg_muted));
+    if disabled {
+        trigger = trigger.disabled(true).opacity(0.6);
+    } else {
+        trigger = trigger.cursor(Cursor::Pointer).on_press(action);
+    }
+    trigger
+}

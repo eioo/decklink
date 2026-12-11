@@ -581,6 +581,11 @@ mod tests {
         state.screen = Screen::Settings;
         state.settings.steam = Some(sample_steam_overview());
         state.settings.catalog = Some(sample_catalog_status());
+        state.settings.artwork_status = Some(crate::services::artwork::ArtworkKeyStatus {
+            configured: true,
+            storage: "keyring",
+        });
+        state.settings.artwork_status_loading = false;
         let mut runtime = Runtime::new(
             state,
             view,
@@ -606,6 +611,9 @@ mod tests {
         assert!(runtime.find("settings-add-folder").is_some());
         assert!(runtime.find("catalog-refresh").is_some());
         assert!(runtime.find("settings-catalog").is_some());
+        assert!(runtime.find("settings-artwork-source").is_some());
+        assert!(runtime.find("settings-artwork-test").is_some());
+        assert!(runtime.find("settings-artwork-clear").is_some());
     }
 
     #[test]
