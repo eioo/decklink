@@ -234,7 +234,7 @@ impl AppState {
         let mut changed = self.poll_artwork_selections();
         changed |= self.poll_artwork_images();
         changed |= self.poll_artwork_clear(tx);
-        changed |= self.poll_official_artwork();
+        changed |= self.poll_official_artwork(now, tx);
         changed |= self.poll_artwork_picker(now, tx);
         changed
     }

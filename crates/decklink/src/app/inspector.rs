@@ -60,6 +60,8 @@ pub struct InspectorState {
     pub confirm_remove_manual: bool,
     pub removing_manual: bool,
     pub import_after_save: bool,
+    pub name_feedback_until: Option<f64>,
+    pub name_feedback_id: u64,
     pending: PendingSave,
     save: Latest<Result<LibrarySnapshot, String>>,
     tools_load: Latest<Result<Vec<CompatibilityTool>, String>>,
@@ -95,6 +97,8 @@ impl InspectorState {
         self.confirm_remove_manual = false;
         self.removing_manual = false;
         self.import_after_save = false;
+        self.name_feedback_until = None;
+        self.name_feedback_id = 0;
         self.pending = PendingSave::Candidate;
     }
 
@@ -113,6 +117,8 @@ impl InspectorState {
         self.confirm_remove_manual = false;
         self.removing_manual = false;
         self.import_after_save = false;
+        self.name_feedback_until = None;
+        self.name_feedback_id = 0;
         self.pending = PendingSave::Candidate;
     }
 
@@ -233,6 +239,18 @@ impl AppState {
 
     pub fn keep_manual_selection(&mut self) {
         self.inspector.confirm_remove_manual = false;
+    }
+
+    pub(super) fn poll_name_feedback(&mut self, now: f64) -> bool {
+        let Some(until) = self.inspector.name_feedback_until else {
+            return false;
+        };
+        if now >= until {
+            self.inspector.name_feedback_until = None;
+            true
+        } else {
+            false
+        }
     }
 
     pub fn request_import_review(&mut self) {

@@ -178,6 +178,7 @@ impl AppState {
         changed |= self.poll_inspector();
         changed |= self.poll_artwork(now, tx);
         changed |= self.poll_import();
+        changed |= self.poll_name_feedback(now);
 
         if let Some(result) = self.roots_load.take() {
             match result {
@@ -470,7 +471,13 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     if s.screen == Screen::Library
         && let Some(group) = s.inspected_group()
     {
-        root = root.child(ui::inspector::view(s, &t, &group, compact));
+        root = root.child(ui::inspector::view(
+            s,
+            &t,
+            &group,
+            compact,
+            cx.is_reduced_motion(),
+        ));
     }
     for dialog in ui::artwork::dialogs(s, &t, height) {
         root = root.child(dialog);
@@ -644,6 +651,95 @@ mod tests {
             .insert(id.clone(), sample_candidate_artwork(&id, "Celeste"));
         state.artwork_ui.picker = Some(sample_artwork_picker(&id, "Celeste"));
         state
+    }
+
+    fn inspector_artwork_state() -> AppState {
+        let mut state = sample_state();
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        state
+            .artwork_ui
+            .selections
+            .insert(id.clone(), sample_candidate_artwork(&id, "Celeste"));
+        state
+    }
+
+    #[test]
+    fn name_change_highlight_expires_and_respects_reduced_motion() {
+        let mut runtime = Runtime::new(
+            inspector_artwork_state(),
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.update(|s: &mut AppState, _| {
+            s.inspector.name_feedback_until = Some(7.0);
+            s.inspector.name_feedback_id = 7;
+        });
+        runtime.frame(0.0);
+        assert!(runtime.find("inspector-name-highlight-7").is_some());
+
+        runtime.set_system_reduced_motion(true);
+        runtime.frame(1.0);
+        assert!(runtime.find("inspector-name-highlight-7").is_none());
+
+        runtime.set_system_reduced_motion(false);
+        runtime.frame(2.0);
+        assert!(runtime.find("inspector-name-highlight-7").is_some());
+
+        runtime.update(|s: &mut AppState, _| {
+            assert!(!s.poll_name_feedback(6.0));
+            assert!(s.poll_name_feedback(8.0));
+            assert!(s.inspector.name_feedback_until.is_none());
+        });
+    }
+
+    #[test]
+    fn saved_artwork_and_match_dialog_return_focus() {
+        let mut runtime = Runtime::new(
+            inspector_artwork_state(),
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        runtime.click("artwork-view-saved");
+        runtime.frame(1.0);
+        assert!(runtime.find("saved-artwork-dialog").is_some());
+        runtime.click("saved-artwork-close");
+        runtime.frame(2.0);
+        assert!(runtime.find("saved-artwork-dialog").is_none());
+        assert_eq!(runtime.presented_focus_key(), Some("artwork-view-saved"));
+
+        runtime.update(|s: &mut AppState, _| {
+            s.artwork_ui.match_dialog = Some(crate::app::artwork_ui::SteamMatchDialog {
+                query: TextEdit::new("Celeste"),
+                candidates: sample_steam_matches(),
+                update_name: true,
+                error: None,
+            });
+        });
+        runtime.frame(3.0);
+        assert!(runtime.find("steam-match-dialog").is_some());
+        runtime.click("steam-match-close");
+        runtime.frame(4.0);
+        assert!(runtime.find("steam-match-dialog").is_none());
+        assert_eq!(runtime.presented_focus_key(), Some("artwork-official"));
     }
 
     #[test]

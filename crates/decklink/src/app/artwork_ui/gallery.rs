@@ -42,8 +42,9 @@ impl AppState {
         self.fetch_saved_artwork_images();
     }
 
-    pub fn close_saved_artwork(&mut self) {
+    pub fn close_saved_artwork(&mut self, tx: &mut rune::Tx) {
         self.artwork_ui.saved_dialog_open = false;
+        tx.return_focus("artwork-view-saved", true);
     }
 
     fn fetch_saved_artwork_images(&mut self) {

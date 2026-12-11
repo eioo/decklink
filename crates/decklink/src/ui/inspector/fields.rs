@@ -1,4 +1,4 @@
-use rune::{Cursor, El, Icon, TextEdit, Tx, col, icon, row, text, text_input};
+use rune::{Cursor, El, Icon, TextEdit, Tx, col, el, icon, row, text, text_input};
 
 use crate::app::AppState;
 use crate::app::inspector::target_label;
@@ -13,25 +13,40 @@ const EXECUTABLE_KEY: &str = "inspector-executable";
 const WORKING_DIRECTORY_KEY: &str = "inspector-working-directory";
 const LAUNCH_OPTIONS_KEY: &str = "inspector-launch-options";
 
-pub fn display_name(s: &AppState, t: &Theme) -> El {
+pub fn display_name(s: &AppState, t: &Theme, reduced_motion: bool) -> El {
+    let mut field = col().w_full().h(CONTROL).child(
+        text_input(&s.inspector.draft.title, type_::BODY)
+            .key("inspector-name")
+            .label("Display name")
+            .single_line()
+            .disabled(s.inspector.saving)
+            .w_full()
+            .h(CONTROL)
+            .px(12.0)
+            .radius(RADIUS)
+            .fill(t.window)
+            .border(1.0, t.line)
+            .on_edit(|s: &mut AppState| &mut s.inspector.draft.title),
+    );
+    if s.inspector.name_feedback_until.is_some() && !reduced_motion {
+        field = field.child(
+            el().key(format!(
+                "inspector-name-highlight-{}",
+                s.inspector.name_feedback_id
+            ))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .radius(RADIUS)
+            .border(1.0, t.accent)
+            .focusable(false)
+            .transition(rune::Transition::opacity()),
+        );
+    }
     col()
         .key("inspector-display-name")
         .w_full()
         .gap(4.0)
         .child(text("Display name").font(type_::LABEL).color(t.fg_muted))
-        .child(
-            text_input(&s.inspector.draft.title, type_::BODY)
-                .key("inspector-name")
-                .label("Display name")
-                .single_line()
-                .disabled(s.inspector.saving)
-                .h(CONTROL)
-                .px(12.0)
-                .radius(RADIUS)
-                .fill(t.window)
-                .border(1.0, t.line)
-                .on_edit(|s: &mut AppState| &mut s.inspector.draft.title),
-        )
+        .child(field)
 }
 
 pub fn existing_shortcut(s: &AppState, t: &Theme, candidate_id: &str) -> Option<El> {

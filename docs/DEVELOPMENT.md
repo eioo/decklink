@@ -31,6 +31,7 @@ preferences:
 cargo run -p decklink -- --scene library
 cargo run -p decklink -- --scene selection
 cargo run -p decklink -- --scene inspector
+cargo run -p decklink -- --scene name-feedback
 cargo run -p decklink -- --scene shortcut
 cargo run -p decklink -- --scene import
 cargo run -p decklink -- --scene list

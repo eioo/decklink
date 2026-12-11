@@ -1,11 +1,14 @@
 //! Official artwork application and the Steam match chooser.
 
-use rune::TextEdit;
+use rune::{TextEdit, WakeKey};
 
 use super::{AppState, OfficialRequest, PendingOfficial, PendingRename, SteamMatchDialog};
 use crate::catalog::matcher::SteamCandidate;
 use crate::services::artwork::OfficialArtworkOutcome;
 use crate::services::discovery::library::CandidateEdit;
+
+const NAME_FEEDBACK_WAKE: WakeKey = WakeKey::new(0x4e414d45);
+const NAME_FEEDBACK_SECONDS: f64 = 0.85;
 
 impl AppState {
     pub fn use_official_artwork(&mut self) {
@@ -137,11 +140,12 @@ impl AppState {
         );
     }
 
-    pub fn close_steam_match_dialog(&mut self) {
+    pub fn close_steam_match_dialog(&mut self, tx: &mut rune::Tx) {
         if self.artwork_ui.match_busy {
             return;
         }
         self.artwork_ui.match_dialog = None;
+        tx.return_focus("artwork-official", true);
     }
 
     pub fn toggle_steam_match_update_name(&mut self) {
@@ -202,11 +206,12 @@ impl AppState {
             });
     }
 
-    pub(super) fn poll_official_artwork(&mut self) -> bool {
-        let changed = self.poll_artwork_rename();
+    pub(super) fn poll_official_artwork(&mut self, now: f64, tx: &mut rune::Tx) -> bool {
+        let changed = self.poll_artwork_rename(now, tx);
         let Some(result) = self.artwork_ui.official.take() else {
             return changed;
         };
+        let match_was_open = self.artwork_ui.match_dialog.is_some();
         let pending = self.artwork_ui.pending_official.take();
         self.artwork_ui.official_busy = false;
         self.artwork_ui.match_busy = false;
@@ -220,6 +225,9 @@ impl AppState {
                 self.artwork_ui.error = None;
                 self.artwork_ui.notice = Some("Artwork saved.".to_owned());
                 self.artwork_ui.match_dialog = None;
+                if match_was_open {
+                    tx.return_focus("artwork-official", true);
+                }
                 if let Some(PendingOfficial {
                     candidate_id,
                     request:
@@ -274,7 +282,7 @@ impl AppState {
         true
     }
 
-    fn poll_artwork_rename(&mut self) -> bool {
+    fn poll_artwork_rename(&mut self, now: f64, tx: &mut rune::Tx) -> bool {
         let Some(result) = self.artwork_ui.rename.take() else {
             return false;
         };
@@ -287,6 +295,11 @@ impl AppState {
                     && self.inspector.candidate_id() == Some(pending.candidate_id.as_str())
                 {
                     self.inspector.draft.title = TextEdit::new(pending.title);
+                    let until = now + NAME_FEEDBACK_SECONDS;
+                    self.inspector.name_feedback_until = Some(until);
+                    self.inspector.name_feedback_id =
+                        self.inspector.name_feedback_id.wrapping_add(1);
+                    tx.wake_at_key(NAME_FEEDBACK_WAKE, until);
                 }
                 self.artwork_ui.notice = Some("Artwork saved; game name updated.".to_owned());
             }

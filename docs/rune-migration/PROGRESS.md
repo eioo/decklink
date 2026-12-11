@@ -78,7 +78,10 @@ the phase files.
   executable duplicate updates, name conflicts, offline plan warnings, saved
   artwork application, library refresh and a 640px modal that blocks closing
   while writing.
-- `cargo test -p decklink`: 325 passed, 8 ignored.
+- Match and saved-artwork dialogs restore focus to their inspector actions; the
+  display name briefly gains an accent border after a confirmed Steam rename,
+  suppressed under reduced motion.
+- `cargo test -p decklink`: 327 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -88,8 +91,6 @@ the phase files.
 
 ## Next in Phase 3
 
-- Focus return from the match chooser and saved-artwork dialog.
-- The reduced-motion name-change highlight after a confirmed Steam match.
 - Detection report link.
 
 ## Decisions
@@ -116,6 +117,6 @@ artwork, saved-artwork viewing and single-game import are implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 325 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, import review, settings |
+| 2026-12-11 | pending | `cargo test -p decklink` | 327 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, shortcut row, artwork panel, Steam match, saved artwork, SteamGridDB picker, name highlight, import review, settings |
 

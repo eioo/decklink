@@ -26,7 +26,7 @@ pub fn view(s: &AppState, t: &Theme) -> Option<El> {
     } else {
         close = close
             .cursor(Cursor::Pointer)
-            .on_press(|s: &mut AppState| s.close_steam_match_dialog());
+            .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.close_steam_match_dialog(tx));
     }
 
     let header = row()
@@ -213,14 +213,14 @@ pub fn view(s: &AppState, t: &Theme) -> Option<El> {
 
     let footer = row().w_full().gap(8.0).center_y().child(spacer()).child(
         button("steam-match-cancel", "Cancel", Variant::Ghost, t)
-            .on_press(|s: &mut AppState| s.close_steam_match_dialog()),
+            .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.close_steam_match_dialog(tx)),
     );
 
     let panel = col()
         .key("steam-match-dialog")
         .role("dialog")
         .label("Choose Steam match")
-        .modal(true, |s: &mut AppState| s.close_steam_match_dialog())
+        .modal_tx(true, |s: &mut AppState, tx| s.close_steam_match_dialog(tx))
         .w(480.0)
         .padding(20.0)
         .gap(16.0)

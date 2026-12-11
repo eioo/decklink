@@ -78,7 +78,8 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
       - proportioned secondary row (portrait, wide, logo, icon);
       - portrait, logo and icon use their own aspect ratios;
       - images fit without cropping; unset slots are labelled;
-      - use `ImageCache` + `pixels_fit`; no browser `object-fit`.
+      - use `ImageCache` + `pixels_fit`; no browser `object-fit`;
+      - Escape closes and focus returns to `View saved artwork`.
 
 ## Artwork picker
 
@@ -113,7 +114,8 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
         display name;
       - Cancel/Escape leaves saved artwork unchanged;
       - confirming saves the match and retries official artwork once.
-- [ ] Port the reduced-motion name-change highlight.
+- [x] Port the reduced-motion name-change highlight: a brief accent border
+      overlay, suppressed when the system requests reduced motion.
 - [ ] Wire `steamClearMatch` where a user clears a confirmed match.
 - [x] Port `applyOfficialArtwork` and `steamConfirmMatch` calls with their error
       copy.
@@ -144,11 +146,11 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 - [x] All inspector fields edit, dirty tracking is correct, save and discard work.
 - [x] Compatibility values survive save/reopen; missing saved tools stay visible.
 - [ ] Detection details and report link work.
-- [ ] Manual removal needs a second confirmation and never deletes game files.
+- [x] Manual removal needs a second confirmation and never deletes game files.
 - [x] Official Steam artwork, saved-artwork gallery and deletion work through
       the real service paths.
 - [ ] SteamGridDB picker flow works with a real provider key.
-- [ ] Match chooser traps focus, closes with Escape and restores focus to
+- [x] Match chooser traps focus, closes with Escape and restores focus to
       `Use official artwork`.
 - [ ] Bulk pass keeps row order and results after a nested picker closes.
 - [ ] Headless scenes cover: new game, existing shortcut, conflict, unavailable

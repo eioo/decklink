@@ -13,7 +13,13 @@ use crate::ui::theme::{CONTROL, HEADER, RADIUS, RADIUS_CARD, Theme, type_};
 
 pub const WIDTH: f32 = 328.0;
 
-pub fn view(s: &AppState, t: &Theme, group: &LibraryGroup, compact: bool) -> El {
+pub fn view(
+    s: &AppState,
+    t: &Theme,
+    group: &LibraryGroup,
+    compact: bool,
+    reduced_motion: bool,
+) -> El {
     let target = &group.target;
     let tone = cover_tone(&group.title, t);
     let top = HEADER + if compact { 48.0 } else { 0.0 };
@@ -27,7 +33,7 @@ pub fn view(s: &AppState, t: &Theme, group: &LibraryGroup, compact: bool) -> El 
         .gap(16.0)
         .scroll(ScrollSpec::default())
         .child(hero(s, t, group, tone))
-        .child(fields::display_name(s, t));
+        .child(fields::display_name(s, t, reduced_motion));
     if let Some(shortcut) = fields::existing_shortcut(s, t, &target.id) {
         body = body.child(shortcut);
     }

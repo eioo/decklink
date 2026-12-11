@@ -28,7 +28,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .radius(RADIUS)
         .cursor(Cursor::Pointer)
         .hover_fill(t.raised)
-        .on_press(|s: &mut AppState| s.close_saved_artwork())
+        .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.close_saved_artwork(tx))
         .child(icon(&CLOSE, 18.0).color(t.fg_muted));
 
     let header = row()
@@ -126,7 +126,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .key("saved-artwork-dialog")
         .role("dialog")
         .label("Saved artwork")
-        .modal(true, |s: &mut AppState| s.close_saved_artwork())
+        .modal_tx(true, |s: &mut AppState, tx| s.close_saved_artwork(tx))
         .w(WIDTH)
         .padding(20.0)
         .gap(16.0)
