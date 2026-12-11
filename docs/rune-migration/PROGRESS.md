@@ -67,7 +67,11 @@ the phase files.
 - Artwork Settings: official-source select, keyring/file/session status,
   password-style key entry with Save/Test/Replace/Clear and file-fallback
   warning. Saved keys are never echoed.
-- `cargo test -p decklink`: 313 passed, 8 ignored.
+- SteamGridDB artwork picker: 672px dialog, debounced match search with stale
+  result fencing, confirmed-match row, five category tabs, bounded 24-image
+  galleries, per-category retry, selection, save and clear. Search, Escape,
+  close and save restore focus to `Use SteamGridDB`.
+- `cargo test -p decklink`: 316 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -77,10 +81,10 @@ the phase files.
 
 ## Next in Phase 3
 
-- 672px SteamGridDB picker with per-category thumbnails, selection, save, clear
-  and stale-result fencing.
-- Focus return from the match chooser and saved-artwork dialog, plus the
-  reduced-motion name-change highlight.
+- Focus return from the match chooser and saved-artwork dialog.
+- The reduced-motion name-change highlight after a confirmed Steam match.
+- Inspector primary actions, existing-shortcut row, detection report link and
+  manual removal.
 
 ## Decisions
 
@@ -95,8 +99,9 @@ the phase files.
 
 ## Current blockers
 
-None. The SteamGridDB picker is the next artwork gap; its key/source Settings,
-official Steam artwork and saved-artwork viewing are implemented.
+None. Remaining artwork work is focus/motion polish and the inspector actions
+that follow it; the SteamGridDB picker, its Settings, official Steam artwork and
+saved-artwork viewing are implemented.
 
 ## Verification log
 
@@ -104,6 +109,6 @@ official Steam artwork and saved-artwork viewing are implemented.
 | --- | --- | --- | --- |
 | 2026-12-11 | pending | `cargo check -p decklink` | Pass |
 | 2026-12-11 | pending | `cargo clippy -p decklink --all-targets -- -D warnings` | Pass |
-| 2026-12-11 | pending | `cargo test -p decklink` | 313 passed, 8 ignored |
-| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, artwork panel, Steam match, saved artwork, settings |
+| 2026-12-11 | pending | `cargo test -p decklink` | 316 passed, 8 ignored |
+| 2026-12-11 | pending | Headless snapshots at 1280×800 and 960×600 | 5 and 4 covers; grid, list, selection, covers, inspector, artwork panel, Steam match, saved artwork, SteamGridDB picker, settings |
 

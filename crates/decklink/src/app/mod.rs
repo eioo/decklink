@@ -15,8 +15,9 @@ use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
 };
 pub use self::sample::{
-    sample_candidate_artwork, sample_catalog_status, sample_compatibility_tools, sample_library,
-    sample_roots, sample_steam_matches, sample_steam_overview, sample_steam_status,
+    sample_artwork_assets, sample_artwork_games, sample_artwork_picker, sample_candidate_artwork,
+    sample_catalog_status, sample_compatibility_tools, sample_library, sample_roots,
+    sample_steam_matches, sample_steam_overview, sample_steam_status,
 };
 use crate::services::context::{AppContext, AppPaths, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;
@@ -171,7 +172,7 @@ impl AppState {
         }
 
         changed |= self.poll_inspector();
-        changed |= self.poll_artwork();
+        changed |= self.poll_artwork(now, tx);
 
         if let Some(result) = self.roots_load.take() {
             match result {
@@ -614,6 +615,157 @@ mod tests {
         assert!(runtime.find("settings-artwork-source").is_some());
         assert!(runtime.find("settings-artwork-test").is_some());
         assert!(runtime.find("settings-artwork-clear").is_some());
+    }
+
+    fn artwork_picker_state() -> AppState {
+        let mut state = sample_state();
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        state
+            .artwork_ui
+            .selections
+            .insert(id.clone(), sample_candidate_artwork(&id, "Celeste"));
+        state.artwork_ui.picker = Some(sample_artwork_picker(&id, "Celeste"));
+        state
+    }
+
+    #[test]
+    fn artwork_picker_fits_both_target_sizes_and_switches_categories() {
+        for (width, height) in [(1280.0, 800.0), (960.0, 600.0)] {
+            let mut runtime = Runtime::new(
+                artwork_picker_state(),
+                view,
+                (width, height),
+                Env {
+                    system_dark: true,
+                    scale: 1.0,
+                },
+            );
+            runtime.frame(0.0);
+            assert!(runtime.find("artwork-picker").is_some());
+            assert!(runtime.find("artwork-picker-query").is_some());
+            assert!(runtime.find("artwork-picker-search").is_some());
+            assert!(runtime.find("artwork-picker-save").is_some());
+            assert!(runtime.find("artwork-picker-clear").is_some());
+            assert!(runtime.find("artwork-picker-match").is_some());
+            assert!(runtime.find("artwork-category-portrait").is_some());
+            assert!(runtime.find("artwork-asset-100").is_some());
+
+            for (index, (category, asset)) in [
+                ("portrait", "artwork-asset-100"),
+                ("landscape", "artwork-asset-200"),
+                ("hero", "artwork-asset-300"),
+                ("logo", "artwork-asset-400"),
+                ("icon", "artwork-asset-500"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                runtime.click(&format!("artwork-category-{category}"));
+                runtime.frame(1.0 + index as f64);
+                assert!(runtime.find(asset).is_some(), "category {category}");
+            }
+
+            runtime.click("artwork-category-landscape");
+            runtime.frame(6.0);
+            assert!(runtime.find("artwork-asset-200").is_some());
+            assert!(runtime.find("artwork-asset-100").is_none());
+
+            runtime.click("artwork-asset-200");
+            runtime.frame(7.0);
+            runtime.update(|s: &mut AppState, _| {
+                let picker = s.artwork_ui.picker.as_ref().expect("picker");
+                assert!(
+                    picker
+                        .choices
+                        .contains_key(&crate::artwork::model::ArtworkCategory::Landscape)
+                );
+                assert_eq!(picker.choices.len(), 3);
+            });
+
+            runtime.click("artwork-picker-save");
+            runtime.frame(8.0);
+            runtime.update(|s: &mut AppState, _| {
+                let picker = s.artwork_ui.picker.as_ref().expect("picker");
+                assert!(
+                    picker
+                        .save_error
+                        .as_deref()
+                        .is_some_and(|error| error.contains("app context"))
+                );
+            });
+
+            runtime.click("artwork-picker-close");
+            runtime.frame(9.0);
+            assert!(runtime.find("artwork-picker").is_none());
+        }
+    }
+
+    #[test]
+    fn artwork_picker_lists_matches_without_auto_selecting() {
+        let mut state = artwork_picker_state();
+        let picker = state.artwork_ui.picker.as_mut().expect("picker");
+        picker.query_dirty = true;
+        picker.auto_search = false;
+        picker.games = sample_artwork_games();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("artwork-picker-game-5678").is_some());
+        runtime.update(|s: &mut AppState, _| {
+            let picker = s.artwork_ui.picker.as_ref().expect("picker");
+            assert_eq!(picker.game.as_ref().map(|game| game.id), Some(1234));
+        });
+
+        runtime.click("artwork-picker-game-5678");
+        runtime.frame(1.0);
+        runtime.update(|s: &mut AppState, _| {
+            let picker = s.artwork_ui.picker.as_ref().expect("picker");
+            assert_eq!(picker.game.as_ref().map(|game| game.id), Some(5678));
+            assert!(picker.choices.is_empty());
+            assert!(!picker.query_dirty);
+        });
+    }
+
+    #[test]
+    fn artwork_picker_without_a_key_hides_search_and_gallery() {
+        let mut state = artwork_picker_state();
+        let picker = state.artwork_ui.picker.as_mut().expect("picker");
+        picker.key_status = Some(crate::services::artwork::ArtworkKeyStatus {
+            configured: false,
+            storage: "session",
+        });
+        picker.key_loading = false;
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("artwork-picker").is_some());
+        assert!(runtime.find("artwork-picker-query").is_none());
+        assert!(runtime.find("artwork-category-portrait").is_none());
+        assert!(runtime.find("artwork-picker-clear").is_some());
     }
 
     #[test]

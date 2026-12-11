@@ -177,6 +177,33 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("artwork-picker", |s: &mut AppState| {
+                s.context = None;
+                let library = app::sample_library();
+                let candidate_id = library
+                    .candidates
+                    .iter()
+                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .map(|candidate| candidate.id.clone())
+                    .expect("artwork picker scene candidate");
+                s.library = Some(library);
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.open_inspector(&candidate_id);
+                s.inspector.tools = Some(app::sample_compatibility_tools());
+                s.inspector.tools_loading = false;
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                s.artwork_ui
+                    .selections
+                    .insert(candidate_id.clone(), artwork);
+                s.artwork_ui.picker = Some(app::sample_artwork_picker(&candidate_id, "Celeste"));
+                s.scan = None;
+                s.scan_notice = None;
+            }),
             ("settings", |s: &mut AppState| {
                 s.context = None;
                 s.screen = app::Screen::Settings;
@@ -217,11 +244,14 @@ pub fn run() {
                 .resizable(true)
                 .min_size((960.0, 600.0)),
         )
-        .on_key_capture(|s: &mut AppState, event, _| {
+        .on_key_capture(|s: &mut AppState, event, tx| {
             if event.key != Key::Escape {
                 return false;
             }
-            if s.artwork_ui.match_dialog.is_some() {
+            if s.artwork_ui.picker.is_some() {
+                s.close_artwork_picker(tx);
+                true
+            } else if s.artwork_ui.match_dialog.is_some() {
                 s.close_steam_match_dialog();
                 true
             } else if s.artwork_ui.saved_dialog_open {

@@ -35,6 +35,7 @@ cargo run -p decklink -- --scene list
 cargo run -p decklink -- --scene artwork
 cargo run -p decklink -- --scene match
 cargo run -p decklink -- --scene saved-artwork
+cargo run -p decklink -- --scene artwork-picker
 cargo run -p decklink -- --scene settings
 ```
 

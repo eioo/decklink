@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::artwork::model::{
-    ArtworkCategory, ArtworkPreferences, CandidateArtwork, OfficialArtworkSource,
+    ArtworkAsset, ArtworkCategory, ArtworkGame, ArtworkPreferences, CandidateArtwork,
+    OfficialArtworkSource,
 };
 use crate::catalog::CatalogState;
 use crate::services::artwork::{ArtworkKeyStatus, ArtworkState};
@@ -276,6 +277,44 @@ impl AppContext {
         candidate_id: String,
     ) -> Result<Vec<CandidateArtwork>, String> {
         crate::services::artwork::clear_candidate_artwork(self.clone(), self.state(), candidate_id)
+    }
+
+    pub fn save_candidate_artwork(
+        self: &Arc<Self>,
+        artwork: CandidateArtwork,
+    ) -> Result<Vec<CandidateArtwork>, String> {
+        crate::services::artwork::save_candidate_artwork(
+            self.clone(),
+            self.state(),
+            self.state(),
+            artwork,
+        )
+    }
+
+    pub fn search_artwork_games(
+        self: &Arc<Self>,
+        query: String,
+    ) -> Result<Vec<ArtworkGame>, String> {
+        self.runtime
+            .block_on(crate::services::artwork::search_artwork_games(
+                self.clone(),
+                self.state(),
+                query,
+            ))
+    }
+
+    pub fn list_artwork(
+        self: &Arc<Self>,
+        game_id: u64,
+        category: ArtworkCategory,
+    ) -> Result<Vec<ArtworkAsset>, String> {
+        self.runtime
+            .block_on(crate::services::artwork::list_artwork(
+                self.clone(),
+                self.state(),
+                game_id,
+                category,
+            ))
     }
 
     pub fn confirm_steam_match(

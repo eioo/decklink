@@ -58,6 +58,15 @@ pub fn panel(s: &AppState, t: &Theme, candidate_id: &str) -> El {
     }
     content = content.child(official);
 
+    let mut choose =
+        button_with_label("artwork-griddb", "Use SteamGridDB", Variant::Secondary, t).w_full();
+    if busy {
+        choose = choose.disabled(true).opacity(0.6);
+    } else {
+        choose = choose.on_press(|s: &mut AppState, tx: &mut rune::Tx| s.open_artwork_picker(tx));
+    }
+    content = content.child(choose);
+
     if count > 0 {
         let delete_label = if s.artwork_ui.delete_busy {
             "Deleting…"

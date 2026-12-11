@@ -1,4 +1,5 @@
 mod match_dialog;
+mod picker;
 mod saved;
 
 use rune::El;
@@ -14,6 +15,9 @@ pub fn dialogs(s: &AppState, t: &Theme, height: f32) -> Vec<El> {
         dialogs.push(dialog);
     }
     if let Some(dialog) = match_dialog::view(s, t) {
+        dialogs.push(dialog);
+    }
+    if let Some(dialog) = picker::view(s, t, height) {
         dialogs.push(dialog);
     }
     dialogs

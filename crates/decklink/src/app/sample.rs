@@ -268,3 +268,130 @@ pub fn sample_steam_matches() -> Vec<crate::catalog::matcher::SteamCandidate> {
         },
     ]
 }
+
+pub fn sample_artwork_games() -> Vec<crate::artwork::model::ArtworkGame> {
+    use crate::artwork::model::ArtworkGame;
+
+    vec![
+        ArtworkGame {
+            id: 1234,
+            name: "Celeste".to_owned(),
+            release_date: Some(1_517_000_000),
+            types: vec!["steam".to_owned()],
+            verified: true,
+        },
+        ArtworkGame {
+            id: 5678,
+            name: "Celeste Classic".to_owned(),
+            release_date: Some(1_399_000_000),
+            types: vec!["steam".to_owned()],
+            verified: false,
+        },
+        ArtworkGame {
+            id: 9012,
+            name: "Celeste Soundtrack".to_owned(),
+            release_date: Some(1_517_000_000),
+            types: vec!["steam".to_owned()],
+            verified: false,
+        },
+    ]
+}
+
+pub fn sample_artwork_assets(
+    category: crate::artwork::model::ArtworkCategory,
+) -> Vec<crate::artwork::model::ArtworkAsset> {
+    use crate::artwork::model::{ArtworkAsset, ArtworkCategory};
+
+    let (width, height, base, slug) = match category {
+        ArtworkCategory::Portrait => (600, 900, 100, "portrait"),
+        ArtworkCategory::Landscape => (920, 430, 200, "landscape"),
+        ArtworkCategory::Hero => (1920, 620, 300, "hero"),
+        ArtworkCategory::Logo => (800, 310, 400, "logo"),
+        ArtworkCategory::Icon => (256, 256, 500, "icon"),
+    };
+    const STYLES: [&str; 6] = [
+        "official",
+        "alternate",
+        "white",
+        "blurred",
+        "no_logo",
+        "material",
+    ];
+    (0..6)
+        .map(|index| ArtworkAsset {
+            id: base + index,
+            score: 30 - index as i64,
+            style: STYLES[index as usize].to_owned(),
+            width,
+            height,
+            mime: "image/png".to_owned(),
+            url: format!("https://cdn2.steamgriddb.com/decklink-sample-{slug}-{index}.png"),
+            thumb_url: format!(
+                "https://cdn2.steamgriddb.com/decklink-sample-{slug}-{index}-thumb.png"
+            ),
+            author: (index % 2 == 0).then(|| "DeckLink sample".to_owned()),
+        })
+        .collect()
+}
+
+pub fn sample_artwork_picker(
+    candidate_id: &str,
+    title: &str,
+) -> crate::app::artwork_ui::ArtworkPicker {
+    use std::collections::HashMap;
+
+    use crate::artwork::model::ArtworkCategory;
+    use crate::services::artwork::ArtworkKeyStatus;
+
+    let games = sample_artwork_games();
+    let game = games[0].clone();
+    let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
+    let image = cache.load(&include_bytes!("../../../../assets/symbols/orbit-original.svg")[..]);
+    let mut assets = HashMap::new();
+    let mut images = HashMap::new();
+    for category in ArtworkCategory::ALL {
+        let values = sample_artwork_assets(category);
+        for asset in &values {
+            images.insert(asset.thumb_url.clone(), image.clone());
+        }
+        assets.insert(category, values);
+    }
+    let mut choices = HashMap::new();
+    choices.insert(
+        ArtworkCategory::Portrait,
+        assets[&ArtworkCategory::Portrait][0].clone(),
+    );
+    choices.insert(
+        ArtworkCategory::Hero,
+        assets[&ArtworkCategory::Hero][1].clone(),
+    );
+    crate::app::artwork_ui::ArtworkPicker {
+        candidate_id: candidate_id.to_owned(),
+        title: title.to_owned(),
+        query: rune::TextEdit::new("Celeste"),
+        query_dirty: false,
+        auto_search: false,
+        search_due: None,
+        search_generation: 1,
+        games,
+        games_loading: false,
+        games_error: None,
+        game: Some(game),
+        category: ArtworkCategory::Portrait,
+        assets,
+        choices,
+        category_loading: None,
+        category_errors: HashMap::new(),
+        images,
+        images_loading: false,
+        key_status: Some(ArtworkKeyStatus {
+            configured: true,
+            storage: "keyring",
+        }),
+        key_loading: false,
+        key_error: None,
+        saving: false,
+        save_error: None,
+        has_existing: true,
+    }
+}

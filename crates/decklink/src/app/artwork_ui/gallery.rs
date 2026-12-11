@@ -115,7 +115,7 @@ impl AppState {
         true
     }
 
-    pub(super) fn poll_artwork_clear(&mut self) -> bool {
+    pub(super) fn poll_artwork_clear(&mut self, tx: &mut rune::Tx) -> bool {
         let Some(result) = self.artwork_ui.clear.take() else {
             return false;
         };
@@ -130,8 +130,18 @@ impl AppState {
                 self.artwork_ui.saved_dialog_open = false;
                 self.artwork_ui.error = None;
                 self.artwork_ui.notice = Some("Artwork removed.".to_owned());
+                if self.artwork_ui.picker.is_some() {
+                    self.artwork_ui.picker = None;
+                    self.artwork_ui.pending_picker_search = None;
+                    tx.return_focus("artwork-griddb", true);
+                }
             }
-            Err(error) => self.artwork_ui.error = Some(error),
+            Err(error) => {
+                if let Some(picker) = &mut self.artwork_ui.picker {
+                    picker.save_error = Some(error.clone());
+                }
+                self.artwork_ui.error = Some(error);
+            }
         }
         true
     }

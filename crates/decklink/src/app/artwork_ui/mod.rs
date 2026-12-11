@@ -10,16 +10,23 @@ use std::sync::Arc;
 use rune::{Latest, TextEdit};
 
 use super::AppState;
-use crate::artwork::model::{ArtworkCategory, ArtworkProvider, CandidateArtwork};
+use crate::artwork::model::{
+    ArtworkAsset, ArtworkCategory, ArtworkGame, ArtworkProvider, CandidateArtwork,
+};
 use crate::catalog::matcher::SteamCandidate;
-use crate::services::artwork::OfficialArtworkOutcome;
+use crate::services::artwork::{ArtworkKeyStatus, OfficialArtworkOutcome};
 use crate::services::context::{AppContext, ArtworkBatch};
 use crate::services::discovery::library::LibrarySnapshot;
 
 mod gallery;
 mod official;
+mod picker;
 #[cfg(test)]
 mod tests;
+
+pub use picker::ArtworkPicker;
+
+pub(crate) type PickerAssetResult = (u64, ArtworkCategory, Result<Vec<ArtworkAsset>, String>);
 
 #[derive(Clone)]
 enum OfficialRequest {
@@ -67,6 +74,14 @@ pub struct ArtworkUi {
     pub match_dialog: Option<SteamMatchDialog>,
     pub match_busy: bool,
 
+    pub picker: Option<ArtworkPicker>,
+    picker_key: Latest<Result<ArtworkKeyStatus, String>>,
+    picker_search: Latest<Result<Vec<ArtworkGame>, String>>,
+    picker_assets: Latest<PickerAssetResult>,
+    picker_images: Latest<ArtworkBatch>,
+    picker_save: Latest<Result<Vec<CandidateArtwork>, String>>,
+    pending_picker_search: Option<u64>,
+
     pub saved_dialog_open: bool,
     pub images: HashMap<String, rune::Image>,
     pub images_loading: bool,
@@ -97,6 +112,13 @@ impl Default for ArtworkUi {
             pending_official: None,
             match_dialog: None,
             match_busy: false,
+            picker: None,
+            picker_key: Latest::default(),
+            picker_search: Latest::default(),
+            picker_assets: Latest::default(),
+            picker_images: Latest::default(),
+            picker_save: Latest::default(),
+            pending_picker_search: None,
             saved_dialog_open: false,
             images: HashMap::new(),
             images_loading: false,
@@ -115,13 +137,22 @@ impl ArtworkUi {
     pub fn set_waker(&mut self, waker: rune::Waker) {
         self.selections_load.set_waker(waker.clone());
         self.official.set_waker(waker.clone());
+        self.picker_key.set_waker(waker.clone());
+        self.picker_search.set_waker(waker.clone());
+        self.picker_assets.set_waker(waker.clone());
+        self.picker_images.set_waker(waker.clone());
+        self.picker_save.set_waker(waker.clone());
         self.image_load.set_waker(waker.clone());
         self.rename.set_waker(waker.clone());
         self.clear.set_waker(waker);
     }
 
     pub fn busy(&self) -> bool {
-        self.official_busy || self.delete_busy || self.match_busy || self.rename_busy
+        self.official_busy
+            || self.delete_busy
+            || self.match_busy
+            || self.rename_busy
+            || self.picker.as_ref().is_some_and(|picker| picker.saving)
     }
 
     pub fn for_candidate(&self, candidate_id: &str) -> Option<&CandidateArtwork> {
@@ -138,6 +169,8 @@ impl ArtworkUi {
         self.error = None;
         self.notice = None;
         self.saved_dialog_open = false;
+        self.picker = None;
+        self.pending_picker_search = None;
         self.images_error = None;
         self.selections_error = None;
     }
@@ -197,11 +230,12 @@ impl AppState {
         );
     }
 
-    pub(super) fn poll_artwork(&mut self) -> bool {
+    pub(super) fn poll_artwork(&mut self, now: f64, tx: &mut rune::Tx) -> bool {
         let mut changed = self.poll_artwork_selections();
         changed |= self.poll_artwork_images();
-        changed |= self.poll_artwork_clear();
+        changed |= self.poll_artwork_clear(tx);
         changed |= self.poll_official_artwork();
+        changed |= self.poll_artwork_picker(now, tx);
         changed
     }
 

@@ -58,15 +58,14 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 ## Artwork panel
 
 - [x] Port saved-artwork summary: count, provider/source, official artwork button,
-      view saved artwork and delete artwork. The SteamGridDB button arrives with
-      the picker.
+      view saved artwork, `Use SteamGridDB` and delete artwork.
 - [x] Port the official provider flow:
       - `Use official artwork` uses the configured source;
       - Steam source always opens the match chooser when needed;
       - `View saved artwork` opens the read-only gallery;
       - `Delete artwork` clears only the local selection;
       - selections reload on startup and after every write.
-- [ ] Port the SteamGridDB picker action and its provider flow.
+- [x] Port the SteamGridDB picker action and its provider flow.
 - [x] Port `CandidateArtworkPanel` and the saved-artwork dialog:
       - full-width hero;
       - proportioned secondary row (portrait, wide, logo, icon);
@@ -76,25 +75,28 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 ## Artwork picker
 
-- [ ] Port `ArtworkPicker` dialog:
+- [x] Port `ArtworkPicker` dialog:
       - 672px maximum, raised ground, 8px radius, 1px border, dialog shadow;
       - fixed footer, scrolling body;
       - 40px search, confirmed-match row with accent tint and `Clear match`;
       - bounded result list of 40px rows; search never auto-selects a match.
-- [ ] Port the five-category segmented control: 36px, selected category gets an
+- [x] Port the five-category segmented control: 36px, selected category gets an
       accent dot; `aria-pressed` equivalent via `.role`/`.checked`/`.selected`.
-- [ ] Port the gallery:
+- [x] Port the gallery:
       - sunken thumbnail buttons, 1px border, category aspect ratio;
       - chosen image gets accent border and 24px accent check;
       - 11px metadata line with dimensions, style and author;
       - `ImageCache::load_scaled` thumbnails, full image only on demand.
-- [ ] Port footer: `Clear artwork` left; `Cancel` and primary `Save artwork`
+      - the gallery is bounded to the first 24 scored assets per category and
+        keeps at most 160 decoded thumbnails.
+- [x] Port footer: `Clear artwork` left; `Cancel` and primary `Save artwork`
       right; save disabled until at least one category is chosen.
-- [ ] Port search focus, Tab trap, Escape closes only the picker, focus returns
-      to `Choose artwork`.
-- [ ] Port `useArtworkSearch` and `useArtworkCategoryCache` behaviour:
-      debounce, stale-result fencing (`Latest`/request generation), per-category
-      cache, retry and inline errors.
+- [x] Port search focus, Tab trap, Escape closes only the picker, focus returns
+      to `Use SteamGridDB`.
+- [x] Port `useArtworkSearch` and `useArtworkCategoryCache` behaviour:
+      debounce (350ms), stale-result fencing (`Latest` plus a query generation),
+      per-category cache, retry and inline errors. `AppSpec::poll` drives the
+      debounce through `Tx::wake_after`.
 
 ## Steam match chooser
 
