@@ -154,9 +154,9 @@ fn body(
     }
 
     let content = match s.view_mode() {
-        crate::app::library_view::LibraryView::Grid if s.report_open => grid_plain(s, t, &groups),
+        crate::app::library_view::LibraryView::Grid if s.report.open => grid_plain(s, t, &groups),
         crate::app::library_view::LibraryView::Grid => grid(s, t, groups, shelf_width),
-        crate::app::library_view::LibraryView::List if s.report_open => list_plain(s, t, &groups),
+        crate::app::library_view::LibraryView::List if s.report.open => list_plain(s, t, &groups),
         crate::app::library_view::LibraryView::List => list(t, groups),
     };
     let mut shelf = col()
@@ -165,7 +165,7 @@ fn body(
         .grow(1.0)
         .min_h(0.0)
         .scroll(ScrollSpec::default());
-    if s.report_open {
+    if s.report.open {
         shelf = shelf.child(report::view(s, t));
     }
     shelf.child(content)

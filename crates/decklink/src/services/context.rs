@@ -129,6 +129,19 @@ impl AppContext {
         crate::services::discovery::library::update_installation(self.clone(), self.state(), edit)
     }
 
+    pub fn validate_steam_identities(
+        self: &Arc<Self>,
+        requests: Vec<crate::services::discovery::identity::SteamIdentityRequest>,
+    ) -> Result<Vec<crate::services::discovery::identity::SteamIdentityValidation>, String> {
+        self.runtime.block_on(
+            crate::services::discovery::identity::validate_steam_identities(
+                self.clone(),
+                self.state(),
+                requests,
+            ),
+        )
+    }
+
     pub fn compatibility_tools(self: &Arc<Self>) -> Result<Vec<CompatibilityTool>, String> {
         crate::services::steam::list_compatibility_tools()
     }

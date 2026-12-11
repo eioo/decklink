@@ -43,8 +43,12 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report_open = true;
-                s.report_evidence.clear();
+                s.report.open = true;
+                s.report.evidence.clear();
+                s.report.drafts.clear();
+                if let Some(library) = &s.library {
+                    s.report.sync(library);
+                }
                 s.scan = None;
                 s.scan_notice = None;
             }),
@@ -58,14 +62,18 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report_open = true;
-                s.report_evidence.clear();
+                s.report.open = true;
+                s.report.evidence.clear();
+                s.report.drafts.clear();
+                if let Some(library) = &s.library {
+                    s.report.sync(library);
+                }
                 if let Some(installation) = s
                     .library
                     .as_ref()
                     .and_then(|library| library.installations.first())
                 {
-                    s.report_evidence.insert(installation.id.clone());
+                    s.report.evidence.insert(installation.id.clone());
                 }
                 s.scan = None;
                 s.scan_notice = None;
@@ -417,7 +425,7 @@ pub fn run() {
             } else if s.inspector.is_open() {
                 s.request_close_inspector();
                 true
-            } else if s.report_open {
+            } else if s.report.open {
                 s.close_report(tx);
                 true
             } else if s.selection_mode {

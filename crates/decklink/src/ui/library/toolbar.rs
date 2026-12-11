@@ -59,18 +59,18 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
 
     let mut report = icon_button(
         "library-report",
-        if s.report_open {
+        if s.report.open {
             "Hide discovery report"
         } else {
             "Discovery report"
         },
         &SHIELD,
         COMPACT_CONTROL,
-        if s.report_open { t.fg } else { t.fg_muted },
+        if s.report.open { t.fg } else { t.fg_muted },
         t.raised,
     )
     .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.toggle_report(tx));
-    if s.report_open {
+    if s.report.open {
         report = report.fill(t.raised).border(1.0, t.line_hover);
     }
     bar = bar.child(report);

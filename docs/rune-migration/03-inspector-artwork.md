@@ -49,13 +49,14 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
       text, discovery reasons, evidence, App ID source, SGDB identity, PICS
       validation, launch-option count and excluded helper/ignored paths.
       `Open detection report` closes the inspector and opens the report at top.
-- [x] Port the read-only discovery report section above the shelf, opened from
+- [x] Port the discovery report section above the shelf, opened from
       the toolbar shield or detection link: installation and target rows,
       confidence dots, identity summary, evidence and debug JSON disclosure,
       close focus return and Escape close.
-- [ ] Port installation decisions in the report: title, local App ID, SGDB
+- [x] Port installation decisions in the report: title, local App ID, SGDB
       identity, preferred/alternative/ignore targets, `Save decisions` and
-      `Validate with PICS`.
+      `Validate with PICS`. The PICS request path is wired to the existing
+      identity service; network verification remains a hardware check.
 - [x] Port manual removal:
       only manual selections; `Remove from DeckLink`, copy `Game files are not
       deleted.`; inline `Confirm removal` / `Keep selection`; then call the
@@ -152,7 +153,7 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 - [x] All inspector fields edit, dirty tracking is correct, save and discard work.
 - [x] Compatibility values survive save/reopen; missing saved tools stay visible.
-- [x] Detection details and report link open the read-only report at top.
+- [x] Detection details and report link open the report at top; decisions save\n      through `update_installation` and PICS validation is wired to the\n      identity service.
 - [x] Manual removal needs a second confirmation and never deletes game files.
 - [x] Official Steam artwork, saved-artwork gallery and deletion work through
       the real service paths.

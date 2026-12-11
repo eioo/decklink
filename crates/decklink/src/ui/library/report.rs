@@ -2,11 +2,13 @@ use rune::{Color, Cursor, El, col, icon, row, text};
 
 use crate::app::AppState;
 use crate::discovery::candidate::ScanCandidate;
-use crate::discovery::duplicates::{ShortcutMatch, ShortcutMatchKind};
+use crate::discovery::duplicates::ShortcutMatch;
 use crate::discovery::model::{Confidence, Installation};
 use crate::ui::components::{Variant, button, status_dot};
 use crate::ui::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, SHIELD};
 use crate::ui::theme::{Theme, type_};
+
+mod decision;
 
 pub(super) fn view(s: &AppState, t: &Theme) -> El {
     let Some(library) = &s.library else {
@@ -107,30 +109,68 @@ fn installation_row(
         .iter()
         .filter(|candidate| candidate.installation_id == installation.id)
         .collect();
-    let heading = row()
+    let duplicate_count = targets
+        .iter()
+        .filter(|target| {
+            matches
+                .iter()
+                .any(|shortcut| shortcut.candidate_id == target.id)
+        })
+        .count();
+    let busy = s.report.saving.is_some() || s.report.validating.is_some();
+    let mut meta = row()
+        .gap(12.0)
+        .flex_wrap()
+        .child(
+            text(installation.engine.label())
+                .font(type_::METADATA)
+                .color(t.fg_muted),
+        )
+        .children([
+            confidence(t, "Root", installation.root_confidence),
+            confidence(t, "Identity", installation.identity_confidence),
+            confidence(t, "Launch", installation.launch_confidence),
+        ])
+        .child(if installation.provisional {
+            text("Provisional").font(type_::METADATA).color(t.warning)
+        } else {
+            text("Confirmed").font(type_::METADATA).color(t.success)
+        });
+    if duplicate_count > 0 {
+        meta = meta.child(
+            row()
+                .gap(6.0)
+                .center_y()
+                .child(status_dot(t.success))
+                .child(
+                    text(format!(
+                        "{duplicate_count} existing {}",
+                        if duplicate_count == 1 {
+                            "shortcut"
+                        } else {
+                            "shortcuts"
+                        }
+                    ))
+                    .font(type_::METADATA)
+                    .color(t.fg_muted),
+                ),
+        );
+    }
+
+    let mut body = col()
         .w_full()
-        .gap(10.0)
-        .items_start()
+        .gap(2.0)
+        .py(12.0)
+        .border_sides([1.0, 0.0, 0.0, 0.0], t.line_subtle)
         .child(
             col()
-                .grow(1.0)
-                .min_w(0.0)
+                .w_full()
                 .gap(2.0)
                 .child(
-                    row()
-                        .gap(8.0)
-                        .items_start()
-                        .child(
-                            text(installation.title.clone())
-                                .font(type_::SECTION)
-                                .color(t.fg)
-                                .max_lines(1),
-                        )
-                        .child(if installation.provisional {
-                            text("Provisional").font(type_::METADATA).color(t.warning)
-                        } else {
-                            text("Confirmed").font(type_::METADATA).color(t.success)
-                        }),
+                    text(installation.title.clone())
+                        .font(type_::SECTION)
+                        .color(t.fg)
+                        .max_lines(1),
                 )
                 .child(
                     text(installation.root.clone())
@@ -138,20 +178,9 @@ fn installation_row(
                         .color(t.fg_faint)
                         .wrap_anywhere(),
                 )
-                .child(row().gap(12.0).flex_wrap().children([
-                    confidence(t, "Root", installation.root_confidence),
-                    confidence(t, "Identity", installation.identity_confidence),
-                    confidence(t, "Launch", installation.launch_confidence),
-                ])),
-        )
-        .child(identity_summary(t, installation));
+                .child(meta),
+        );
 
-    let mut body = col()
-        .w_full()
-        .gap(2.0)
-        .py(12.0)
-        .border_sides([1.0, 0.0, 0.0, 0.0], t.line_subtle)
-        .child(heading);
     if targets.is_empty() {
         body = body.child(
             text("No launch targets remain for this installation.")
@@ -159,152 +188,28 @@ fn installation_row(
                 .color(t.fg_muted),
         );
     } else {
+        let target_rows = targets.iter().map(|target| {
+            decision::target_row(
+                s,
+                t,
+                installation,
+                target,
+                matches
+                    .iter()
+                    .find(|shortcut| shortcut.candidate_id == target.id),
+                busy,
+            )
+        });
         body = body.child(
-            col()
-                .w_full()
-                .gap(2.0)
-                .children(targets.iter().map(|target| {
-                    target_row(
-                        t,
-                        installation,
-                        target,
-                        matches
-                            .iter()
-                            .find(|shortcut| shortcut.candidate_id == target.id),
-                    )
-                })),
-        );
-    }
-    body.child(evidence(s, t, installation, &targets))
-}
-
-fn identity_summary(t: &Theme, installation: &Installation) -> El {
-    let identity = &installation.identity;
-    let app_id = identity
-        .app_id
-        .map(|id| id.to_string())
-        .unwrap_or_else(|| "None".to_owned());
-    let source = identity
-        .app_id_source
-        .as_deref()
-        .unwrap_or("unknown source");
-    let sgdb = match (&identity.sgdb_game_id, &identity.sgdb_name) {
-        (Some(id), Some(name)) => format!("{id} · {name}"),
-        (Some(id), None) => id.to_string(),
-        _ => "None".to_owned(),
-    };
-    let pics = if identity.pics_validated {
-        match &identity.pics_name {
-            Some(name) => format!("PICS validated · {name}"),
-            None => "PICS validated".to_owned(),
-        }
-    } else {
-        "PICS not validated".to_owned()
-    };
-    col()
-        .w(260.0)
-        .min_w(180.0)
-        .gap(2.0)
-        .child(line(t, "App ID", &format!("{app_id} · {source}")))
-        .child(line(t, "SteamGridDB", &sgdb))
-        .child(line(
-            t,
-            "Launch options",
-            &format!("{} from PICS", identity.pics_launch_options.len()),
-        ))
-        .child(
-            text(pics)
-                .font(type_::METADATA)
-                .color(if identity.pics_validated {
-                    t.success
-                } else {
-                    t.fg_faint
-                }),
-        )
-}
-
-fn target_row(
-    t: &Theme,
-    installation: &Installation,
-    target: &ScanCandidate,
-    shortcut: Option<&ShortcutMatch>,
-) -> El {
-    let recommended = installation.recommended_target.as_deref() == Some(target.id.as_str());
-    let mut badges = row().gap(8.0).flex_wrap();
-    if recommended {
-        badges = badges.child(text("Preferred").font(type_::METADATA).color(t.accent));
-    }
-    if target.recommended && !recommended {
-        badges = badges.child(text("Recommended").font(type_::METADATA).color(t.success));
-    }
-    if target.auxiliary {
-        badges = badges.child(text("Auxiliary").font(type_::METADATA).color(t.fg_faint));
-    }
-    if target.ignored {
-        badges = badges.child(text("Ignored").font(type_::METADATA).color(t.danger));
-    }
-    if let Some(shortcut) = shortcut {
-        let (color, label) = match shortcut.kind {
-            ShortcutMatchKind::Executable => (t.success, "Existing shortcut"),
-            ShortcutMatchKind::Name => (t.warning, "Name conflict"),
-        };
-        badges = badges
-            .child(status_dot(color))
-            .child(text(label).font(type_::METADATA).color(color));
-    }
-
-    col()
-        .key(format!("report-target-{}", target.id))
-        .w_full()
-        .gap(2.0)
-        .py(6.0)
-        .child(
             row()
                 .w_full()
-                .gap(8.0)
+                .gap(16.0)
                 .items_start()
-                .child(
-                    col()
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .gap(2.0)
-                        .child(
-                            text(target.title.clone())
-                                .font(type_::COMPACT)
-                                .color(t.fg)
-                                .max_lines(1),
-                        )
-                        .child(badges)
-                        .child(
-                            text(target.relative_path.clone())
-                                .font(type_::MONO)
-                                .color(t.fg_faint)
-                                .wrap_anywhere(),
-                        )
-                        .child(row().gap(12.0).flex_wrap().children([
-                            confidence(t, "Selection", target.selection_confidence),
-                            confidence(t, "Launch", target.launch_confidence),
-                        ])),
-                )
-                .child(
-                    text(target.role.label())
-                        .font(type_::METADATA)
-                        .color(t.fg_muted),
-                ),
-        )
-        .child(if let Some(shortcut) = shortcut {
-            text(format!(
-                "{} · App ID {}",
-                shortcut.app_name, shortcut.app_id
-            ))
-            .font(type_::METADATA)
-            .color(t.fg_muted)
-            .wrap_anywhere()
-        } else {
-            text("No existing shortcut")
-                .font(type_::METADATA)
-                .color(t.fg_faint)
-        })
+                .child(col().grow(1.0).min_w(0.0).gap(2.0).children(target_rows))
+                .child(decision::form(s, t, installation, busy)),
+        );
+    }
+    body.child(evidence(s, t, installation, &targets, matches))
 }
 
 fn evidence(
@@ -312,8 +217,9 @@ fn evidence(
     t: &Theme,
     installation: &Installation,
     targets: &[&ScanCandidate],
+    matches: &[ShortcutMatch],
 ) -> El {
-    let open = s.report_evidence.contains(&installation.id);
+    let open = s.report.evidence.contains(&installation.id);
     let header = row()
         .key(format!("report-evidence-{}", installation.id))
         .role("button")
@@ -375,9 +281,18 @@ fn evidence(
                     .wrap_anywhere()
             }));
         }
+        let shortcut_matches: Vec<&ShortcutMatch> = targets
+            .iter()
+            .filter_map(|target| {
+                matches
+                    .iter()
+                    .find(|shortcut| shortcut.candidate_id == target.id)
+            })
+            .collect();
         let debug = serde_json::json!({
             "installation": installation,
             "targets": targets,
+            "shortcutMatches": shortcut_matches,
         });
         content = content.child(
             text(
@@ -393,25 +308,7 @@ fn evidence(
     section
 }
 
-fn line(t: &Theme, label: &str, value: &str) -> El {
-    row()
-        .w_full()
-        .gap(6.0)
-        .items_start()
-        .child(
-            text(label.to_owned())
-                .font(type_::METADATA)
-                .color(t.fg_faint),
-        )
-        .child(
-            text(value.to_owned())
-                .font(type_::METADATA)
-                .color(t.fg_muted)
-                .wrap_anywhere(),
-        )
-}
-
-fn confidence(t: &Theme, label: &str, value: Confidence) -> El {
+pub(super) fn confidence(t: &Theme, label: &str, value: Confidence) -> El {
     row()
         .gap(6.0)
         .center_y()
