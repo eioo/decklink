@@ -27,7 +27,7 @@ the migration.
 | Rust backend | `src-tauri/src/` — about 26k lines | `crates/decklink/src`, no Tauri types |
 | Tauri shell | `src-tauri/`, `tauri.conf.json`, capabilities, bundler | Deleted; Rune `AppSpec` entry point |
 | JS toolchain | `package.json`, `bun.lock`, Vite, Tailwind, oxlint/oxfmt | Deleted |
-| GitHub workflows | Bun frontend checks, Tauri AppImage build | Still need replacement |
+| GitHub workflows | Bun frontend checks, Tauri AppImage build | Replaced by Rust CI and cargo AppImage workflows |
 | Rune checkout | `rune/` at `2c6764ffb503a59d28bcd64191d766c27aa29cee` | Reference only; dependency pinned to the same rev |
 
 Rune is a Rust crate, not an npm package. “@rune/” in this plan means the Rune
@@ -108,7 +108,7 @@ the first working Rune window; the split adds churn without proving a boundary.
       native window, theme and icon foundation.
 - [x] **Phase 1 — backend without Tauri.** `AppPaths`, service API, tokio bridge,
       native file dialogs, image fetching; backend tests stay green.
-- [ ] **Phase 2 — read-only library.** Snapshot, scan roots, startup scan,
+- [x] **Phase 2 — read-only library.** Snapshot, scan roots, startup scan,
       catalog/Steam status, grid/list, filters, selection mode, covers, preferences.
 - [ ] **Phase 3 — inspector and artwork.** Details, edits, compatibility, launch
       target, artwork panels, picker, match chooser, saved artwork, bulk pass.

@@ -10,7 +10,7 @@ the phase files.
 - [x] M2 — read-only library usable at 1280×800 and 960×600.
 - [ ] M3 — inspector and artwork flows usable.
 - [ ] M4 — live and offline import usable; settings and report usable.
-- [ ] M5 — tests, CI, AppImage and docs complete; JS/Tauri deleted.
+- [ ] M5 — tests, CI, AppImage and docs mostly complete; Steam Deck hardware verification remains.
 
 ## Phase status
 
@@ -21,7 +21,7 @@ the phase files.
 | 2 — read-only library | [`02-read-only-library.md`](02-read-only-library.md) | Done |
 | 3 — inspector + artwork | [`03-inspector-artwork.md`](03-inspector-artwork.md) | In progress |
 | 4 — import + settings | [`04-import-settings.md`](04-import-settings.md) | In progress |
-| 5 — parity + packaging | [`05-parity-packaging.md`](05-parity-packaging.md) | Not started |
+| 5 — parity + packaging | [`05-parity-packaging.md`](05-parity-packaging.md) | In progress; hardware checks remain |
 
 ## Done in the first slice
 
