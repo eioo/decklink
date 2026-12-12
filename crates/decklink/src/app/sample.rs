@@ -169,6 +169,32 @@ pub fn sample_steam_status() -> SteamLiveStatus {
     }
 }
 
+pub fn sample_steam_live_status() -> SteamLiveStatus {
+    use crate::steam::live::models::{SteamCapabilities, SteamIntegrationMode, SteamLiveStatus};
+
+    SteamLiveStatus {
+        mode: SteamIntegrationMode::Live,
+        steam_running: true,
+        debugging_enabled: true,
+        endpoint: Some("127.0.0.1:27040".to_owned()),
+        target_title: Some("Player One".to_owned()),
+        capabilities: Some(SteamCapabilities {
+            list_shortcuts: true,
+            add_shortcut: true,
+            update_shortcut: true,
+            remove_shortcut: true,
+            list_compatibility_tools: true,
+            read_compatibility_settings: true,
+            set_compatibility_tool: true,
+            reset_compatibility_tool: true,
+            set_artwork: true,
+            remove_artwork: true,
+        }),
+        warnings: Vec::new(),
+        message: "Live Steam is available.".to_owned(),
+    }
+}
+
 pub fn sample_steam_overview() -> SteamOverview {
     SteamOverview {
         installations: vec![SteamInstallation {
@@ -517,6 +543,96 @@ pub fn sample_batch_import() -> crate::app::import_batch::BatchImportState {
     batch
 }
 
+pub fn sample_batch_import_live() -> crate::app::import_batch::BatchImportState {
+    use crate::app::import_ui::ImportMode;
+
+    let mut batch = sample_batch_import();
+    batch.mode = ImportMode::Live;
+    batch.status = Some(sample_steam_live_status());
+    batch.plan = None;
+    batch.plan_warnings.clear();
+    batch
+}
+
+pub fn sample_batch_import_running() -> crate::app::import_batch::BatchImportState {
+    use crate::app::import_batch::BatchRowState;
+    use crate::app::import_ui::ImportMode;
+
+    let mut batch = sample_batch_import();
+    batch.mode = ImportMode::Live;
+    batch.status = Some(sample_steam_live_status());
+    batch.plan = None;
+    batch.plan_warnings.clear();
+    batch.running = true;
+    batch.total = batch.rows.len();
+    batch.finished = 2;
+    if let Some(row) = batch.rows.get_mut(0) {
+        row.state = BatchRowState::Added;
+        row.label = None;
+        row.detail.clear();
+    }
+    if let Some(row) = batch.rows.get_mut(1) {
+        row.state = BatchRowState::Updated;
+        row.label = None;
+        row.detail.clear();
+    }
+    if let Some(row) = batch.rows.get_mut(2) {
+        row.state = BatchRowState::Ready;
+        row.label = None;
+        row.detail.clear();
+    }
+    if let Some(row) = batch.rows.get_mut(3) {
+        row.state = BatchRowState::Running;
+        row.label = None;
+        row.detail.clear();
+    }
+    batch
+}
+
+pub fn sample_batch_import_results() -> crate::app::import_batch::BatchImportState {
+    use crate::app::import_batch::{BatchOutcome, BatchRowState};
+    use crate::app::import_ui::ImportMode;
+
+    let mut batch = sample_batch_import();
+    batch.mode = ImportMode::Live;
+    batch.status = Some(sample_steam_live_status());
+    batch.plan = None;
+    batch.plan_warnings.clear();
+    batch.running = false;
+    batch.done = true;
+    batch.total = batch.rows.len();
+    batch.finished = batch.rows.len();
+    if let Some(row) = batch.rows.get_mut(0) {
+        row.state = BatchRowState::Added;
+        row.label = None;
+        row.detail.clear();
+    }
+    if let Some(row) = batch.rows.get_mut(1) {
+        row.state = BatchRowState::Updated;
+        row.label = None;
+        row.warned = true;
+        row.detail = "Artwork: Steam did not confirm the portrait.".to_owned();
+    }
+    if let Some(row) = batch.rows.get_mut(2) {
+        row.state = BatchRowState::Skipped;
+        row.label = Some("Already in Steam".to_owned());
+        row.detail.clear();
+    }
+    if let Some(row) = batch.rows.get_mut(3) {
+        row.state = BatchRowState::Failed;
+        row.label = None;
+        row.detail = "Steam rejected the shortcut.".to_owned();
+    }
+    batch.outcome = Some(BatchOutcome {
+        added: 1,
+        updated: 1,
+        failed: 1,
+        skipped: 1,
+        warnings: vec!["Outer Wilds: Steam did not confirm the portrait.".to_owned()],
+    });
+    batch
+}
+
 pub fn sample_batch_import_close() -> crate::app::import_batch::BatchImportState {
     use crate::app::import_batch::BatchRowState;
     use crate::app::import_ui::ImportMode;
@@ -548,6 +664,41 @@ pub fn sample_bulk_artwork() -> crate::app::artwork_bulk::BulkArtworkState {
     let mut bulk = crate::app::artwork_bulk::BulkArtworkState::default();
     bulk.open = true;
     bulk.scope = BulkArtworkScope::Missing;
+    bulk
+}
+
+pub fn sample_bulk_artwork_running() -> crate::app::artwork_bulk::BulkArtworkState {
+    use crate::app::artwork_bulk::{BulkArtworkRow, BulkArtworkRowState, BulkArtworkScope};
+
+    let library = sample_library();
+    let targets: Vec<_> = library
+        .candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+        })
+        .take(4)
+        .collect();
+    let mut bulk = crate::app::artwork_bulk::BulkArtworkState::default();
+    bulk.open = true;
+    bulk.scope = BulkArtworkScope::Missing;
+    bulk.running = true;
+    bulk.total = targets.len();
+    bulk.finished = 2;
+    bulk.rows = targets
+        .into_iter()
+        .enumerate()
+        .map(|(index, candidate)| BulkArtworkRow {
+            candidate_id: candidate.id.clone(),
+            title: candidate.title.clone(),
+            state: if index < 2 {
+                BulkArtworkRowState::Saved
+            } else {
+                BulkArtworkRowState::Running
+            },
+            detail: String::new(),
+        })
+        .collect();
     bulk
 }
 

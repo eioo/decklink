@@ -462,3 +462,73 @@ fn a_closed_steam_lock_blocks_closing_but_allows_the_offline_run() {
     assert!(state.batch.busy());
     assert!(state.batch.can_run());
 }
+
+#[test]
+fn running_scene_shows_progress_and_locks_the_dialog() {
+    use crate::app::sample_batch_import_running;
+
+    let mut state = sample_state();
+    state.batch = sample_batch_import_running();
+    let mut runtime = rune::Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    assert!(runtime.find("batch-import-dialog").is_some());
+    assert!(runtime.find("batch-import-progress").is_some());
+    assert!(runtime.find("batch-import-run").is_none());
+    runtime.update(|s: &mut AppState, _| {
+        assert!(s.batch.running);
+        assert_eq!(s.batch.finished, 2);
+        assert_eq!(s.batch.total, 4);
+    });
+}
+
+#[test]
+fn result_scene_shows_failed_and_warning_outcomes() {
+    use crate::app::sample_batch_import_results;
+
+    let state = AppState {
+        batch: sample_batch_import_results(),
+        ..sample_state()
+    };
+    let outcome = state.batch.outcome.as_ref().unwrap();
+    assert_eq!(outcome.added, 1);
+    assert_eq!(outcome.updated, 1);
+    assert_eq!(outcome.skipped, 1);
+    assert_eq!(outcome.failed, 1);
+    assert!(
+        state
+            .batch
+            .rows
+            .iter()
+            .any(|row| row.state == BatchRowState::Failed)
+    );
+    assert!(state.batch.rows.iter().any(|row| row.warned));
+}
+
+#[test]
+fn running_scene_commits_with_reduced_motion() {
+    use crate::app::sample_batch_import_running;
+
+    let mut state = sample_state();
+    state.batch = sample_batch_import_running();
+    let mut runtime = rune::Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.set_system_reduced_motion(true);
+    runtime.frame(0.0);
+    assert!(runtime.find("batch-import-dialog").is_some());
+    assert!(runtime.find("batch-import-progress").is_some());
+}

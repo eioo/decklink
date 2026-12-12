@@ -48,6 +48,9 @@ cargo run -p decklink -- --scene name-feedback
 cargo run -p decklink -- --scene shortcut
 cargo run -p decklink -- --scene import
 cargo run -p decklink -- --scene batch-import
+cargo run -p decklink -- --scene batch-import-live
+cargo run -p decklink -- --scene batch-import-running
+cargo run -p decklink -- --scene batch-import-results
 cargo run -p decklink -- --scene import-close
 cargo run -p decklink -- --scene batch-import-close
 cargo run -p decklink -- --scene list
@@ -56,9 +59,14 @@ cargo run -p decklink -- --scene match
 cargo run -p decklink -- --scene saved-artwork
 cargo run -p decklink -- --scene artwork-picker
 cargo run -p decklink -- --scene bulk-artwork
+cargo run -p decklink -- --scene bulk-artwork-running
 cargo run -p decklink -- --scene bulk-artwork-results
 cargo run -p decklink -- --scene settings
+cargo run -p decklink -- --scene settings-backup-confirm
 ```
+
+Add `--prefer reduce-motion` to any snapshot run to exercise the reduced-motion
+commit path.
 
 Normal runs use the same locations as the previous Tauri build:
 `$XDG_CONFIG_HOME/com.eioo.decklink`, `$XDG_DATA_HOME/com.eioo.decklink` and

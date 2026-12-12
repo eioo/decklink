@@ -175,3 +175,50 @@ fn result_rows_show_saved_match_and_failed_states() {
     assert!(runtime.find("bulk-artwork-match-2").is_some());
     assert!(runtime.find("bulk-artwork-done").is_some());
 }
+
+#[test]
+fn running_scene_shows_progress_and_applying_rows() {
+    use crate::app::sample_bulk_artwork_running;
+
+    let mut state = sample_state();
+    state.bulk_artwork = sample_bulk_artwork_running();
+    let mut runtime = rune::Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    assert!(runtime.find("bulk-artwork-dialog").is_some());
+    assert!(runtime.find("bulk-artwork-progress").is_some());
+    assert!(runtime.find("bulk-artwork-done").is_none());
+    runtime.update(|s: &mut AppState, _| {
+        assert!(s.bulk_artwork.running);
+        assert_eq!(s.bulk_artwork.finished, 2);
+        assert_eq!(s.bulk_artwork.total, 4);
+    });
+}
+
+#[test]
+fn running_scene_commits_with_reduced_motion() {
+    use crate::app::sample_bulk_artwork_running;
+
+    let mut state = sample_state();
+    state.bulk_artwork = sample_bulk_artwork_running();
+    let mut runtime = rune::Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.set_system_reduced_motion(true);
+    runtime.frame(0.0);
+    assert!(runtime.find("bulk-artwork-dialog").is_some());
+    assert!(runtime.find("bulk-artwork-progress").is_some());
+}

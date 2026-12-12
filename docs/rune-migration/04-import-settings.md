@@ -150,6 +150,6 @@ is running but live writes are unavailable.
       restore import backups.
 - [x] Discovery report saves decisions and validates with PICS; live PICS
       verification remains a hardware check.
-- [ ] Headless scenes cover: live ready, offline ready, unavailable, duplicates,
+- [x] Headless scenes cover: live ready, offline ready, unavailable, duplicates,
       running progress, partial failure, retry, backup restore, settings sections,
       report open/closed.

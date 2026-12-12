@@ -561,6 +561,48 @@ pub fn run() {
                 s.scan_notice = None;
                 s.batch = app::sample_batch_import();
             }),
+            ("batch-import-live", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_live_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+                s.batch = app::sample_batch_import_live();
+            }),
+            ("batch-import-running", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_live_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+                s.batch = app::sample_batch_import_running();
+            }),
+            ("batch-import-results", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_live_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+                s.batch = app::sample_batch_import_results();
+            }),
             ("batch-import-close", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
@@ -575,6 +617,20 @@ pub fn run() {
                 s.scan_notice = None;
                 s.batch = app::sample_batch_import_close();
                 s.steam = s.batch.status.clone();
+            }),
+            ("bulk-artwork-running", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+                s.bulk_artwork = app::sample_bulk_artwork_running();
             }),
             ("bulk-artwork", |s: &mut AppState| {
                 s.context = None;
@@ -650,6 +706,35 @@ pub fn run() {
                 s.settings.catalog_loading = false;
                 s.settings.backups = Some(app::sample_import_backups());
                 s.settings.backups_loading = false;
+                s.settings.artwork_source = crate::artwork::model::OfficialArtworkSource::Steam;
+                s.settings.artwork_source_loading = false;
+                s.settings.artwork_status = Some(crate::services::artwork::ArtworkKeyStatus {
+                    configured: true,
+                    storage: "keyring",
+                });
+                s.settings.artwork_status_loading = false;
+                s.settings.artwork_editing = false;
+            }),
+            ("settings-backup-confirm", |s: &mut AppState| {
+                s.context = None;
+                s.screen = app::Screen::Settings;
+                s.library = Some(app::sample_library());
+                s.roots = Some(app::sample_roots());
+                s.steam = Some(app::sample_steam_status());
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+                s.settings.steam = Some(app::sample_steam_overview());
+                s.settings.steam_loading = false;
+                s.settings.catalog = Some(app::sample_catalog_status());
+                s.settings.catalog_loading = false;
+                s.settings.backups = Some(app::sample_import_backups());
+                s.settings.backups_loading = false;
+                s.settings.backup_confirm = Some("1796956800000-1-1".to_owned());
                 s.settings.artwork_source = crate::artwork::model::OfficialArtworkSource::Steam;
                 s.settings.artwork_source_loading = false;
                 s.settings.artwork_status = Some(crate::services::artwork::ArtworkKeyStatus {
