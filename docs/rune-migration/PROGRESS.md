@@ -124,7 +124,7 @@ the phase files.
   states. Selection offers select/deselect shown, deselect all, a hidden count
   and `Show all`. Library, scan and root failures show inline error banners with
   retry, while the 44px status rail keeps a concise danger status.
-- `cargo test -p decklink`: 383 passed, 8 ignored; workspace 384 passed, 8 ignored.
+- `cargo test -p decklink`: 388 passed, 8 ignored; workspace 389 passed, 8 ignored.
 
 ## Remaining in Phase 2
 
@@ -165,4 +165,8 @@ single-game and batch import and Settings backup restore are implemented.
 | 2026-12-11 | 1478c38 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
 | 2026-12-11 | 1478c38 | `cargo test --workspace` | 383 passed, 8 ignored |
 | 2026-12-11 | 1478c38 | Headless snapshots at 1280×800 and 960×600 | import and batch reviews, import close confirmation, batch close confirmation; library and remaining scenes unchanged |
+| 2026-12-12 | bdffb3e | `cargo check -p decklink` | Pass |
+| 2026-12-12 | bdffb3e | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
+| 2026-12-12 | bdffb3e | `cargo test --workspace` | 388 passed, 8 ignored |
+| 2026-12-12 | bdffb3e | Headless snapshots at 1280×800 and 960×600 | live-ready batch, live-running batch progress, partial/failed batch results, bulk artwork progress, backup restore confirmation and reduced-motion batch/bulk commits |
 
