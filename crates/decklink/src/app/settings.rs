@@ -478,6 +478,29 @@ mod tests {
     }
 
     #[test]
+    fn artwork_source_menu_opens_and_picks_in_window() {
+        if rune::popup_menu_supported() {
+            return;
+        }
+        let mut runtime = runtime(state());
+        runtime.set_on_popup_menu(Some(|s: &mut AppState, request, _| {
+            s.popup_menu = Some(request);
+        }));
+        runtime.frame(0.0);
+        runtime.click("settings-artwork-source");
+        runtime.frame(1.0);
+        assert!(runtime.find("popup-menu").is_some());
+        assert!(runtime.find("popup-menu-item-steam").is_some());
+        assert!(runtime.find("popup-menu-item-steamgriddb").is_some());
+
+        runtime.click("popup-menu-item-steamgriddb");
+        runtime.frame(2.0);
+        assert!(runtime.find("popup-menu").is_none());
+        assert!(!runtime.state.settings.artwork_source_menu_open);
+        assert!(runtime.state.settings.artwork_source_error.is_some());
+    }
+
+    #[test]
     fn diagnostics_use_two_columns_and_show_the_import_notice() {
         let mut runtime = Runtime::new(
             state(),

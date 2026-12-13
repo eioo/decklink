@@ -1,4 +1,4 @@
-use rune::{Color, Cursor, El, ScrollSpec, col, el, icon, row, spacer, text, text_input};
+use rune::{Align, Color, Cursor, El, ScrollSpec, col, el, icon, row, spacer, text, text_input};
 
 use crate::app::AppState;
 use crate::ui::components::{Variant, button, button_with_label};
@@ -52,6 +52,7 @@ pub fn view(s: &AppState, t: &Theme) -> Option<El> {
         .child(close);
 
     let query = text_input(&dialog.query, type_::BODY)
+        .align_y(Align::Center)
         .key("steam-match-query")
         .label("Steam game name")
         .single_line()

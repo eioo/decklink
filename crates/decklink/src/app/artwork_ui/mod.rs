@@ -195,6 +195,8 @@ impl AppState {
             .into_iter()
             .map(|artwork| (artwork.candidate_id.clone(), artwork))
             .collect();
+        // The missing-artwork filter is evaluated while groups are built.
+        *self.groups_cache.borrow_mut() = None;
     }
 
     pub(super) fn set_artwork_selected(&mut self, artworks: Vec<CandidateArtwork>) {
@@ -219,8 +221,11 @@ impl AppState {
             });
         let Some(url) = portrait else {
             self.artwork.remove(candidate_id);
+            self.artwork_urls.remove(candidate_id);
             return;
         };
+        self.artwork_urls
+            .insert(candidate_id.to_owned(), url.clone());
         let Some(context) = self.context.clone() else {
             return;
         };

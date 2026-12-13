@@ -1,5 +1,5 @@
 use rune::{
-    Color, Cursor, El, ScrollSpec, SurfaceFit, col, el, icon, row, spacer, text, text_input,
+    Align, Color, Cursor, El, ScrollSpec, SurfaceFit, col, el, icon, row, spacer, text, text_input,
 };
 
 use crate::app::AppState;
@@ -204,6 +204,7 @@ fn match_section(picker: &ArtworkPicker, t: &Theme, busy: bool) -> El {
     }
 
     let field = text_input(&picker.query, type_::BODY)
+        .align_y(Align::Center)
         .key("artwork-picker-query")
         .label("Search SteamGridDB games")
         .single_line()

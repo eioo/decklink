@@ -227,15 +227,16 @@ This document is the usage contract; it does not introduce a second palette.
   lockup is the only other colour in the interface.
 - Flat blue-neutral surfaces, 1px separators and modest 6px and 8px corners.
 - A 56px global header and a 56px icon rail instead of a wide sidebar.
-- Artwork-first 2:3 covers with a reserved two-line title block and one quiet
-  status line.
+- Artwork-first 2:3 covers with a two-line title cap and one quiet status line;
+  the status sits directly under the title rather than in a fixed empty slot.
 - Explicit selection mode with a contextual footer; no permanent checkboxes or
   edit controls on browsing cards.
 - A 328px inspector for launch target, compatibility, artwork, properties,
   detection evidence and manual removal.
 - Contextual scan and catalog feedback in the Library header, with no idle footer.
-- A deterministic fallback cover: a neutral title-hash surface with an inline
-  SVG motif, visibly different from loading art.
+- A deterministic fallback cover: a title-hash surface with a vertical tone
+  gradient, a centered gamepad motif, the game title and a `DECKLINK` label,
+  visibly different from loading art.
 - Portrait cover art from a confirmed SteamGridDB or Steam Store selection.
 - A verified local Steam catalog that resolves titles before official artwork,
   with real download progress rather than a simulated percentage. The cached
@@ -243,6 +244,8 @@ This document is the usage contract; it does not introduce a second palette.
   background and report in the Library header.
 - Sentence case throughout; no tracked uppercase labels.
 - 40px controls and visible 40×40 targets; no hover-only actions.
+- Select triggers open an in-window menu on Linux, with checked choices,
+  keyboard focus, a click-outside dismissal layer and Escape dismissal.
 
 ## Colors
 
@@ -368,8 +371,8 @@ controls never do.
   the symbol is never re-set or recoloured.
 - **Body / control** (400–500, 13px, 1.5): Buttons, inputs, list rows and
   descriptive copy.
-- **Card title** (600, 14px, 1.29): A reserved two-line block with ellipsis; the
-  full title lives in the inspector.
+- **Card title** (600, 14px, 1.29): A two-line maximum with ellipsis; the full
+  title lives in the inspector.
 - **Label** (500, 12px, 1.4): Field labels, section labels and the header
   context line.
 - **Metadata** (400, 11px, 1.4): Card status, counters, inspector evidence and
@@ -384,9 +387,9 @@ tracked uppercase eyebrows.
 working directories, launch arguments and excluded-target paths. It is never a
 costume for "technical".
 
-**The Two-Line Title Rule.** Every grid card reserves the same two-line title
-block so rows align whether a game is named `Aster` or a long unbroken build
-string. Do not let one title change card height.
+**The Two-Line Title Rule.** Every grid card caps its title at two lines so a
+long unbroken build string stays bounded. A one-line title lets the status sit
+directly under the name rather than inside a reserved empty block.
 
 ## Layout
 
@@ -410,19 +413,27 @@ When the two clusters wrap to separate lines they keep a 20px vertical gap;
 controls never shrink below 40px.
 
 Game details opens a right-hand drawer above the shelf so grid and list geometry
-and scroll position stay fixed. The drawer uses the shared dialog focus and
-dismissal behavior, with a close button and its own scroll region. The display
-name is always editable. Artwork is the first disclosure and starts open;
-launch settings and detection details start closed. The save footer appears
-only for pending edits.
+and scroll position stay fixed. A 45% black scrim below the global header dims
+the library behind it; clicking the scrim asks to close the drawer like the
+close control. The drawer uses the shared dialog focus and dismissal behavior,
+with a close button and its own scroll region. The display
+name is always editable. The footer stacks its notice above the action row so
+the copy never wraps into a narrow column. Artwork is the first disclosure and
+starts open;
+launch settings and detection details start closed. Disclosures use whitespace
+instead of dividers, so their hover surface has even breathing room. The save
+footer appears only for pending edits.
 
 The library grid uses `repeat(auto-fill, minmax(...))` with 16px column gaps and
 20px row gaps. Density sets the minimum card width: 144px compact, 196px normal
 and 220px large. Normal density is tuned to show five covers at the primary
 1280×800 composition and four at the 960×600 window minimum, with the inspector
 closed. The drawer does not change the cover count. Covers keep a
-2:3 aspect ratio and the title block never collapses. List mode uses 64px rows
-with a 36px thumbnail, title, status and, at wide widths, the relative path.
+2:3 aspect ratio. Titles cap at two lines and the status follows the title
+directly; one-line titles therefore keep the status close to the art. List mode uses 64px rows
+with a 36px thumbnail, title, executable platform line and status. The platform
+line reads `Windows executable`, `Linux executable`, `Linux AppImage` or
+`Linux script`; it does not repeat the title or show the root path.
 
 Settings uses a centered bounded column (`max-width: 768px`) with 24px vertical
 section rhythm. The artwork picker uses a centered 672px maximum-width dialog,
@@ -436,7 +447,8 @@ inspector is 328px, with 300–340px acceptable.
   page padding is 16px, rising to 24px at `md`.
 - Controls are 40px high by default; compact buttons are 36px. Selection and
   edit targets are at least 40×40px; the navigation rail uses 44×44px targets.
-  The selection footer is at least 64px.
+  The selection footer is at least 64px and spans the window flush with the
+shell edges; its controls align to the content padding.
 - Library content caps at 1500px, Settings at 768px, the inspector at 328px,
   the artwork picker at 672px, import review at 640px and the Steam match
   chooser at 480px.
@@ -476,7 +488,9 @@ in WebKit on real hardware.
 ### Named Rules
 
 **Contextual Status Rule.** Scan progress, warnings and catalog work live in
-the Library header. Steam write safeguards are explained in import review.
+the Library header. The last-scan age is relative and short (`just now`,
+`2 minutes ago`, `2 days ago`), never a raw RFC 3339 timestamp. Steam write
+safeguards are explained in import review.
 
 **The Selection Is Explicit Rule.** Browsing cards show no checkboxes. Entering
 selection mode reveals a 28px rounded checkbox at the card's top-left without a
@@ -574,13 +588,14 @@ borders, add inner frames or stack a border on a border to create emphasis.
   The toolbar overflow menu
   holds `Discovery report` and `Show helpers`. The scan button becomes
   `Cancel scan` in place while scanning, with progress in the Library header.
-- **Toolbar:** 40px search, a status select (`All games`, `Not imported`, `In
-  Steam`, `Steam name conflict`), and a `Missing artwork` toggle
-  form one left cluster. Artwork and status filters compose with search; the
-  artwork toggle matches games with no artwork saved in DeckLink. Sort (`Name A–Z`, `Name
-  Z–A`, `Status`), density (`Compact`, `Normal`, `Large`), the grid/list switch and an
-  overflow menu. The result count always states `N shown`. The row wraps; it never
-  scrolls horizontally or clips controls.
+- **Toolbar:** 40px search, status filters (`All`, `Not imported`, `In Steam`,
+  `Steam name conflict`), and a `Missing artwork` toggle form one left cluster.
+  The conflict filter is hidden when no group has that status. Artwork and status
+  filters compose with search; the artwork toggle matches games with no artwork
+  saved in DeckLink. Sort (`Name A–Z`, `Name Z–A`, `Status`), density
+  (`Compact`, `Normal`, `Large`), the grid/list switch and an overflow menu. The
+  result count always states `N shown`. The two clusters wrap to separate lines;
+  they never scroll horizontally or clip controls.
 - **Density:** 144px, 196px and 220px minimum card widths. The preference is
   saved locally.
 
@@ -646,8 +661,8 @@ secondary actions.
 - **Browse activation:** the card is one full-width button labelled `Open
   details for <title>`. Clicking opens the inspector. It never selects the game
   and never writes to Steam.
-- **Content:** the cover, a reserved two-line 14px semibold title block and one
-  quiet 11px status line. `Not imported` is a neutral dot plus text; `In Steam`
+- **Content:** the cover, a 14px semibold title capped at two lines and one
+  quiet 11px status line directly beneath it. `Not imported` is a neutral dot plus text; `In Steam`
   is a green check plus text; `Needs review` is an amber dot plus text;
   `Executable unavailable` is a red warning icon plus text. A status tooltip
   carries the longer description.
@@ -663,7 +678,9 @@ secondary actions.
   all other states.
 - **One card per installation:** multiple executables from the same installation
   never produce duplicate cards. The card represents the current launch target;
-  changing it happens in the inspector.
+  changing it happens in the inspector. An explicit installation title wins;
+  otherwise a renamed recommended target's title is promoted, so a legacy
+  candidate-only rename keeps the card, inspector and Display name in step.
 - **Unavailable:** the cover art drops to 55% opacity; the title, status and
   inspector action remain legible.
 - **Long titles:** wrap at word boundaries and break unbroken strings; the title
@@ -682,7 +699,8 @@ secondary actions.
   a store banner.
 - **Loading:** a pulsing raised disc on surface ground, distinct from the
   missing-art fallback. It is suppressed under reduced motion.
-- **Forbidden:** initials, gradients, decorative artwork, fake screenshots and
+- **Forbidden:** initials, decorative gradients outside the fallback cover,
+  decorative artwork, fake screenshots and
   platform banners. No network or generated imagery is used.
 
 ### List Row
@@ -708,12 +726,16 @@ secondary actions.
   position.
 - **Hero and title:** a 112px hero from saved hero, landscape or portrait art,
   falling back to a cover-tone ground with a controller motif. The full title is
-  shown as an editable Display name field, followed by the card's status line.
+  shown as an editable Display name field, followed by the card's status line and
+  the executable platform line. The display name comes from the installation
+  title, so the field, hero and library card always agree.
 - **Primary action:** `Import to Steam` for a new game, `Update in Steam
-  library` for an existing one, `Review in Steam` for a name conflict. The
-  update action first saves pending DeckLink edits, then opens the update review
-  so the existing shortcut's name and artwork can be updated. It never writes to Steam on click. An unavailable executable shows a
-  disabled `Executable unavailable` action.
+  library` for an existing one, `Review in Steam` for a name conflict. Both a
+  renamed new game and an existing shortcut save pending DeckLink edits first,
+  then open the review; the import uses the saved name. The action is labelled
+  `Save and import to Steam` or `Save and update in Steam` while dirty. It never
+  writes to Steam on click. An unavailable executable shows a disabled
+  `Executable unavailable` action.
 - **Existing shortcut:** when a shortcut match exists, a quiet sunken row names
   it and its App ID.
 - **Launch target:** a 40px select only when the installation has alternatives.
@@ -730,7 +752,9 @@ secondary actions.
   artwork` opens a read-only dialog with a full-width hero and a proportioned
   grid: the wide cover gets the most width in the second row, while portrait,
   logo and icon use their own aspect ratios. Images fit without cropping; unset
-  slots are labeled. `Delete artwork` removes the local selection only.
+  slots are labeled. The icon preview uses nearest-neighbour sampling so a
+  32×32 source stays crisp instead of turning into a blur. `Delete artwork`
+  removes the local selection only.
 - **Launch settings:** executable, working directory, launch arguments and
   compatibility. Paths use monospace. Rename and launch settings are drafts until `Save changes`;
   the inspector footer has `Close` and `Save changes`. Saving reuses the
@@ -1022,14 +1046,14 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
 - **Do** keep the inspector in a 328px overlay drawer so opening it never reflows
   the shelf.
 - **Do** keep scan and catalog state in the Library header.
-- **Do** use sentence case, a reserved two-line title block and one quiet status
-  line per card.
+- **Do** use sentence case, a two-line title cap and one quiet status line per
+  card, with the status directly under the title.
 - **Do** use explicit selection mode with checkboxes and the contextual footer
   only while it is active.
 - **Do** keep selection and edit targets at 40×40px, buttons and inputs at 40px,
   compact controls at 36px and the selection footer at
   64px.
-- **Do** use the deterministic neutral fallback with its inline SVG motif when no
+- **Do** use the deterministic gradient fallback with its gamepad motif when no
   artwork is selected or an image fails to load; selected portrait artwork
   replaces it.
 - **Do** move paths, confidence, PICS, engine and discovery reasons into the
@@ -1040,7 +1064,8 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
 ### Don't (design anti-patterns)
 
 - **Don't** use decorative gradients, glass, blur, glows, gradient text or
-  initials. The supplied brand lockup is the only gradient.
+  initials outside the documented fallback-cover gradient. The supplied brand
+  lockup is the only other gradient.
 - **Don't** add a second accent or use semantic green, amber and red as
   decoration.
 - **Don't** use pill buttons, fully rounded navigation or tracked uppercase

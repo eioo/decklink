@@ -39,6 +39,24 @@ fn root(path: &Path) -> ScanRoot {
 }
 
 #[test]
+fn progress_is_reported_before_the_scan_finishes() {
+    let directory = TempDir::new().expect("temp directory");
+    let games = directory.path().join("Games");
+    write_pe(&games.join("Aster/Aster.exe"));
+
+    let mut reports = 0;
+    let mut last = ScanProgress::default();
+    let snapshot = scan_roots(&[root(&games)], &AtomicBool::new(false), |progress| {
+        reports += 1;
+        last = progress.clone();
+    });
+
+    assert!(reports >= 2, "an immediate and final report are expected");
+    assert!(last.directories_visited >= 1);
+    assert_eq!(last.files_inspected, snapshot.stats.files_inspected);
+}
+
+#[test]
 fn discovers_pe_and_elf_files_with_reasons_and_relative_paths() {
     let directory = TempDir::new().expect("temp directory");
     let games = directory.path().join("Games");

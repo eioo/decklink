@@ -1,7 +1,7 @@
 mod artwork;
 mod fields;
 
-use rune::{Color, Cursor, El, ScrollSpec, SurfaceFit, col, el, icon, row, spacer, text};
+use rune::{Color, Cursor, El, ScrollSpec, SurfaceFit, col, el, icon, row, text};
 
 use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
@@ -145,45 +145,47 @@ fn hero(s: &AppState, t: &Theme, group: &LibraryGroup, tone: Color) -> El {
                         .child(text(status).font(type_::METADATA).color(status_color)),
                 )
                 .child(
-                    text(group.root.clone())
+                    text(target.kind.label())
+                        .key("inspector-kind")
                         .font(type_::METADATA)
                         .color(t.fg_faint)
-                        .max_lines(2)
-                        .wrap_anywhere(),
+                        .max_lines(2),
                 ),
         )
 }
 
 fn hero_cover(s: &AppState, t: &Theme, candidate_id: &str, tone: Color) -> El {
+    let (gradient_top, gradient_bottom) = crate::ui::cover_gradient(tone, t);
     let mut cover = el()
         .size(96.0, 144.0)
         .radius(RADIUS_CARD)
         .clip_rounded(RADIUS_CARD)
         .border(1.0, t.line)
-        .fill(tone);
+        .fill(tone)
+        .gradient(gradient_top, gradient_bottom);
     if let Some(image) = s.artwork_for(candidate_id) {
         cover = cover.child(
             el().w_full()
                 .h_full()
                 .pixels_fit(image.pixels(), SurfaceFit::Fill),
         );
+    } else {
+        cover = cover.child(crate::ui::placeholder_overlay("", t, 26.0, false, false));
     }
     cover
 }
 
 fn footer(s: &AppState, t: &Theme) -> El {
-    let mut bar = row()
+    let mut bar = col()
         .key("inspector-footer")
         .w_full()
         .min_h(64.0)
         .px(16.0)
         .py(10.0)
         .gap(8.0)
-        .center_y()
-        .items_start()
         .border_sides([1.0, 0.0, 0.0, 0.0], t.line);
 
-    let mut copy = col().grow(1.0).min_w(0.0).gap(2.0);
+    let mut copy = col().w_full().gap(2.0);
     let mut has_copy = false;
     if let Some(error) = &s.inspector.error {
         copy = copy.child(
@@ -209,20 +211,26 @@ fn footer(s: &AppState, t: &Theme) -> El {
             } else {
                 "Changes are saved in DeckLink, not Steam."
             })
+            .key("inspector-footer-copy")
             .font(type_::METADATA)
             .color(t.fg_muted)
-            .wrap_anywhere(),
+            .wrap(),
         );
         has_copy = true;
     }
     if has_copy {
         bar = bar.child(copy);
-    } else {
-        bar = bar.child(spacer());
     }
 
+    let mut actions = row()
+        .key("inspector-footer-actions")
+        .w_full()
+        .gap(8.0)
+        .center_y()
+        .justify_end();
+
     if s.inspector.confirm_discard {
-        return bar
+        actions = actions
             .child(
                 crate::ui::components::button(
                     "inspector-keep-editing",
@@ -241,6 +249,7 @@ fn footer(s: &AppState, t: &Theme) -> El {
                 )
                 .on_press(|s: &mut AppState| s.discard_and_close_inspector()),
             );
+        return bar.child(actions);
     }
 
     let cancel_label = if s.inspector_dirty() {
@@ -248,7 +257,7 @@ fn footer(s: &AppState, t: &Theme) -> El {
     } else {
         "Cancel"
     };
-    bar = bar.child(
+    actions = actions.child(
         crate::ui::components::button(
             "inspector-cancel",
             cancel_label,
@@ -276,7 +285,7 @@ fn footer(s: &AppState, t: &Theme) -> El {
     } else {
         save
     };
-    bar.child(save)
+    bar.child(actions.child(save))
 }
 
 fn status(candidate: &ScanCandidate, t: &Theme) -> (Color, &'static str) {

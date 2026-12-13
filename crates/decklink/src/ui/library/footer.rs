@@ -4,7 +4,7 @@ use crate::app::AppState;
 use crate::ui::components::{Variant, button, status_dot};
 use crate::ui::theme::{Theme, type_};
 
-pub fn view(s: &AppState, t: &Theme) -> El {
+pub fn view(s: &AppState, t: &Theme, narrow: bool) -> El {
     let count = match s.selected_count() {
         0 => "No games selected".to_owned(),
         1 => "1 game selected".to_owned(),
@@ -18,7 +18,7 @@ pub fn view(s: &AppState, t: &Theme) -> El {
         .key("selection-footer")
         .w_full()
         .h(64.0)
-        .px(4.0)
+        .px(if narrow { 16.0 } else { 24.0 })
         .gap(8.0)
         .center_y()
         .fill(t.surface)

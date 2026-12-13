@@ -22,6 +22,17 @@ pub enum ExecutableKind {
     Script,
 }
 
+impl ExecutableKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::WindowsPe => "Windows executable",
+            Self::LinuxElf => "Linux executable",
+            Self::AppImage => "Linux AppImage",
+            Self::Script => "Linux script",
+        }
+    }
+}
+
 /// Returns the executable kind when the file name, permissions and header all
 /// agree. Shared libraries and non-executable data files are ignored.
 pub fn detect_executable(

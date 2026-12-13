@@ -1,4 +1,4 @@
-use rune::{Cursor, El, Icon, TextEdit, Tx, col, el, icon, row, text, text_input};
+use rune::{Align, Cursor, El, Icon, TextEdit, Tx, col, el, icon, row, text, text_input};
 
 use crate::app::AppState;
 use crate::app::inspector::target_label;
@@ -16,6 +16,7 @@ const LAUNCH_OPTIONS_KEY: &str = "inspector-launch-options";
 pub fn display_name(s: &AppState, t: &Theme, reduced_motion: bool) -> El {
     let mut field = col().w_full().h(CONTROL).child(
         text_input(&s.inspector.draft.title, type_::BODY)
+            .align_y(Align::Center)
             .key("inspector-name")
             .label("Display name")
             .single_line()
@@ -74,7 +75,10 @@ pub fn existing_shortcut(s: &AppState, t: &Theme, candidate_id: &str) -> Option<
 pub fn primary_action(s: &AppState, t: &Theme, target: &ScanCandidate) -> El {
     let dirty = s.inspector_dirty();
     let unavailable = target.status == CandidateStatus::Unavailable;
-    let can_save_first = target.status == CandidateStatus::InSteam;
+    let can_save_first = matches!(
+        target.status,
+        CandidateStatus::Discovered | CandidateStatus::InSteam
+    );
     let disabled = unavailable
         || s.inspector.saving
         || s.inspector.removing_manual
@@ -87,7 +91,11 @@ pub fn primary_action(s: &AppState, t: &Theme, target: &ScanCandidate) -> El {
         CandidateStatus::Discovered => "Import to Steam",
     };
     let label = if dirty && can_save_first {
-        "Save and update in Steam"
+        if target.status == CandidateStatus::Discovered {
+            "Save and import to Steam"
+        } else {
+            "Save and update in Steam"
+        }
     } else {
         label
     };
@@ -436,6 +444,7 @@ fn compatibility(s: &AppState, t: &Theme) -> El {
 
 fn path_field(label: &str, key: &'static str, edit: &TextEdit, disabled: bool, t: &Theme) -> El {
     let field = text_input(edit, type_::MONO)
+        .align_y(Align::Center)
         .key(key)
         .label(label.to_owned())
         .single_line()
@@ -491,8 +500,7 @@ pub(super) fn disclosure(
     let mut section = col()
         .key(format!("{key}-section"))
         .w_full()
-        .border_sides([1.0, 0.0, 0.0, 0.0], t.line_subtle)
-        .padding(0.0)
+        .py(2.0)
         .child(header);
     if open {
         section = section.child(col().w_full().pt(4.0).pb(12.0).child(content));
@@ -534,12 +542,7 @@ fn pair(t: &Theme, label: &str, value: &str) -> El {
 }
 
 fn kind_label(candidate: &ScanCandidate) -> &'static str {
-    match candidate.kind {
-        crate::discovery::executable::ExecutableKind::WindowsPe => "Windows executable",
-        crate::discovery::executable::ExecutableKind::LinuxElf => "Linux executable",
-        crate::discovery::executable::ExecutableKind::AppImage => "AppImage",
-        crate::discovery::executable::ExecutableKind::Script => "Script",
-    }
+    candidate.kind.label()
 }
 
 fn confidence_label(confidence: Confidence) -> &'static str {

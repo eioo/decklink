@@ -3,6 +3,7 @@ use rune::{Color, El, LiveRegion, row, text};
 use crate::app::{AppState, settings as settings_state};
 use crate::ui::catalog_format;
 use crate::ui::components::{Variant, button_compact, status_dot};
+use crate::ui::relative_time;
 use crate::ui::theme::{Theme, type_};
 
 pub(super) fn rail(s: &AppState, t: &Theme) -> El {
@@ -110,15 +111,25 @@ fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
             detail: None,
         }
     } else if let Some(scan) = &s.scan {
+        let progress = &scan.progress;
         BaseStatus {
             color: t.accent,
             message: "Scanning".to_owned(),
-            detail: Some(format!(
-                "{} folders · {} files · {} candidates",
-                scan.progress.directories_visited,
-                scan.progress.files_inspected,
-                scan.progress.candidates_found
-            )),
+            detail: Some(
+                if progress.directories_visited == 0
+                    && progress.files_inspected == 0
+                    && progress.candidates_found == 0
+                {
+                    "Reading approved folders…".to_owned()
+                } else {
+                    format!(
+                        "{} folders · {} files · {} candidates",
+                        progress.directories_visited,
+                        progress.files_inspected,
+                        progress.candidates_found
+                    )
+                },
+            ),
         }
     } else if let Some(notice) = &s.scan_notice {
         BaseStatus {
@@ -132,7 +143,7 @@ fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
             message: library
                 .scanned_at
                 .as_deref()
-                .map(|scanned| format!("Last scan {scanned}"))
+                .map(|scanned| format!("Last scan {}", relative_time::describe_or_raw(scanned)))
                 .unwrap_or_else(|| "Ready".to_owned()),
             detail: None,
         }

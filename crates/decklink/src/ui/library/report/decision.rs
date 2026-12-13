@@ -1,4 +1,4 @@
-use rune::{Cursor, El, TextEdit, col, el, icon, row, text, text_input};
+use rune::{Align, Cursor, El, TextEdit, col, el, icon, row, text, text_input};
 
 use crate::app::AppState;
 use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
@@ -351,6 +351,7 @@ fn input_field(
         )
         .child(
             text_input(value, type_::BODY)
+                .align_y(Align::Center)
                 .key(key)
                 .label(label)
                 .single_line()

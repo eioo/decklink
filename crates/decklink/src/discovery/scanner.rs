@@ -102,7 +102,7 @@ where
 {
     let started = Instant::now();
     let mut progress = ScanProgress::default();
-    let mut last_report = Instant::now();
+    let mut last_report = started.checked_sub(PROGRESS_INTERVAL).unwrap_or(started);
     let mut warnings = WarningBuffer::default();
     let mut drafts: Vec<CandidateDraft> = Vec::new();
     let mut seen = HashSet::new();
@@ -130,6 +130,7 @@ where
             }
 
             progress.directories_visited = progress.directories_visited.saturating_add(1);
+            maybe_report(&mut progress, started, &mut last_report, &mut report);
             let relative_directory = directory.strip_prefix(&root_path).unwrap_or(&directory);
             let relative_directory_text = relative_directory.to_str().unwrap_or("");
 

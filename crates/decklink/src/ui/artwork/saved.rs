@@ -1,4 +1,4 @@
-use rune::{Color, Cursor, El, ScrollSpec, SurfaceFit, col, el, icon, row, text};
+use rune::{Color, Cursor, El, ImageFilter, ScrollSpec, SurfaceFit, col, el, icon, row, text};
 
 use crate::app::AppState;
 use crate::app::artwork_ui::provider_label;
@@ -179,11 +179,18 @@ fn preview(
     );
     if let Some(asset) = asset {
         if let Some(image) = s.artwork_ui.images.get(&asset.url) {
-            frame = frame.child(
-                el().w_full()
-                    .h_full()
-                    .pixels_fit(image.pixels(), SurfaceFit::Fit),
-            );
+            let mut preview = el()
+                .w_full()
+                .h_full()
+                .pixels_fit(image.pixels(), SurfaceFit::Fit);
+            let (source_width, source_height) = image.pixels().size();
+            if category == ArtworkCategory::Icon
+                && (source_width as f32) < width
+                && (source_height as f32) < height
+            {
+                preview = preview.image_filter(ImageFilter::Nearest);
+            }
+            frame = frame.child(preview);
         } else {
             frame = frame.child(unavailable(s, t, false));
         }

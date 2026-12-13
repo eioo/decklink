@@ -7,9 +7,9 @@ use crate::discovery::executable::ExecutableKind;
 use crate::steam::identity::{executable_key, title_key};
 use crate::steam::offline_import::SkipReason;
 use crate::ui::components::status_dot;
-use crate::ui::cover_tone;
-use crate::ui::icons::IMAGE;
+use crate::ui::icons::GAMEPAD;
 use crate::ui::theme::{RADIUS, Theme, type_};
+use crate::ui::{cover_gradient, cover_tone};
 
 pub(super) fn review_row(
     s: &AppState,
@@ -18,12 +18,14 @@ pub(super) fn review_row(
     candidate: &ScanCandidate,
 ) -> El {
     let tone = cover_tone(&candidate.title, t);
+    let (gradient_top, gradient_bottom) = cover_gradient(tone, t);
     let mut cover = el()
         .size(40.0, 60.0)
         .radius(RADIUS)
         .clip_rounded(RADIUS)
         .border(1.0, t.line)
-        .fill(tone);
+        .fill(tone)
+        .gradient(gradient_top, gradient_bottom);
     if let Some(image) = s.artwork_for(&candidate.id) {
         cover = cover.child(
             el().w_full()
@@ -31,7 +33,7 @@ pub(super) fn review_row(
                 .pixels_fit(image.pixels(), SurfaceFit::Fill),
         );
     } else {
-        cover = cover.child(icon(&IMAGE, 16.0).color(t.fg_faint));
+        cover = cover.child(icon(&GAMEPAD, 16.0).color(t.fg_faint));
         cover = cover.center();
     }
     let (state_color, state) = review_state(import, candidate, t);

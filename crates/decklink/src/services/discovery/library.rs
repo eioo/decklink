@@ -165,12 +165,13 @@ pub fn update_candidate(
         .find(|candidate| candidate.id == edit.id)
         .ok_or_else(|| "The candidate is no longer in the library.".to_owned())?;
 
+    let installation_id = current.installation_id.clone();
     let mut overrides = overrides;
     upsert_candidate_override(
         &mut overrides,
         CandidateOverride {
-            id: edit.id,
-            title,
+            id: edit.id.clone(),
+            title: title.clone(),
             executable: executable.executable,
             working_directory,
             launch_options,
@@ -180,6 +181,60 @@ pub fn update_candidate(
         },
     );
     save_overrides(&app, &overrides)?;
+
+    // A candidate's display name is the installation's display name in the
+    // library and inspector. Keep the installation decision in step so a
+    // rename does not fall back to the old folder-derived title.
+    if installation_id != "manual" {
+        let mut decisions = load_installation_decisions(&app)?;
+        let existing = decisions
+            .iter()
+            .find(|decision| decision.id == installation_id)
+            .cloned();
+        let installation = latest.as_ref().and_then(|snapshot| {
+            snapshot
+                .installations
+                .iter()
+                .find(|installation| installation.id == installation_id)
+        });
+        if installation.is_some() || existing.is_some() {
+            let mut preferred_target = existing
+                .as_ref()
+                .and_then(|decision| decision.preferred_target.clone());
+            if let Some(target) = preferred_target.as_mut()
+                && target.id == edit.id
+            {
+                target.title = Some(title.clone());
+            }
+            apply_installation_edit(
+                InstallationEditRequest {
+                    id: installation_id,
+                    title: Some(title),
+                    preferred_target,
+                    alternative_target_ids: existing
+                        .as_ref()
+                        .map(|decision| decision.alternative_target_ids.clone())
+                        .unwrap_or_default(),
+                    ignored_target_ids: existing
+                        .as_ref()
+                        .map(|decision| decision.ignored_target_ids.clone())
+                        .unwrap_or_default(),
+                    app_id: existing.as_ref().and_then(|decision| decision.app_id),
+                    sgdb_game_id: existing.as_ref().and_then(|decision| decision.sgdb_game_id),
+                    sgdb_name: existing
+                        .as_ref()
+                        .and_then(|decision| decision.sgdb_name.clone()),
+                    confirmed: existing.as_ref().is_some_and(|decision| decision.confirmed),
+                },
+                InstallationEditContext {
+                    installation,
+                    existing_decision: existing.as_ref(),
+                },
+                &mut decisions,
+            )?;
+            save_installation_decisions(&app, &decisions)?;
+        }
+    }
 
     build_library(&app, &state)
 }
@@ -415,3 +470,6 @@ fn latest_memory_snapshot(state: &DiscoveryState) -> Result<Option<DiscoverySnap
         .max_by_key(|(sequence, _)| *sequence)
         .map(|(_, snapshot)| snapshot.clone()))
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,4 +1,4 @@
-use rune::{El, col, icon, row, text, text_input};
+use rune::{Align, El, col, icon, row, text, text_input};
 
 use crate::app::{AppState, settings as settings_state};
 use crate::artwork::model::OfficialArtworkSource;
@@ -216,6 +216,7 @@ fn key_editor(s: &AppState, t: &Theme, busy: bool) -> El {
         save = save.on_press(|s: &mut AppState| settings_state::save_artwork_key(s));
     }
     let field = text_input(&s.settings.artwork_key, type_::BODY)
+        .align_y(Align::Center)
         .key("settings-artwork-key")
         .label("SteamGridDB API key")
         .single_line()

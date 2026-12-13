@@ -752,6 +752,9 @@ pub fn run() {
 
     let app = App::new(spec)
         .titlebar(Titlebar::new(56.0).controls(false).own_frame(true))
+        .on_popup_menu(|s: &mut AppState, request, _tx| {
+            s.popup_menu = Some(request);
+        })
         .window_options(
             WindowOptions::default()
                 .transparent(true)
@@ -767,7 +770,11 @@ pub fn run() {
             if event.key != Key::Escape {
                 return false;
             }
-            if s.bulk_artwork.open {
+            if s.popup_menu.is_some() {
+                s.popup_menu = None;
+                tx.resolve_popup_menu(None);
+                true
+            } else if s.bulk_artwork.open {
                 s.close_bulk_artwork(tx);
                 true
             } else if s.batch.open {

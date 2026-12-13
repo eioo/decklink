@@ -9,11 +9,11 @@ mod sample;
 pub(crate) mod settings;
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-use rune::{Cx, El, Latest, TextEdit, col, row};
+use rune::{Cx, El, Latest, PopupMenuRequest, TextEdit, col, row};
 
 use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
@@ -33,7 +33,7 @@ use crate::services::discovery::scan::{ScanJobState, ScanJobView};
 use crate::steam::live::models::SteamLiveStatus;
 use crate::storage::scan_roots::ScanRoot;
 use crate::ui;
-use crate::ui::theme::Theme;
+use crate::ui::theme::{HEADER, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
@@ -47,6 +47,7 @@ struct CachedGroups {
     query: String,
     filter: LibraryFilter,
     sort: LibrarySort,
+    missing_artwork: bool,
     groups: Rc<Vec<LibraryGroup>>,
 }
 
@@ -74,8 +75,12 @@ pub struct AppState {
     library_revision: u64,
     groups_cache: RefCell<Option<CachedGroups>>,
     pub artwork: HashMap<String, rune::Image>,
+    pub artwork_urls: HashMap<String, String>,
+    artwork_queue: VecDeque<(String, String)>,
+    artwork_queued: HashSet<String>,
     image_cache: Option<rune::ImageCache>,
     artwork_load: Latest<ArtworkBatch>,
+    cover_load: Latest<ArtworkBatch>,
     pub view: LibraryViewPreferences,
     pub selection_mode: bool,
     pub selected: HashSet<String>,
@@ -89,6 +94,7 @@ pub struct AppState {
     pub scan_notice: Option<String>,
     pub scan_error: Option<String>,
     pub skip_link_visible: bool,
+    pub popup_menu: Option<PopupMenuRequest>,
     last_scan_poll: f64,
     last_steam_poll: f64,
     scan_started: bool,
@@ -123,8 +129,12 @@ impl Default for AppState {
             library_revision: 0,
             groups_cache: RefCell::new(None),
             artwork: HashMap::new(),
+            artwork_urls: HashMap::new(),
+            artwork_queue: VecDeque::new(),
+            artwork_queued: HashSet::new(),
             image_cache: None,
             artwork_load: Latest::default(),
+            cover_load: Latest::default(),
             view,
             selection_mode: false,
             selected: HashSet::new(),
@@ -138,6 +148,7 @@ impl Default for AppState {
             scan_notice: None,
             scan_error: None,
             skip_link_visible: false,
+            popup_menu: None,
             last_scan_poll: 0.0,
             last_steam_poll: 0.0,
             scan_started: false,
@@ -151,6 +162,7 @@ impl AppState {
         self.roots_load.set_waker(waker.clone());
         self.steam_load.set_waker(waker.clone());
         self.artwork_load.set_waker(waker.clone());
+        self.cover_load.set_waker(waker.clone());
         self.inspector.set_waker(waker.clone());
         self.artwork_ui.set_waker(waker.clone());
         self.bulk_artwork.set_waker(waker.clone());
@@ -174,11 +186,9 @@ impl AppState {
             .request(ctx.clone(), |ctx| ctx.steam_live_status());
         settings::bootstrap_catalog(self);
         match ctx.saved_artwork_urls() {
-            Ok(urls) if !urls.is_empty() => {
-                self.artwork_load
-                    .request((ctx, urls), |(ctx, urls)| ctx.fetch_artwork(urls));
+            Ok(urls) => {
+                self.artwork_urls = urls.into_iter().collect();
             }
-            Ok(_) => {}
             Err(error) => self.library_error = Some(error),
         }
     }
@@ -246,16 +256,33 @@ impl AppState {
                     if self.artwork.len() >= 256 {
                         self.artwork.clear();
                     }
-                    let image = cache.load_scaled(bytes, 320.0, 2.0);
+                    let image = cache.load_scaled(bytes, 240.0, 2.0);
                     self.artwork.insert(candidate_id, image);
                 }
             }
             changed = true;
         }
 
+        if let Some(results) = self.cover_load.take() {
+            for (candidate_id, result) in results {
+                self.artwork_queued.remove(&candidate_id);
+                let Ok(bytes) = result else { continue };
+                let Some(cache) = &self.image_cache else {
+                    continue;
+                };
+                if self.artwork.len() >= 256 {
+                    self.artwork.clear();
+                }
+                let image = cache.load_scaled(bytes, 240.0, 2.0);
+                self.artwork.insert(candidate_id, image);
+            }
+            changed = true;
+            self.start_cover_load();
+        }
+
         changed |= settings::poll(self, now);
         self.maybe_start_scan();
-        if self.scan.is_some() && now - self.last_scan_poll >= 0.5 {
+        if self.scan.is_some() && now - self.last_scan_poll >= 0.25 {
             self.last_scan_poll = now;
             changed |= self.poll_scan();
         }
@@ -382,6 +409,45 @@ impl AppState {
         settings::open(self);
     }
 
+    pub fn request_artwork(&mut self, candidate_id: &str) {
+        if self.artwork.contains_key(candidate_id) || self.artwork_queued.contains(candidate_id) {
+            return;
+        }
+        let Some(url) = self.artwork_urls.get(candidate_id).cloned() else {
+            return;
+        };
+        self.artwork_queued.insert(candidate_id.to_owned());
+        self.artwork_queue.push_back((candidate_id.to_owned(), url));
+        self.start_cover_load();
+    }
+
+    fn start_cover_load(&mut self) {
+        if self.cover_load.is_pending() {
+            return;
+        }
+        let Some(context) = self.context.clone() else {
+            return;
+        };
+        let mut batch = Vec::new();
+        while batch.len() < 4 {
+            let Some((candidate_id, url)) = self.artwork_queue.pop_front() else {
+                break;
+            };
+            if self.artwork.contains_key(&candidate_id) {
+                self.artwork_queued.remove(&candidate_id);
+                continue;
+            }
+            batch.push((candidate_id, url));
+        }
+        if batch.is_empty() {
+            return;
+        }
+        self.cover_load
+            .request((context, batch), |(context, batch)| {
+                context.fetch_artwork(batch)
+            });
+    }
+
     pub fn artwork_for(&self, candidate_id: &str) -> Option<&rune::Image> {
         self.artwork.get(candidate_id)
     }
@@ -401,6 +467,7 @@ impl AppState {
             candidate.status = crate::discovery::candidate::CandidateStatus::InSteam;
             self.library_revision = self.library_revision.wrapping_add(1);
             *self.groups_cache.borrow_mut() = None;
+            self.reset_unavailable_filter();
         }
     }
 
@@ -409,6 +476,7 @@ impl AppState {
             return Rc::new(Vec::new());
         };
         let query = self.query.text.clone();
+        let missing_artwork = self.view.missing_artwork;
         {
             let cache = self.groups_cache.borrow();
             if let Some(cached) = cache.as_ref()
@@ -416,19 +484,47 @@ impl AppState {
                 && cached.query == query
                 && cached.filter == self.view.filter
                 && cached.sort == self.view.sort
+                && cached.missing_artwork == missing_artwork
             {
                 return Rc::clone(&cached.groups);
             }
         }
-        let groups = Rc::new(library_view::groups(library, self.view, &query));
+        let mut groups = library_view::groups(library, self.view, &query);
+        if missing_artwork {
+            groups.retain(|group| !self.artwork_ui.has_artwork(&group.target.id));
+        }
+        let groups = Rc::new(groups);
         *self.groups_cache.borrow_mut() = Some(CachedGroups {
             revision: self.library_revision,
             query,
             filter: self.view.filter,
             sort: self.view.sort,
+            missing_artwork,
             groups: Rc::clone(&groups),
         });
         groups
+    }
+
+    pub fn has_status_group(&self, status: crate::discovery::candidate::CandidateStatus) -> bool {
+        let Some(library) = &self.library else {
+            return false;
+        };
+        let preferences = LibraryViewPreferences {
+            filter: LibraryFilter::All,
+            ..self.view
+        };
+        library_view::groups(library, preferences, "")
+            .iter()
+            .any(|group| group.target.status == status)
+    }
+
+    fn reset_unavailable_filter(&mut self) {
+        if self.view.filter == LibraryFilter::Conflict
+            && !self.has_status_group(crate::discovery::candidate::CandidateStatus::Conflict)
+        {
+            self.view.filter = LibraryFilter::All;
+            self.save_view();
+        }
     }
 
     pub fn total_group_count(&self) -> usize {
@@ -457,6 +553,7 @@ impl AppState {
         self.library = Some(library);
         self.library_revision = self.library_revision.wrapping_add(1);
         *self.groups_cache.borrow_mut() = None;
+        self.reset_unavailable_filter();
         if self.report.open
             && let Some(library) = &self.library
         {
@@ -469,6 +566,16 @@ impl AppState {
             self.view.filter = filter;
             self.save_view();
         }
+    }
+
+    pub fn toggle_missing_artwork(&mut self) {
+        self.view.missing_artwork = !self.view.missing_artwork;
+        *self.groups_cache.borrow_mut() = None;
+        self.save_view();
+    }
+
+    pub fn missing_artwork(&self) -> bool {
+        self.view.missing_artwork
     }
 
     pub fn cycle_sort(&mut self) {
@@ -638,6 +745,13 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     if s.screen == Screen::Library
         && let Some(group) = s.inspected_group()
     {
+        root = root.child(
+            rune::el()
+                .key("inspector-scrim")
+                .pin(Some(0.0), Some(HEADER), Some(0.0), Some(0.0))
+                .fill(rune::Color::BLACK.alpha(0.45))
+                .on_press(|s: &mut AppState| s.request_close_inspector()),
+        );
         root = root.child(ui::inspector::view(
             s,
             &t,
@@ -657,6 +771,9 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     }
     if let Some(dialog) = ui::artwork::bulk_dialog(s, &t, height) {
         root = root.child(dialog);
+    }
+    for layer in ui::popup_menu::layers(s, &t, width, height) {
+        root = root.child(layer);
     }
     root
 }
@@ -1479,12 +1596,7 @@ mod tests {
             s.scan = Some(ScanJobView {
                 job_id: "scan-1".to_owned(),
                 state: ScanJobState::Running,
-                progress: crate::discovery::scanner::ScanProgress {
-                    directories_visited: 2,
-                    files_inspected: 10,
-                    candidates_found: 3,
-                    ..Default::default()
-                },
+                progress: crate::discovery::scanner::ScanProgress::default(),
                 snapshot: None,
                 error: None,
             });
@@ -1495,6 +1607,22 @@ mod tests {
             text(&runtime, "library-status-message").as_deref(),
             Some("Scanning")
         );
+        assert_eq!(
+            text(&runtime, "library-status-progress").as_deref(),
+            Some("Reading approved folders…")
+        );
+
+        runtime.update(|s: &mut AppState, _| {
+            if let Some(scan) = s.scan.as_mut() {
+                scan.progress = crate::discovery::scanner::ScanProgress {
+                    directories_visited: 2,
+                    files_inspected: 10,
+                    candidates_found: 3,
+                    ..Default::default()
+                };
+            }
+        });
+        runtime.frame(2.0);
         assert_eq!(
             text(&runtime, "library-status-progress").as_deref(),
             Some("2 folders · 10 files · 3 candidates")
@@ -1972,6 +2100,216 @@ mod tests {
     }
 
     #[test]
+    fn list_and_inspector_show_the_executable_kind_instead_of_repeating_the_title() {
+        let mut state = sample_state();
+        state.view.view = crate::app::library_view::LibraryView::List;
+        let group = state.groups()[0].clone();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let kind = runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some(&format!("game-row-kind-{}", group.id)))
+            .and_then(|element| element.text);
+        assert_eq!(kind.as_deref(), Some("Windows executable"));
+
+        runtime.update(|s: &mut AppState, _| s.open_inspector(&group.target.id));
+        runtime.frame(1.0);
+        let kind = runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some("inspector-kind"))
+            .and_then(|element| element.text);
+        assert_eq!(kind.as_deref(), Some("Windows executable"));
+    }
+
+    #[test]
+    fn a_renamed_new_game_can_be_saved_and_imported_in_one_action() {
+        let mut state = sample_state();
+        let celeste = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| {
+                candidate.title == "Celeste"
+                    && candidate.recommended
+                    && candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
+            })
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&celeste);
+        state.inspector.draft.title = TextEdit::new("Celeste Prime");
+
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let primary = runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some("inspector-primary"))
+            .expect("primary action");
+        assert_eq!(primary.label.as_deref(), Some("Save and import to Steam"));
+        assert!(!primary.disabled);
+    }
+
+    #[test]
+    fn conflict_filter_hides_and_resets_when_no_game_conflicts() {
+        let mut state = sample_state();
+        state.set_filter(LibraryFilter::Conflict);
+        let mut library = sample_library();
+        for candidate in &mut library.candidates {
+            if candidate.status == crate::discovery::candidate::CandidateStatus::Conflict {
+                candidate.status = crate::discovery::candidate::CandidateStatus::InSteam;
+            }
+        }
+        state.set_library(library);
+        assert_eq!(state.filter(), LibraryFilter::All);
+
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("filter-conflict").is_none());
+
+        let state = sample_state();
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("filter-conflict").is_some());
+    }
+
+    #[test]
+    fn missing_artwork_filters_groups_and_recomputes_after_a_save() {
+        let mut state = sample_state();
+        let celeste = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.toggle_missing_artwork();
+        assert!(
+            state
+                .groups()
+                .iter()
+                .any(|group| group.target.id == celeste)
+        );
+
+        state.set_artwork_selected(vec![sample_candidate_artwork(&celeste, "Celeste")]);
+        assert!(
+            state
+                .groups()
+                .iter()
+                .all(|group| group.target.id != celeste)
+        );
+
+        state.toggle_missing_artwork();
+        assert!(
+            state
+                .groups()
+                .iter()
+                .any(|group| group.target.id == celeste)
+        );
+
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("missing-artwork").is_some());
+        runtime.click("missing-artwork");
+        runtime.frame(1.0);
+        runtime.update(|s: &mut AppState, _| assert!(s.missing_artwork()));
+    }
+
+    #[test]
+    fn inspector_footer_stacks_copy_above_its_actions() {
+        let mut state = sample_state();
+        let celeste = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&celeste);
+        state.inspector.draft.title = TextEdit::new("Celeste Prime");
+
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let copy = runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some("inspector-footer-copy"))
+            .expect("footer copy");
+        assert_eq!(
+            copy.text.as_deref(),
+            Some("Changes are saved in DeckLink, not Steam.")
+        );
+        let line = copy.text_style.as_ref().expect("text style").line_height;
+        assert!(
+            copy.text_size.expect("text size")[1] <= line * 1.5,
+            "footer copy must not wrap into a narrow column"
+        );
+        let save = runtime.find("inspector-save").expect("save action");
+        assert!(
+            save.1 >= copy.rect[1] + copy.rect[3],
+            "actions must sit below the footer copy"
+        );
+    }
+
+    #[test]
     fn library_scene_renders_groups_and_selection_footer() {
         let mut state = sample_state();
         state.selection_mode = true;
@@ -1987,6 +2325,19 @@ mod tests {
         runtime.frame(0.0);
         assert!(runtime.find("/home/player/Library/celeste").is_some());
         assert!(runtime.find("selection-footer").is_some());
+        let footer = runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some("selection-footer"))
+            .expect("selection footer")
+            .rect;
+        assert_eq!(footer[0], 56.0, "footer starts at the content edge");
+        assert_eq!(footer[2], 1224.0, "footer spans the content width");
+        assert_eq!(
+            footer[1] + footer[3],
+            800.0,
+            "footer sits at the bottom shell edge"
+        );
     }
 }
 
@@ -2034,6 +2385,71 @@ mod inspector_tests {
     }
 
     #[test]
+    fn compatibility_menu_opens_and_picks_a_tool_in_window() {
+        if rune::popup_menu_supported() {
+            return;
+        }
+        let mut state = AppState {
+            context: None,
+            library: Some(sample_library()),
+            roots: Some(sample_roots()),
+            library_loading: false,
+            view: Default::default(),
+            ..AppState::default()
+        };
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        state.inspector.tools = Some(sample_compatibility_tools());
+        state.inspector.launch_open = true;
+
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.set_on_popup_menu(Some(|s: &mut AppState, request, _| {
+            s.popup_menu = Some(request);
+        }));
+        runtime.frame(0.0);
+        runtime.update(|_, tx| tx.scroll_to_instant("inspector-body", 0.0, 900.0));
+        runtime.frame(1.0);
+        runtime.click("inspector-compatibility-select");
+        runtime.frame(2.0);
+        assert!(runtime.find("popup-menu").is_some());
+        assert!(runtime.find("popup-menu-item-proton_9").is_some());
+
+        runtime.click("popup-menu-item-proton_9");
+        runtime.frame(3.0);
+        runtime.update(|s: &mut AppState, _| {
+            assert_eq!(s.inspector.draft.compatibility_tool, "proton_9");
+        });
+
+        runtime.click("inspector-compatibility-select");
+        runtime.frame(4.0);
+        runtime.click(&format!(
+            "popup-menu-item-{}",
+            crate::app::inspector::STEAM_DEFAULT_TOOL
+        ));
+        runtime.frame(5.0);
+        runtime.update(|s: &mut AppState, _| {
+            assert_eq!(s.inspector.draft.compatibility_tool, "");
+        });
+    }
+
+    #[test]
     fn inspector_exposes_launch_target_settings_and_discard_prompt() {
         let mut state = AppState {
             context: None,
@@ -2066,6 +2482,7 @@ mod inspector_tests {
             },
         );
         runtime.frame(0.0);
+        assert!(runtime.find("inspector-scrim").is_some());
         assert!(runtime.find("inspector-target-select").is_some());
         assert!(runtime.find("inspector-launch-settings").is_some());
         assert!(runtime.find("inspector-detection").is_some());
@@ -2095,6 +2512,45 @@ mod inspector_tests {
         runtime.click("inspector-discard-close");
         runtime.frame(6.0);
         assert!(runtime.find("inspector").is_none());
+        assert!(runtime.find("inspector-scrim").is_none());
+    }
+
+    #[test]
+    fn inspector_scrim_closes_a_clean_drawer() {
+        let mut state = AppState {
+            context: None,
+            library: Some(sample_library()),
+            roots: Some(sample_roots()),
+            library_loading: false,
+            view: Default::default(),
+            ..AppState::default()
+        };
+        let id = state
+            .library
+            .as_ref()
+            .unwrap()
+            .candidates
+            .iter()
+            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+            .unwrap()
+            .id
+            .clone();
+        state.open_inspector(&id);
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        assert!(runtime.find("inspector-scrim").is_some());
+        runtime.click("inspector-scrim");
+        runtime.frame(1.0);
+        assert!(runtime.find("inspector").is_none());
+        assert!(runtime.find("inspector-scrim").is_none());
     }
 
     #[test]

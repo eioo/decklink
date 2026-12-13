@@ -1,5 +1,6 @@
 //! Installation-level merge of scan results and persisted user decisions.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use crate::storage::candidate_overrides::CandidateOverride;
@@ -138,6 +139,32 @@ pub fn merge_library(
             .filter(|candidate| candidate.installation_id == installation_id)
             .map(|candidate| candidate.id.clone())
             .collect();
+    }
+
+    // A candidate-only rename from an older build is still the user's latest
+    // intent. When no installation title was set explicitly, promote the
+    // recommended target's edited title so the card, inspector and display
+    // name agree, and keep the repair stable across rebuilds until saved.
+    let explicitly_titled: HashSet<&str> = installation_overrides
+        .iter()
+        .filter(|decision| decision.title.is_some())
+        .map(|decision| decision.id.as_str())
+        .collect();
+    for installation in &mut installations {
+        if explicitly_titled.contains(installation.id.as_str()) {
+            continue;
+        }
+        let Some(target) = candidates.iter().find(|candidate| {
+            candidate.installation_id == installation.id
+                && candidate.recommended
+                && !candidate.auxiliary
+                && !candidate.ignored
+        }) else {
+            continue;
+        };
+        if target.title != installation.title {
+            installation.title = target.title.clone();
+        }
     }
 
     candidates.sort_by(|left, right| {
@@ -381,6 +408,28 @@ mod tests {
                 .title,
             "Edited Other"
         );
+    }
+
+    #[test]
+    fn a_candidate_only_rename_is_promoted_when_no_installation_title_was_set() {
+        let scan = vec![scanned("/games/Aster/Aster.exe")];
+        let installations = vec![installation()];
+        let edits = vec![edited_candidate(
+            "/games/Aster/Aster.exe",
+            "/games/Aster/Aster.exe",
+            "Edited Aster",
+        )];
+
+        let (_, installations) = merge_library(&scan, &installations, &edits, &[]);
+        assert_eq!(installations[0].title, "Edited Aster");
+
+        let (_, installations) = merge_library(
+            &scan,
+            &installations,
+            &edits,
+            &[titled_installation("Explicit Aster")],
+        );
+        assert_eq!(installations[0].title, "Explicit Aster");
     }
 
     #[test]

@@ -3,6 +3,8 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use sha2::{Digest, Sha256};
+
 use crate::artwork::model::{
     ArtworkAsset, ArtworkCategory, ArtworkGame, ArtworkPreferences, CandidateArtwork,
     OfficialArtworkSource,
@@ -457,11 +459,23 @@ impl AppContext {
 
         const MAX_BYTES: usize = 8 * 1024 * 1024;
         let client = self.http.clone();
+        let cache_dir = self.paths.cache.join("cover-cache");
         self.runtime.block_on(async move {
             futures_util::stream::iter(urls.into_iter().map(|(candidate_id, url)| {
                 let client = client.clone();
+                let cache_dir = cache_dir.clone();
                 async move {
+                    let cache_path = {
+                        let mut hasher = Sha256::new();
+                        hasher.update(url.as_bytes());
+                        cache_dir.join(hex::encode(hasher.finalize()))
+                    };
                     let result = async {
+                        if let Ok(bytes) = std::fs::read(&cache_path)
+                            && !bytes.is_empty()
+                        {
+                            return Ok(bytes);
+                        }
                         let response = client
                             .get(&url)
                             .send()
@@ -492,6 +506,7 @@ impl AppContext {
                         if bytes.is_empty() {
                             return Err("Artwork image was empty.".to_owned());
                         }
+                        let _ = crate::storage::atomic::write_atomic(&cache_path, &bytes);
                         Ok(bytes)
                     }
                     .await;
@@ -588,6 +603,36 @@ mod tests {
             cache: temp.path().join("cache"),
         };
         (temp, Arc::new(AppContext::new(paths).expect("context")))
+    }
+
+    #[test]
+    fn artwork_bytes_are_reused_from_the_local_cover_cache() {
+        let runtime = tokio::runtime::Runtime::new().expect("mock runtime");
+        let server = runtime.block_on(MockServer::start());
+        runtime.block_on(
+            Mock::given(method("GET"))
+                .and(path("/cached.png"))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![9, 8, 7]))
+                .mount(&server),
+        );
+
+        let (_temp, context) = context();
+        let request = vec![("cached".to_owned(), format!("{}/cached.png", server.uri()))];
+        let first = context.fetch_artwork(request.clone());
+        assert_eq!(first[0].1.as_ref().unwrap(), &[9, 8, 7]);
+        let requests = runtime
+            .block_on(server.received_requests())
+            .expect("received requests")
+            .len();
+        assert_eq!(requests, 1);
+
+        let second = context.fetch_artwork(request);
+        assert_eq!(second[0].1.as_ref().unwrap(), &[9, 8, 7]);
+        let requests = runtime
+            .block_on(server.received_requests())
+            .expect("received requests")
+            .len();
+        assert_eq!(requests, 1, "second load must use the local cover cache");
     }
 
     #[test]

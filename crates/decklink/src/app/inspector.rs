@@ -23,9 +23,9 @@ pub struct InspectorDraft {
 }
 
 impl InspectorDraft {
-    fn from_candidate(candidate: &ScanCandidate) -> Self {
+    fn from_candidate(candidate: &ScanCandidate, title: &str) -> Self {
         Self {
-            title: TextEdit::new(candidate.title.clone()),
+            title: TextEdit::new(title.to_owned()),
             executable: TextEdit::new(candidate.executable.clone()),
             working_directory: TextEdit::new(candidate.working_directory.clone()),
             launch_options: TextEdit::new(candidate.launch_options.clone()),
@@ -153,6 +153,7 @@ impl AppState {
         self.inspector.open(candidate_id);
         self.reset_artwork_feedback();
         self.reset_inspector_draft();
+        self.request_artwork(candidate_id);
     }
 
     /// Force-closes the inspector, discarding any draft. Used by scenes and after
@@ -193,7 +194,7 @@ impl AppState {
         };
         let draft = &self.inspector.draft;
         let target = &group.target;
-        draft.title.text.trim() != target.title.trim()
+        draft.title.text.trim() != group.title.trim()
             || draft.executable.text.trim() != target.executable.trim()
             || draft.working_directory.text.trim() != target.working_directory.trim()
             || draft.launch_options.text.trim() != target.launch_options.trim()
@@ -264,7 +265,12 @@ impl AppState {
             return;
         }
         if self.inspector_dirty() {
-            if group.target.status == crate::discovery::candidate::CandidateStatus::InSteam {
+            let can_save_first = matches!(
+                group.target.status,
+                crate::discovery::candidate::CandidateStatus::Discovered
+                    | crate::discovery::candidate::CandidateStatus::InSteam
+            );
+            if can_save_first {
                 self.inspector.import_after_save = true;
                 self.save_inspector();
                 if !self.inspector.saving {
@@ -282,7 +288,9 @@ impl AppState {
             self.inspector.draft = InspectorDraft::default();
             return;
         };
-        self.inspector.draft = InspectorDraft::from_candidate(&group.target);
+        // The display name belongs to the installation, matching the library
+        // card and the inspector title even when one target has its own title.
+        self.inspector.draft = InspectorDraft::from_candidate(&group.target, &group.title);
         let windows = group.target.kind == crate::discovery::executable::ExecutableKind::WindowsPe;
         self.inspector.ensure_tools(self.context.as_ref(), windows);
     }
@@ -410,15 +418,24 @@ impl AppState {
         let current = self.inspector.draft.compatibility_tool.clone();
         let tools = self.inspector.tools.clone().unwrap_or_default();
         let choices = compatibility_choices(&tools, &current);
+        let selected = if current.is_empty() {
+            STEAM_DEFAULT_TOOL.to_owned()
+        } else {
+            current
+        };
         self.inspector.compatibility_menu_open = true;
-        let menu = PopupMenu::picker(choices, &current);
+        let menu = PopupMenu::picker(choices, &selected);
         tx.popup_menu(
             menu,
             "inspector-compatibility-select",
             |s: &mut AppState, picked, _| {
                 s.inspector.compatibility_menu_open = false;
                 if let Some(tool_id) = picked {
-                    s.inspector.draft.compatibility_tool = tool_id.to_owned();
+                    s.inspector.draft.compatibility_tool = if tool_id == STEAM_DEFAULT_TOOL {
+                        String::new()
+                    } else {
+                        tool_id.to_owned()
+                    };
                 }
             },
         );
@@ -567,8 +584,10 @@ fn installation_edit(
     }
 }
 
+pub const STEAM_DEFAULT_TOOL: &str = "__decklink_steam_default";
+
 pub fn compatibility_choices(tools: &[CompatibilityTool], saved: &str) -> Vec<(String, String)> {
-    let mut choices = vec![(String::new(), "Steam default".to_owned())];
+    let mut choices = vec![(STEAM_DEFAULT_TOOL.to_owned(), "Steam default".to_owned())];
     if !saved.is_empty() && !tools.iter().any(|tool| tool.id == saved) {
         choices.push((saved.to_owned(), format!("Saved ({saved})")));
     }

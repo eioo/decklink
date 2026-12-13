@@ -1,4 +1,4 @@
-use rune::{Color, Cursor, El, el, icon, row, text, text_input};
+use rune::{Align, Color, Cursor, El, el, icon, row, text, text_input};
 
 use crate::app::AppState;
 use crate::app::library_view::{LibraryFilter, LibraryView};
@@ -22,6 +22,7 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
         .child(icon(&SEARCH, 16.0).color(t.fg_faint))
         .child(
             text_input(&s.query, type_::BODY)
+                .align_y(Align::Center)
                 .key("library-search")
                 .label("Search games")
                 .grow(1.0)
@@ -29,29 +30,43 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
                 .on_edit(|s: &mut AppState| &mut s.query),
         );
 
-    let mut bar = row()
-        .key("library-toolbar")
-        .w_full()
+    let filters = LibraryFilter::ALL.into_iter().filter(|filter| {
+        *filter != LibraryFilter::Conflict
+            || s.has_status_group(crate::discovery::candidate::CandidateStatus::Conflict)
+    });
+    let artwork_available =
+        !s.artwork_ui.selections_loading && s.artwork_ui.selections_error.is_none();
+    let mut missing_artwork =
+        compact_button("missing-artwork", "Missing artwork", s.missing_artwork(), t)
+            .disabled(!artwork_available)
+            .opacity(if artwork_available { 1.0 } else { 0.6 });
+    if artwork_available {
+        missing_artwork = missing_artwork.on_press(|s: &mut AppState| s.toggle_missing_artwork());
+    }
+
+    let left = row()
+        .grow(1.0)
+        .min_w(0.0)
         .gap(8.0)
         .center_y()
         .child(search)
         .child(
-            row().key("status-filters").gap(4.0).center_y().children(
-                LibraryFilter::ALL
-                    .into_iter()
-                    .map(|filter| filter_choice(filter, s.filter() == filter, t)),
-            ),
-        );
+            row()
+                .key("status-filters")
+                .gap(4.0)
+                .center_y()
+                .children(filters.map(|filter| filter_choice(filter, s.filter() == filter, t))),
+        )
+        .child(missing_artwork);
 
-    bar = bar.child(rune::spacer());
-
-    bar = bar.child(
+    let mut right = row().gap(8.0).center_y();
+    right = right.child(
         compact_button("sort", s.sort().label(), false, t)
             .on_press(|s: &mut AppState| s.cycle_sort()),
     );
 
     if !narrow {
-        bar = bar.child(
+        right = right.child(
             compact_button("density", s.density().label(), false, t)
                 .on_press(|s: &mut AppState| s.cycle_density()),
         );
@@ -73,13 +88,13 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
     if s.report.open {
         report = report.fill(t.raised).border(1.0, t.line_hover);
     }
-    bar = bar.child(report);
+    right = right.child(report);
 
     let (glyph, label) = match s.view_mode() {
         LibraryView::Grid => (&LIST, "Switch to list view"),
         LibraryView::List => (&GRID, "Switch to grid view"),
     };
-    bar = bar.child(
+    right = right.child(
         el().key("view-toggle")
             .role("button")
             .label(label)
@@ -95,13 +110,23 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
     );
 
     if scanning {
-        bar = bar.child(text("Scanning").font(type_::METADATA).color(t.accent));
+        right = right.child(text("Scanning").font(type_::METADATA).color(t.accent));
     }
-    bar.child(
+    right = right.child(
         text(format!("{shown} shown"))
             .font(type_::METADATA)
             .color(t.fg_faint),
-    )
+    );
+
+    row()
+        .key("library-toolbar")
+        .w_full()
+        .gap(20.0)
+        .center_y()
+        .flex_wrap()
+        .justify_between()
+        .child(left)
+        .child(right)
 }
 
 fn filter_choice(filter: LibraryFilter, active: bool, t: &Theme) -> El {

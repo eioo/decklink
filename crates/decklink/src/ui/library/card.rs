@@ -1,17 +1,15 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use rune::{Color, Cursor, El, GrowthSpec, SurfaceFit, col, el, icon, row, spacer, text};
+use rune::{Color, Cursor, El, GrowthSpec, SurfaceFit, col, el, icon, row, text};
 
 use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
 use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::ui::components::status_dot;
-use crate::ui::cover_tone;
-use crate::ui::icons::CHECK;
+use crate::ui::icons::{CHECK, GAMEPAD};
 use crate::ui::theme::{RADIUS, RADIUS_CARD, Theme, type_};
-
-const TITLE_BLOCK: f32 = 36.0;
+use crate::ui::{cover_gradient, cover_tone};
 
 pub fn grid(s: &AppState, t: &Theme, groups: Rc<Vec<LibraryGroup>>, shelf_width: f32) -> El {
     const GAP: f32 = 16.0;
@@ -92,39 +90,14 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
     let target_id = target.id.clone();
 
     let image = s.artwork_for(&target.id);
-    let mut content = col()
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .padding(14.0)
-        .gap(6.0);
-    if s.selection_mode {
-        content = content.child(
-            row()
-                .w_full()
-                .center_y()
-                .child(selection_box(selected, selectable, t)),
-        );
-    }
-    content = content.child(spacer());
-    if image.is_none() {
-        content = content
-            .child(text("DECKLINK").font(type_::LABEL).color(t.fg_faint))
-            .child(
-                text(group.title.clone())
-                    .font(type_::TITLE)
-                    .color(t.fg)
-                    .wrap()
-                    .max_lines(4),
-            );
-    }
-
+    let (gradient_top, gradient_bottom) = cover_gradient(tone, t);
     let mut cover = el()
         .w_full()
         .aspect_ratio(2.0 / 3.0)
         .radius(RADIUS_CARD)
         .clip_rounded(RADIUS_CARD)
-        .fill(tone);
+        .fill(tone)
+        .gradient(gradient_top, gradient_bottom);
     if let Some(image) = image {
         cover = cover.child(
             el().absolute(0.0, 0.0)
@@ -132,8 +105,27 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
                 .h_full()
                 .pixels_fit(image.pixels(), SurfaceFit::Fill),
         );
+    } else {
+        cover = cover.child(crate::ui::placeholder_overlay(
+            &group.title,
+            t,
+            44.0,
+            true,
+            true,
+        ));
     }
-    cover = cover.child(content).child(
+    if s.selection_mode {
+        cover = cover.child(
+            col()
+                .absolute(0.0, 0.0)
+                .w_full()
+                .h_full()
+                .padding(14.0)
+                .items_start()
+                .child(selection_box(selected, selectable, t)),
+        );
+    }
+    cover = cover.child(
         el().absolute(0.0, 0.0)
             .w_full()
             .h_full()
@@ -144,6 +136,7 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
             ),
     );
 
+    let mount_id = target_id.clone();
     let mut card = col()
         .key(format!("game-{}", group.id))
         .role(if active { "checkbox" } else { "group" })
@@ -153,9 +146,10 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
         .w_full()
         .h_fit()
         .gap(8.0)
+        .on_mount(move |s: &mut AppState, _| s.request_artwork(&mount_id))
         .child(cover)
         .child(
-            col().h(TITLE_BLOCK).child(
+            col().w_full().child(
                 text(group.title.clone())
                     .font(type_::CARD)
                     .color(t.fg)
@@ -215,7 +209,7 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
             Color::TRANSPARENT
         })
         .hover_fill(t.raised)
-        .child(thumbnail(s, &target.id, tone))
+        .child(thumbnail(s, &target.id, tone, t))
         .child(
             col()
                 .grow(1.0)
@@ -228,7 +222,8 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
                         .max_lines(1),
                 )
                 .child(
-                    text(group.root.clone())
+                    text(target.kind.label())
+                        .key(format!("game-row-kind-{}", group.id))
                         .font(type_::METADATA)
                         .color(t.fg_faint)
                         .max_lines(1),
@@ -262,18 +257,22 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
     item
 }
 
-fn thumbnail(s: &AppState, candidate_id: &str, tone: Color) -> El {
+fn thumbnail(s: &AppState, candidate_id: &str, tone: Color, t: &Theme) -> El {
+    let (gradient_top, gradient_bottom) = cover_gradient(tone, t);
     let mut thumb = el()
         .size(36.0, 48.0)
         .radius(4.0)
         .clip_rounded(4.0)
-        .fill(tone);
+        .fill(tone)
+        .gradient(gradient_top, gradient_bottom);
     if let Some(image) = s.artwork_for(candidate_id) {
         thumb = thumb.child(
             el().w_full()
                 .h_full()
                 .pixels_fit(image.pixels(), SurfaceFit::Fill),
         );
+    } else {
+        thumb = thumb.center().child(icon(&GAMEPAD, 16.0).color(t.fg_faint));
     }
     thumb
 }

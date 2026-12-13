@@ -1,0 +1,138 @@
+use std::sync::Arc;
+
+use tempfile::TempDir;
+
+use super::*;
+use crate::discovery::candidate::CandidateStatus;
+use crate::discovery::metadata::ExecutableMetadata;
+use crate::discovery::model::{Confidence, Engine, ExecutableRole};
+use crate::discovery::scanner::{DiscoverySnapshot, ScanStats};
+use crate::services::context::{AppContext, AppPaths};
+use crate::services::discovery::save_cached_snapshot;
+use crate::storage::scan_roots::{SCAN_ROOTS_FILE_NAME, ScanRoot, save_scan_roots};
+
+fn write_pe(path: &Path) {
+    let mut bytes = vec![0_u8; 256];
+    bytes[0..2].copy_from_slice(b"MZ");
+    bytes[0x3c..0x40].copy_from_slice(&0x80_u32.to_le_bytes());
+    bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
+    std::fs::create_dir_all(path.parent().expect("parent")).expect("parent directory");
+    std::fs::write(path, bytes).expect("PE fixture");
+}
+
+#[test]
+fn candidate_rename_updates_the_installation_title() {
+    let temp = TempDir::new().expect("temp directory");
+    let games = temp.path().join("games");
+    let game = games.join("Aster");
+    let executable = game.join("Aster.exe");
+    write_pe(&executable);
+
+    let root_text = std::fs::canonicalize(&games)
+        .expect("canonical root")
+        .to_str()
+        .expect("utf-8")
+        .to_owned();
+    let game_text = std::fs::canonicalize(&game)
+        .expect("canonical game")
+        .to_str()
+        .expect("utf-8")
+        .to_owned();
+    let executable_text = std::fs::canonicalize(&executable)
+        .expect("canonical executable")
+        .to_str()
+        .expect("utf-8")
+        .to_owned();
+
+    let context = Arc::new(
+        AppContext::new(AppPaths {
+            config: temp.path().join("config"),
+            data: temp.path().join("data"),
+            cache: temp.path().join("cache"),
+        })
+        .expect("context"),
+    );
+    save_scan_roots(
+        &context
+            .path()
+            .app_config_dir()
+            .expect("config dir")
+            .join(SCAN_ROOTS_FILE_NAME),
+        &[ScanRoot {
+            id: root_text.clone(),
+            path: root_text.clone(),
+        }],
+    )
+    .expect("scan roots");
+
+    let candidate = ScanCandidate {
+        id: executable_text.clone(),
+        root_id: root_text.clone(),
+        installation_id: game_text.clone(),
+        installation_root: game_text.clone(),
+        title: "Aster".to_owned(),
+        executable: executable_text.clone(),
+        working_directory: game_text.clone(),
+        relative_path: "Aster/Aster.exe".to_owned(),
+        kind: ExecutableKind::WindowsPe,
+        role: ExecutableRole::GameBinary,
+        engine: Engine::Unknown,
+        recommended: true,
+        auxiliary: false,
+        ignored: false,
+        root_confidence: Confidence::High,
+        selection_confidence: Confidence::High,
+        identity_confidence: Confidence::Unknown,
+        launch_confidence: Confidence::High,
+        evidence: Vec::new(),
+        metadata: ExecutableMetadata::default(),
+        reasons: Vec::new(),
+        status: CandidateStatus::Discovered,
+        launch_options: String::new(),
+        compatibility_tool: None,
+        manual: false,
+    };
+    let installation = Installation {
+        id: game_text.clone(),
+        root_id: root_text.clone(),
+        root: game_text.clone(),
+        title: "Aster".to_owned(),
+        engine: Engine::Unknown,
+        root_confidence: Confidence::High,
+        identity_confidence: Confidence::Unknown,
+        identity: Default::default(),
+        launch_confidence: Confidence::High,
+        recommended_target: Some(executable_text.clone()),
+        targets: vec![executable_text.clone()],
+        evidence: Vec::new(),
+        provisional: true,
+    };
+    save_cached_snapshot(
+        &context,
+        &DiscoverySnapshot {
+            scanned_at: "now".to_owned(),
+            root_ids: vec![root_text],
+            candidates: vec![candidate],
+            installations: vec![installation],
+            warnings: Vec::new(),
+            truncated: false,
+            cancelled: false,
+            stats: ScanStats::default(),
+        },
+    )
+    .expect("snapshot");
+
+    let updated = context
+        .update_candidate(CandidateEdit {
+            id: executable_text.clone(),
+            title: "Aster Prime".to_owned(),
+            executable: executable_text,
+            working_directory: game_text,
+            launch_options: String::new(),
+            compatibility_tool: String::new(),
+        })
+        .expect("candidate update");
+
+    assert_eq!(updated.candidates[0].title, "Aster Prime");
+    assert_eq!(updated.installations[0].title, "Aster Prime");
+}

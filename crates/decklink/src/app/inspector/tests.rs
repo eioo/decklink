@@ -45,6 +45,28 @@ fn draft_tracks_every_launch_setting_and_resets_them() {
 }
 
 #[test]
+fn display_name_uses_the_installation_title() {
+    let mut state = state();
+    let id = state.inspector.candidate_id().unwrap().to_owned();
+    let group_id = state.inspected_group().unwrap().id;
+    let installation = state
+        .library
+        .as_mut()
+        .unwrap()
+        .installations
+        .iter_mut()
+        .find(|installation| installation.id == group_id)
+        .unwrap();
+    installation.title = "Celeste Prime".to_owned();
+
+    state.open_inspector(&id);
+
+    assert_eq!(state.inspector.draft.title.text, "Celeste Prime");
+    assert_eq!(state.inspected_group().unwrap().title, "Celeste Prime");
+    assert!(!state.inspector_dirty());
+}
+
+#[test]
 fn dirty_close_asks_before_discarding() {
     let mut state = state();
     state.inspector.draft.title = TextEdit::new("Celeste Prime");
@@ -110,7 +132,10 @@ fn compatibility_choices_keep_removed_saved_tool_visible() {
         label: "Proton 9.0".to_owned(),
     }];
     let choices = compatibility_choices(&tools, "GE-Proton8");
-    assert_eq!(choices[0], (String::new(), "Steam default".to_owned()));
+    assert_eq!(
+        choices[0],
+        (STEAM_DEFAULT_TOOL.to_owned(), "Steam default".to_owned())
+    );
     assert_eq!(
         choices[1],
         ("GE-Proton8".to_owned(), "Saved (GE-Proton8)".to_owned())

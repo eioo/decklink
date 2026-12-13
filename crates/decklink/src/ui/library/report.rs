@@ -6,6 +6,7 @@ use crate::discovery::duplicates::ShortcutMatch;
 use crate::discovery::model::{Confidence, Installation};
 use crate::ui::components::{Variant, button, status_dot};
 use crate::ui::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, SHIELD};
+use crate::ui::relative_time;
 use crate::ui::theme::{Theme, type_};
 
 mod decision;
@@ -19,7 +20,7 @@ pub(super) fn view(s: &AppState, t: &Theme) -> El {
     let scanned = library
         .scanned_at
         .as_deref()
-        .map(|scan| format!("scanned {scan}"))
+        .map(|scan| format!("scanned {}", relative_time::describe_or_raw(scan)))
         .unwrap_or_else(|| "not scanned yet".to_owned());
 
     let header = row()

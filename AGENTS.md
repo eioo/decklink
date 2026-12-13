@@ -58,7 +58,8 @@ before changing a subsystem. [`DESIGN.md`](DESIGN.md) is the frontend contract.
 - If a genuinely new pattern is needed, add a token or shared component and
   document it in `DESIGN.md` first. Do not solve it with a one-off utility
   cluster or inline style.
-- Do not introduce gradients, glass, blur, glows, pill geometry, tracked
+- Do not introduce gradients outside the documented fallback cover, glass,
+  blur, glows, pill geometry, tracked
   uppercase labels, nested cards, fake window controls, fake scan percentages,
   or new font and icon dependencies.
 - Frontend work is not complete without the relevant checks from `package.json`

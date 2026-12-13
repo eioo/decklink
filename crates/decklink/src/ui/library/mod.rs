@@ -22,9 +22,10 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
     let scanning = s.scan.is_some();
 
     let mut screen = col()
-        .key("library-screen")
+        .key("library-content")
         .w_full()
-        .h_full()
+        .grow(1.0)
+        .min_h(0.0)
         .padding(if narrow { 16.0 } else { 24.0 })
         .gap(if narrow { 12.0 } else { 16.0 })
         .child(header(s, t, total, roots, scanning))
@@ -36,10 +37,11 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
         .child(toolbar::view(s, t, narrow, groups.len(), scanning))
         .child(body(s, t, groups, total, roots, shelf_width(width, narrow)));
 
+    let mut outer = col().key("library-screen").w_full().h_full().child(screen);
     if s.selection_mode {
-        screen = screen.child(footer::view(s, t));
+        outer = outer.child(footer::view(s, t, narrow));
     }
-    screen
+    outer
 }
 
 fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -> El {
