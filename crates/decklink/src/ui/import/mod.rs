@@ -188,6 +188,7 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .key("import-dialog")
         .role("dialog")
         .label("Review Steam change")
+        .directional_focus()
         .modal_tx(true, |s: &mut AppState, tx| s.close_import_review(tx))
         .w(WIDTH)
         .padding(20.0)

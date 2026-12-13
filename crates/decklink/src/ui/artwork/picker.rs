@@ -135,6 +135,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .key("artwork-picker")
         .role("dialog")
         .label("Choose SteamGridDB artwork")
+        .directional_focus()
         .modal_tx(true, |s: &mut AppState, tx| s.close_artwork_picker(tx))
         .w(WIDTH)
         .padding(20.0)

@@ -158,6 +158,10 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.fg}"
     height: "64px"
+  controller-footer:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.fgMuted}"
+    height: "44px"
   status-rail:
     backgroundColor: "{colors.sunken}"
     textColor: "{colors.fgFaint}"
@@ -482,14 +486,27 @@ text.
 ### Steam Deck Compatibility
 
 The shipping target is Steam Deck Desktop Mode at 1280×800 logical pixels with
-mouse, touch and keyboard. The layout keeps five covers visible at normal
-density, 40px targets, a frameless window shell and no hover-only actions. The
-selection footer stays in normal flow, and content scrolls
-independently so action bands remain reachable.
+mouse, touch, keyboard and the built-in controller. The layout keeps five covers
+visible at normal density, 40px targets, a frameless window shell and no
+hover-only actions. The selection footer stays in normal flow, and content
+scrolls independently so action bands remain reachable.
 
-Gamepad navigation is not implemented. Do not describe the app as
-controller-first or add spatial-focus behaviour until it is designed and tested
-in WebKit on real hardware.
+A connected controller adds a 44px hint band at the bottom of the shell. It
+appears only while gilrs reports a gamepad, disappears on disconnect, and does
+not change the layout otherwise. The band uses key caps rather than button
+glyphs: D-pad moves, A confirms, B closes the top overlay or returns from
+Settings, X toggles selection mode, and L1/R1 switch between Library and
+Settings. Hints follow the current context: overlay dialogs show Select/Back,
+selection mode shows Toggle/Exit, and browsing shows Select/Select games/Switch.
+
+D-pad and left stick move focus geometrically between controls, entering the
+first library card on a cold start. Focus reveals its target in the scrolling
+shelf or Settings body. Arrows stay with text fields, sliders and open popups;
+dialogs trap direction inside their own panel. Up/Down leave a focused text
+field through Tab so the controller cannot trap focus in search or a rename.
+Holding a direction repeats after a short delay. Controller input is optional
+and never replaces mouse, touch or keyboard. Hardware verification on a Steam
+Deck is still required before claiming controller-first parity.
 
 ### Named Rules
 
@@ -584,6 +601,10 @@ borders, add inner frames or stack a border on a border to create emphasis.
   primary text and an accent icon. Library is at the top, Settings at the
   bottom. Below 768px a 48px top bar shows the same two items with visible
   labels and 40px-minimum targets.
+- **Controller footer:** a 44px sunken band below the rail and content, shown
+  only while a gamepad is connected. A 16px gamepad icon leads the 20px key caps
+  and their 11px labels. Hints are contextual and never hover-only; the band
+  stays outside dialogs so the scrim dims it with the rest of the shell.
 
 ### Library Header and Toolbar
 

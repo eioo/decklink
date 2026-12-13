@@ -1,6 +1,7 @@
 pub mod artwork;
 pub mod catalog_format;
 mod components;
+pub mod controller;
 pub mod cover;
 mod game_status;
 pub mod header;
@@ -28,6 +29,7 @@ pub fn content(body: El) -> El {
         .min_w(0.0)
         .min_h(0.0)
         .h_full()
+        .directional_focus()
         .child(body)
 }
 

@@ -223,6 +223,7 @@ pub fn view(s: &AppState, t: &Theme) -> Option<El> {
         .key("steam-match-dialog")
         .role("dialog")
         .label("Choose Steam match")
+        .directional_focus()
         .modal_tx(true, |s: &mut AppState, tx| s.close_steam_match_dialog(tx))
         .w(480.0)
         .padding(20.0)

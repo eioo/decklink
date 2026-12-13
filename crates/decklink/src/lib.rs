@@ -33,6 +33,21 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
+            ("library-gamepad", |s: &mut AppState| {
+                s.context = None;
+                s.library = Some(app::sample_library());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
+                s.gamepad
+                    .set(true, Some("Steam Deck Controller".to_owned()));
+                s.library_loading = false;
+                s.view = Default::default();
+                s.selection_mode = false;
+                s.selected.clear();
+                s.close_inspector();
+                s.scan = None;
+                s.scan_notice = None;
+            }),
             ("library-warning", |s: &mut AppState| {
                 s.context = None;
                 let mut library = app::sample_library();
@@ -772,6 +787,7 @@ pub fn run() {
             s.handle_escape(tx)
         });
     let handle = app.handle();
+    crate::services::gamepad::spawn(handle.clone());
     app.on_ready(move |_| {
         let handle = handle.clone();
         handle.update(|state, _| state.begin_startup());

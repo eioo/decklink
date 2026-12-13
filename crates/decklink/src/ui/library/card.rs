@@ -34,7 +34,7 @@ pub fn grid(s: &AppState, t: &Theme, groups: Rc<Vec<LibraryGroup>>, shelf_width:
             count,
             (cell_width, cell_height),
             move |_: &AppState, index| Cow::Owned(key_groups[index].id.clone()),
-            move |state: &AppState, index| card(state, &theme, &build_groups[index]),
+            move |state: &AppState, index| card(state, &theme, &build_groups[index], index),
         )
         .virtual_overscan(1.0, 0.5)
 }
@@ -49,16 +49,23 @@ pub fn grid_plain(s: &AppState, t: &Theme, groups: &[LibraryGroup]) -> El {
         .w_full()
         .auto_fill_columns(s.density().card_width())
         .gaps(20.0, 16.0)
-        .children(groups.iter().map(|group| card(s, &theme, group)))
+        .children(
+            groups
+                .iter()
+                .enumerate()
+                .map(|(index, group)| card(s, &theme, group, index)),
+        )
 }
 
 /// Plain list used while the discovery report is open.
 pub fn list_plain(s: &AppState, t: &Theme, groups: &[LibraryGroup]) -> El {
     let theme = *t;
-    col()
-        .key("library-list")
-        .w_full()
-        .children(groups.iter().map(|group| row_item(s, &theme, group)))
+    col().key("library-list").w_full().children(
+        groups
+            .iter()
+            .enumerate()
+            .map(|(index, group)| row_item(s, &theme, group, index)),
+    )
 }
 
 pub fn list(t: &Theme, groups: Rc<Vec<LibraryGroup>>) -> El {
@@ -75,12 +82,12 @@ pub fn list(t: &Theme, groups: Rc<Vec<LibraryGroup>>) -> El {
             count,
             68.0,
             move |_: &AppState, index| Cow::Owned(key_groups[index].id.clone()),
-            move |state: &AppState, index| row_item(state, &theme, &build_groups[index]),
+            move |state: &AppState, index| row_item(state, &theme, &build_groups[index], index),
         )
         .virtual_overscan(1.0, 0.5)
 }
 
-fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
+fn card(s: &AppState, t: &Theme, group: &LibraryGroup, index: usize) -> El {
     let item = project(s, t, group);
     let target_id = item.target.id.clone();
     let mut art = cover(
@@ -151,6 +158,9 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
                 ),
         );
 
+    if index == 0 {
+        card = card.autofocus();
+    }
     if item.active {
         card = card
             .checked(item.selected)
@@ -168,7 +178,7 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
     card
 }
 
-fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
+fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup, index: usize) -> El {
     let item = project(s, t, group);
     let target_id = item.target.id.clone();
     let mount_id = target_id.clone();
@@ -232,6 +242,9 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
 
     if s.selection_mode {
         row_item = row_item.child(selection_box(item.selected, item.selectable, t));
+    }
+    if index == 0 {
+        row_item = row_item.autofocus();
     }
     if item.active {
         row_item = row_item

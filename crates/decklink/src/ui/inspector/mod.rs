@@ -67,6 +67,7 @@ pub fn view(
         .key("inspector")
         .role("dialog")
         .label(format!("Game details for {}", group.title))
+        .directional_focus()
         .pin(None, Some(top), Some(0.0), Some(0.0))
         .w(WIDTH)
         .fill(t.surface)

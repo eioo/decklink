@@ -44,7 +44,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libfontconfig1-dev curl file wget \
+            build-essential pkg-config libfontconfig1-dev libudev-dev curl file wget \
             libasound2-dev libvulkan-dev libxkbcommon-dev libwayland-dev \
             libx11-dev libxcb1-dev libxcursor-dev libxi-dev libxinerama-dev \
             libxrandr-dev libxrender-dev

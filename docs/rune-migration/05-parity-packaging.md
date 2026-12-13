@@ -68,10 +68,10 @@ surface. Prefer key-based queries.
 ## CI
 
 - [ ] Replace the Bun frontend job with one Rust job on Ubuntu 24.04.
-- [ ] Install only what Rune needs: build-essential, pkg-config, libxkbcommon0,
-      libwayland-client0, libxkbcommon-x11-0, mesa-vulkan-drivers and the headers
-      needed by the backend. Remove WebKitGTK, libxdo and appindicator packages
-      unless still required.
+- [ ] Install only what Rune needs: build-essential, pkg-config, libudev-dev,
+      libxkbcommon0, libwayland-client0, libxkbcommon-x11-0,
+      mesa-vulkan-drivers and the headers needed by the backend. Remove
+      WebKitGTK, libxdo and appindicator packages unless still required.
 - [ ] Run:
       - `cargo fmt --all --check`
       - `cargo clippy --workspace --all-targets -- -D warnings`

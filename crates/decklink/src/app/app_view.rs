@@ -39,6 +39,9 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .child(ui::nav::rail(s, &t))
                 .child(ui::content(body))
         });
+    if let Some(footer) = ui::controller::footer(s, &t) {
+        root = root.child(footer);
+    }
 
     if s.screen == Screen::Library
         && let Some(group) = s.inspected_group()

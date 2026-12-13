@@ -12,7 +12,7 @@ On Ubuntu 24.04:
 
 ```sh
 sudo apt-get install -y --no-install-recommends \
-  build-essential pkg-config libfontconfig1-dev \
+  build-essential pkg-config libfontconfig1-dev libudev-dev \
   libasound2-dev libvulkan-dev libxkbcommon-dev libwayland-dev \
   libx11-dev libxcb1-dev libxcursor-dev libxi-dev libxinerama-dev \
   libxrandr-dev libxrender-dev
@@ -139,6 +139,9 @@ Before a public release:
 
 - Verify a clean AppImage install on Steam Deck Desktop Mode. Record SteamOS,
   Steam client and package versions.
+- Connect the built-in controller: confirm the hint band appears, D-pad and
+  left-stick focus reaches every Library card, Settings control and dialog
+  action, repeat is predictable, and disconnecting removes the band.
 - Scan internal storage and microSD. Import and launch native and Windows games
   with spaces and Unicode in their paths; confirm Proton behavior in Steam.
 - On a disposable profile, test live import and update, offline close/reopen,

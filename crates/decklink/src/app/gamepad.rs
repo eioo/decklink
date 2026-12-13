@@ -1,0 +1,112 @@
+//! Controller presence and controller-to-keyboard actions.
+//!
+//! The gilrs worker owns the platform device handle and translates gamepad
+//! input into [`GamepadAction`]s. Actions stay in app code so synthetic keys
+//! travel through the same focus, dialog and selection paths as the keyboard.
+
+use rune::{Key, KeyEvent, Mods, Tx};
+
+use crate::app::{AppState, Screen};
+
+/// Text fields keep Left/Right for the caret, but the controller must be able
+/// to leave them with Up/Down. Rune does not expose a generic "focused field"
+/// flag, so these are the authored text-input keys.
+const TEXT_ENTRY_KEYS: &[&str] = &[
+    "library-search",
+    "artwork-picker-query",
+    "steam-match-query",
+    "settings-artwork-key",
+    "inspector-name",
+    "inspector-executable",
+    "inspector-working-directory",
+    "inspector-launch-options",
+];
+
+/// Whether a controller is available and what the platform called it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GamepadState {
+    pub connected: bool,
+    pub name: Option<String>,
+}
+
+impl GamepadState {
+    pub fn set(&mut self, connected: bool, name: Option<String>) {
+        self.connected = connected;
+        self.name = if connected { name } else { None };
+    }
+}
+
+/// A controller input after mapping and repeat handling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GamepadAction {
+    Up,
+    Down,
+    Left,
+    Right,
+    Confirm,
+    Back,
+    Selection,
+    ToggleScreen,
+}
+
+impl AppState {
+    pub fn apply_gamepad_action(&mut self, action: GamepadAction, tx: &mut Tx) {
+        match action {
+            GamepadAction::Up => send_vertical_move(tx, -1),
+            GamepadAction::Down => send_vertical_move(tx, 1),
+            GamepadAction::Left => tx.send_key(KeyEvent::from(Key::Left)),
+            GamepadAction::Right => tx.send_key(KeyEvent::from(Key::Right)),
+            GamepadAction::Confirm => {
+                if tx.focused().is_none() {
+                    tx.send_key(KeyEvent::from(Key::Down));
+                }
+                tx.send_key(KeyEvent::from(Key::Enter));
+            }
+            GamepadAction::Back => {
+                if !self.handle_escape(tx) && self.screen == Screen::Settings {
+                    self.screen = Screen::Library;
+                }
+            }
+            GamepadAction::Selection => {
+                if self.screen == Screen::Library && self.top_overlay().is_none() {
+                    let selectable = self.library.as_ref().is_some_and(|library| {
+                        library.candidates.iter().any(|candidate| {
+                            candidate.status
+                                == crate::discovery::candidate::CandidateStatus::Discovered
+                        })
+                    });
+                    if self.selection_mode || selectable {
+                        self.toggle_selection_mode(tx);
+                    }
+                }
+            }
+            GamepadAction::ToggleScreen => {
+                if self.top_overlay().is_none() {
+                    match self.screen {
+                        Screen::Library => self.open_settings(),
+                        Screen::Settings => self.screen = Screen::Library,
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn send_vertical_move(tx: &mut Tx, direction: i8) {
+    if tx
+        .focused()
+        .is_some_and(|key| TEXT_ENTRY_KEYS.contains(&key))
+    {
+        tx.send_key(KeyEvent {
+            key: Key::Tab,
+            mods: Mods {
+                shift: direction < 0,
+                ..Mods::default()
+            },
+        });
+    } else if direction < 0 {
+        tx.send_key(KeyEvent::from(Key::Up));
+    } else {
+        tx.send_key(KeyEvent::from(Key::Down));
+    }
+}

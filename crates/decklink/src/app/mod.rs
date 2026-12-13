@@ -2,6 +2,7 @@ mod app_view;
 pub(crate) mod artwork_bulk;
 pub(crate) mod artwork_ui;
 mod cover_store;
+mod gamepad;
 mod group_index;
 pub(crate) mod import_batch;
 pub(crate) mod import_ui;
@@ -25,6 +26,7 @@ use rune::TextEdit;
 
 pub use self::app_view::view;
 use self::cover_store::CoverStore;
+pub use self::gamepad::{GamepadAction, GamepadState};
 use self::group_index::GroupIndex;
 use self::library_view::{
     LibraryDensity, LibraryFilter, LibraryGroup, LibrarySort, LibraryView, LibraryViewPreferences,
@@ -55,6 +57,7 @@ pub enum Screen {
 
 pub struct AppState {
     pub screen: Screen,
+    pub gamepad: GamepadState,
     pub context: Option<Arc<AppContext>>,
     pub startup_error: Option<String>,
 
@@ -102,6 +105,7 @@ impl Default for AppState {
             .unwrap_or_default();
         Self {
             screen: Screen::Library,
+            gamepad: GamepadState::default(),
             context,
             startup_error,
             library: None,

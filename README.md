@@ -36,6 +36,7 @@
 - **Make them yours.** Choose the launch executable and artwork. Use official Steam artwork or browse SteamGridDB for alternatives.
 - **Import in batches.** Preview new shortcuts and existing matches before applying changes. A compatible live Steam client can add or update shortcuts without a restart and apply your choice of installed Proton tool.
 - **Import with Steam closed.** No debugger required. DeckLink backs up the shortcut file before writing, and you can restore it in **Settings → Backups and recovery**.
+- **Play with a controller.** Connect a gamepad and DeckLink adds a Steam Deck-style hint band. Use the D-pad or left stick to move, A to select, B to go back and the bumpers to switch between Library and Settings.
 
 ## Installation
 

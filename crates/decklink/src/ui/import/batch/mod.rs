@@ -184,6 +184,7 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .key("batch-import-dialog")
         .role("dialog")
         .label("Review Steam changes")
+        .directional_focus()
         .modal_tx(true, |s: &mut AppState, tx| s.close_batch_import(tx))
         .w(WIDTH)
         .padding(20.0)

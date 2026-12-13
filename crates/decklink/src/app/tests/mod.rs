@@ -5,6 +5,7 @@ pub(crate) mod support;
 pub(crate) use support::TestApp;
 
 mod artwork_tests;
+mod gamepad_tests;
 mod import_tests;
 mod inspector_tests;
 mod library_tests;

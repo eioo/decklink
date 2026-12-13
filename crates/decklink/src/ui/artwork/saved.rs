@@ -129,6 +129,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .key("saved-artwork-dialog")
         .role("dialog")
         .label("Saved artwork")
+        .directional_focus()
         .modal_tx(true, |s: &mut AppState, tx| s.close_saved_artwork(tx))
         .w(WIDTH)
         .padding(20.0)

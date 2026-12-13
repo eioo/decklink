@@ -99,6 +99,10 @@ the phase files.
 - Match and saved-artwork dialogs restore focus to their inspector actions; the
   display name briefly gains an accent border after a confirmed Steam rename,
   suppressed under reduced motion.
+- Gamepad support uses gilrs on a dedicated worker thread. A connected
+  controller adds a contextual 44px hint band; D-pad and left stick move focus
+  geometrically, A confirms, B backs out, X toggles selection and L1/R1 switch
+  screens. Controller hardware verification is still pending.
 - The catalog bootstraps from the prepared cache on launch, refreshes stale
   snapshots in the background, polls phases every 350 ms without blocking the
   library, and reports download percentage or received bytes with `Retry
