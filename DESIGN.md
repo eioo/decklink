@@ -494,14 +494,20 @@ scrolls independently so action bands remain reachable.
 A connected controller adds a 44px hint band at the bottom of the shell. It
 appears only while gilrs reports a gamepad, disappears on disconnect, and does
 not change the layout otherwise. The band uses key caps rather than button
-glyphs: D-pad moves, A confirms, B closes the top overlay or returns from
-Settings, X toggles selection mode, and L1/R1 switch between Library and
-Settings. Hints follow the current context: overlay dialogs show Select/Back,
-selection mode shows Toggle/Exit, and browsing shows Select/Select games/Switch.
+glyphs: D-pad moves, A confirms, B closes the top overlay, X toggles selection
+mode, L1/R1 cycle the shelf filter, and Start focuses the sidebar so the D-pad
+can choose Library or Settings. Hints follow the current context: overlay
+dialogs show Select/Back, selection mode shows Toggle/Exit/Filter/Sidebar,
+browsing shows Select/Select games/Filter/Sidebar, and Settings shows
+Select/Sidebar. Start does nothing while an overlay is open, so it can never
+dismiss a review or discard drawer edits. Filter cycling wraps and skips
+`Conflict` when no names clash.
 
 D-pad and left stick move focus geometrically between controls, entering the
-first library card on a cold start. Focus reveals its target in the scrolling
-shelf or Settings body. Arrows stay with text fields, sliders and open popups;
+first library card on a cold start. Start moves focus to the sidebar, whose two
+screen buttons then rove with the D-pad. Focus reveals its target in the
+scrolling shelf or Settings body. Arrows stay with text fields, sliders and open
+popups; popup pickers trap direction and focus their current value;
 dialogs trap direction inside their own panel. Up/Down leave a focused text
 field through Tab so the controller cannot trap focus in search or a rename.
 Holding a direction repeats after a short delay. Controller input is optional

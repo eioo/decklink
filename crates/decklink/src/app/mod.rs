@@ -380,6 +380,29 @@ impl AppState {
         self.save_view();
     }
 
+    /// Steps the status filter, wrapping and skipping filters that cannot
+    /// match anything (Conflict when no names clash). Used by L1/R1.
+    pub fn cycle_filter(&mut self, steps: i8) {
+        let available: Vec<LibraryFilter> = LibraryFilter::ALL
+            .into_iter()
+            .filter(|filter| self.filter_available(*filter))
+            .collect();
+        if available.len() < 2 {
+            return;
+        }
+        let current = available
+            .iter()
+            .position(|filter| *filter == self.filter())
+            .unwrap_or(0);
+        let offset = usize::from(steps.unsigned_abs()) % available.len();
+        let next = if steps < 0 {
+            (current + available.len() - offset) % available.len()
+        } else {
+            (current + offset) % available.len()
+        };
+        self.set_filter(available[next]);
+    }
+
     pub fn toggle_view(&mut self) {
         self.view.view = match self.view.view {
             LibraryView::Grid => LibraryView::List,

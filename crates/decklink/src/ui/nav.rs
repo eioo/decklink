@@ -10,6 +10,9 @@ use rune::text;
 pub fn rail(s: &AppState, t: &Theme) -> El {
     col()
         .key("nav")
+        .role("toolbar")
+        .label("Screens")
+        .focus_group()
         .w(RAIL)
         .h_full()
         .py(8.0)

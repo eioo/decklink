@@ -10,6 +10,67 @@ pub mod ui;
 use app::AppState;
 use rune::{App, AppSpec, Key, Titlebar, WindowOptions};
 
+/// Sample library with attached Steam data, the base for showcase scenes.
+fn scene_library(s: &mut AppState) {
+    s.context = None;
+    s.library = Some(app::sample_library());
+    s.roots.replace(app::sample_roots());
+    s.steam.replace(app::sample_steam_status());
+    s.library_loading = false;
+    s.view = Default::default();
+    s.selection_mode = false;
+    s.selected.clear();
+    s.close_inspector();
+    s.scan = None;
+    s.scan_notice = None;
+}
+
+/// The library with the recommended Celeste target open in the drawer.
+fn scene_inspector(s: &mut AppState) {
+    scene_library(s);
+    let candidate_id = s
+        .library
+        .as_ref()
+        .expect("sample library")
+        .candidates
+        .iter()
+        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .map(|candidate| candidate.id.clone())
+        .expect("inspector scene candidate");
+    s.open_inspector(&candidate_id);
+    s.inspector.tools.replace(app::sample_compatibility_tools());
+    let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+    s.artwork_ui
+        .selections
+        .value_mut()
+        .expect("scene selections")
+        .insert(candidate_id, artwork);
+}
+
+/// Settings populated with detected Steam data, roots and backups.
+fn scene_settings(s: &mut AppState) {
+    scene_library(s);
+    s.screen = app::Screen::Settings;
+    s.settings.steam.replace(app::sample_steam_overview());
+    s.settings.catalog.status = Some(app::sample_catalog_status());
+    s.settings.catalog.loading = false;
+    s.settings.backups.replace(app::sample_import_backups());
+    s.settings.artwork.source = crate::artwork::model::OfficialArtworkSource::Steam;
+    s.settings.artwork.source_loading = false;
+    s.settings.artwork.status = Some(crate::services::artwork::ArtworkKeyStatus {
+        configured: true,
+        storage: "keyring",
+    });
+    s.settings.artwork.status_loading = false;
+    s.settings.artwork.editing = false;
+}
+
+/// Marks a connected Steam Deck controller so the hint band renders.
+fn scene_gamepad(s: &mut AppState) {
+    s.gamepad
+        .set(true, Some("Steam Deck Controller".to_owned()));
+}
+
 pub fn run() {
     rune::set_app_id("com.eioo.decklink");
 
@@ -252,32 +313,10 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
-            ("inspector", |s: &mut AppState| {
-                s.context = None;
-                let library = app::sample_library();
-                let candidate_id = library
-                    .candidates
-                    .iter()
-                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
-                    .map(|candidate| candidate.id.clone())
-                    .expect("inspector scene candidate");
-                s.library = Some(library);
-                s.roots.replace(app::sample_roots());
-                s.steam.replace(app::sample_steam_status());
-                s.library_loading = false;
-                s.view = Default::default();
-                s.selection_mode = false;
-                s.selected.clear();
-                s.open_inspector(&candidate_id);
-                s.inspector.tools.replace(app::sample_compatibility_tools());
-                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
-                s.artwork_ui
-                    .selections
-                    .value_mut()
-                    .expect("scene selections")
-                    .insert(candidate_id.clone(), artwork);
-                s.scan = None;
-                s.scan_notice = None;
+            ("inspector", scene_inspector),
+            ("inspector-gamepad", |s: &mut AppState| {
+                scene_inspector(s);
+                scene_gamepad(s);
             }),
             ("name-feedback", |s: &mut AppState| {
                 s.context = None;
@@ -705,31 +744,10 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
             }),
-            ("settings", |s: &mut AppState| {
-                s.context = None;
-                s.screen = app::Screen::Settings;
-                s.library = Some(app::sample_library());
-                s.roots.replace(app::sample_roots());
-                s.steam.replace(app::sample_steam_status());
-                s.library_loading = false;
-                s.view = Default::default();
-                s.selection_mode = false;
-                s.selected.clear();
-                s.close_inspector();
-                s.scan = None;
-                s.scan_notice = None;
-                s.settings.steam.replace(app::sample_steam_overview());
-                s.settings.catalog.status = Some(app::sample_catalog_status());
-                s.settings.catalog.loading = false;
-                s.settings.backups.replace(app::sample_import_backups());
-                s.settings.artwork.source = crate::artwork::model::OfficialArtworkSource::Steam;
-                s.settings.artwork.source_loading = false;
-                s.settings.artwork.status = Some(crate::services::artwork::ArtworkKeyStatus {
-                    configured: true,
-                    storage: "keyring",
-                });
-                s.settings.artwork.status_loading = false;
-                s.settings.artwork.editing = false;
+            ("settings", scene_settings),
+            ("settings-gamepad", |s: &mut AppState| {
+                scene_settings(s);
+                scene_gamepad(s);
             }),
             ("settings-backup-confirm", |s: &mut AppState| {
                 s.context = None;

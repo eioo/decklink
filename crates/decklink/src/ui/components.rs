@@ -157,10 +157,14 @@ pub fn select_trigger(
     action: impl Fn(&mut crate::app::AppState, &mut Tx) + 'static,
 ) -> El {
     let key = key.into();
+    let name = format!("{label}: {value}");
     let mut trigger = row()
         .key(key)
-        .role("combobox")
-        .label(label.to_owned())
+        // A button that opens a listbox picker, not an editable select-only
+        // combobox: Rune makes comboboxes open on Up/Down, which would swallow
+        // controller navigation before focus could leave the trigger.
+        .role("button")
+        .label(name)
         .h(CONTROL)
         .w_full()
         .px(12.0)

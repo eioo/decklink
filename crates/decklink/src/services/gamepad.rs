@@ -248,7 +248,10 @@ fn action_for_button(button: Button) -> Option<GamepadAction> {
         Button::South => Some(GamepadAction::Confirm),
         Button::East => Some(GamepadAction::Back),
         Button::West => Some(GamepadAction::Selection),
-        Button::LeftTrigger | Button::RightTrigger => Some(GamepadAction::ToggleScreen),
+        // L1/R1 are the bumpers (the analog L2/R2 are `LeftTrigger`/`RightTrigger`).
+        Button::LeftTrigger2 => Some(GamepadAction::FilterPrev),
+        Button::RightTrigger2 => Some(GamepadAction::FilterNext),
+        Button::Start => Some(GamepadAction::FocusRail),
         _ => None,
     }
 }
@@ -264,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn face_buttons_map_to_confirm_back_selection_and_screen_switch() {
+    fn face_buttons_map_to_confirm_back_selection_filters_and_the_rail() {
         assert_eq!(
             action_for_button(Button::South),
             Some(GamepadAction::Confirm)
@@ -275,13 +278,19 @@ mod tests {
             Some(GamepadAction::Selection)
         );
         assert_eq!(
-            action_for_button(Button::LeftTrigger),
-            Some(GamepadAction::ToggleScreen)
+            action_for_button(Button::LeftTrigger2),
+            Some(GamepadAction::FilterPrev)
         );
         assert_eq!(
-            action_for_button(Button::RightTrigger),
-            Some(GamepadAction::ToggleScreen)
+            action_for_button(Button::RightTrigger2),
+            Some(GamepadAction::FilterNext)
         );
+        assert_eq!(
+            action_for_button(Button::Start),
+            Some(GamepadAction::FocusRail)
+        );
+        assert_eq!(action_for_button(Button::LeftTrigger), None);
+        assert_eq!(action_for_button(Button::RightTrigger), None);
     }
 
     #[test]

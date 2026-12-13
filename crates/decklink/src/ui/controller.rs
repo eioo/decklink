@@ -40,12 +40,8 @@ pub fn footer(s: &AppState, t: &Theme) -> Option<El> {
             action: "Select",
         });
         hints.push(Hint {
-            keys: &["B"],
-            action: "Library",
-        });
-        hints.push(Hint {
-            keys: &["L1", "R1"],
-            action: "Switch",
+            keys: &["Start"],
+            action: "Sidebar",
         });
     } else if s.selection_mode {
         hints.push(Hint {
@@ -55,6 +51,14 @@ pub fn footer(s: &AppState, t: &Theme) -> Option<El> {
         hints.push(Hint {
             keys: &["B"],
             action: "Exit",
+        });
+        hints.push(Hint {
+            keys: &["L1", "R1"],
+            action: "Filter",
+        });
+        hints.push(Hint {
+            keys: &["Start"],
+            action: "Sidebar",
         });
     } else {
         hints.push(Hint {
@@ -74,7 +78,11 @@ pub fn footer(s: &AppState, t: &Theme) -> Option<El> {
         }
         hints.push(Hint {
             keys: &["L1", "R1"],
-            action: "Switch",
+            action: "Filter",
+        });
+        hints.push(Hint {
+            keys: &["Start"],
+            action: "Sidebar",
         });
     }
 

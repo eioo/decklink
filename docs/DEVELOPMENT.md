@@ -141,7 +141,9 @@ Before a public release:
   Steam client and package versions.
 - Connect the built-in controller: confirm the hint band appears, D-pad and
   left-stick focus reaches every Library card, Settings control and dialog
-  action, repeat is predictable, and disconnecting removes the band.
+  action, the bumpers cycle the status filter, Start reaches the sidebar and
+  switches screens with the D-pad, repeat is predictable, and disconnecting
+  removes the band.
 - Scan internal storage and microSD. Import and launch native and Windows games
   with spaces and Unicode in their paths; confirm Proton behavior in Steam.
 - On a disposable profile, test live import and update, offline close/reopen,

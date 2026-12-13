@@ -68,6 +68,12 @@ pub fn view(
         .role("dialog")
         .label(format!("Game details for {}", group.title))
         .directional_focus()
+        // The scrim dims the shelf, so the drawer must hold focus: a controller
+        // that wandered into the cards behind it would be navigating blind.
+        // Scoping to the content area keeps the global header live, matching
+        // where the scrim starts.
+        .modal_tx(false, |s: &mut AppState, _tx| s.request_close_inspector())
+        .modal_scope("main-content")
         .pin(None, Some(top), Some(0.0), Some(0.0))
         .w(WIDTH)
         .fill(t.surface)

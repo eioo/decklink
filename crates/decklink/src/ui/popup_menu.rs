@@ -29,11 +29,7 @@ pub fn layers(s: &AppState, t: &Theme, width: f32, height: f32) -> Vec<El> {
         .absolute(0.0, 0.0)
         .w_full()
         .h_full()
-        .fill(Color::TRANSPARENT)
-        .on_press(|s: &mut AppState, tx: &mut rune::Tx| {
-            s.menu.close();
-            tx.resolve_popup_menu(None);
-        });
+        .fill(Color::TRANSPARENT);
 
     let menu = menu(request, entries, t, width, height);
     vec![scrim, menu]
@@ -70,10 +66,17 @@ fn menu(
         (anchor_y - menu_height - MENU_GAP).max(VIEW_MARGIN)
     };
 
+    // A real modal so the D-pad, Enter and Escape stay in the picker and the
+    // shelf behind it cannot take focus while it is open.
     let mut body = col()
         .key("popup-menu")
         .role("menu")
         .label("Choose an option")
+        .focus_group()
+        .modal_tx(true, |s: &mut AppState, tx: &mut rune::Tx| {
+            s.menu.close();
+            tx.resolve_popup_menu(None);
+        })
         .pin(Some(x), Some(y), None, None)
         .w(menu_width)
         .padding(MENU_PADDING)
@@ -83,13 +86,22 @@ fn menu(
         .border(1.0, t.line)
         .shadow(18.0, 28.0, t.window.alpha(0.55));
 
-    for entry in entries {
+    let initial = entries
+        .iter()
+        .position(|entry| matches!(entry, PopupEntry::Item(item) if item.is_checked()))
+        .or_else(|| {
+            entries
+                .iter()
+                .position(|entry| matches!(entry, PopupEntry::Item(item) if item.is_enabled()))
+        });
+    for (index, entry) in entries.iter().enumerate() {
         body = body.child(match entry {
             PopupEntry::Item(item) => item_row(
                 item.id(),
                 item.title(),
                 item.is_enabled(),
                 item.is_checked(),
+                initial == Some(index),
                 t,
             ),
             PopupEntry::Separator => el().w_full().h(1.0).my(2.0).fill(t.line_subtle),
@@ -105,7 +117,7 @@ fn menu(
     body
 }
 
-fn item_row(id: &str, title: &str, enabled: bool, checked: bool, t: &Theme) -> El {
+fn item_row(id: &str, title: &str, enabled: bool, checked: bool, initial: bool, t: &Theme) -> El {
     let id = id.to_owned();
     let mut line = row()
         .key(format!("popup-menu-item-{id}"))
@@ -120,6 +132,9 @@ fn item_row(id: &str, title: &str, enabled: bool, checked: bool, t: &Theme) -> E
         .radius(4.0)
         .focusable(enabled)
         .press_on_return();
+    if initial {
+        line = line.autofocus();
+    }
     line = if checked {
         line.child(icon(&CHECK, 14.0).color(t.accent))
     } else {

@@ -67,6 +67,32 @@ fn artwork_source_menu_opens_and_picks_in_window() {
 }
 
 #[test]
+fn clicking_outside_the_artwork_picker_dismisses_it() {
+    if rune::popup_menu_supported() {
+        return;
+    }
+    let mut runtime = runtime(state());
+    runtime.set_on_popup_menu(Some(|s: &mut AppState, request, _| {
+        s.menu.request = Some(request);
+    }));
+    runtime.frame(0.0);
+    runtime.click("settings-artwork-source");
+    runtime.frame(1.0);
+    assert!(runtime.find("popup-menu").is_some());
+
+    runtime.pointer_down(4.0, 4.0);
+    runtime.pointer_up(4.0, 4.0);
+    runtime.frame(2.0);
+    assert!(runtime.find("popup-menu").is_none());
+    assert!(
+        !runtime
+            .state
+            .menu
+            .is_open(crate::app::menu::Menu::ArtworkSource)
+    );
+}
+
+#[test]
 fn diagnostics_use_two_columns_and_show_the_import_notice() {
     let mut runtime = Runtime::new(
         state(),

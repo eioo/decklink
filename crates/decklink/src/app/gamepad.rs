@@ -46,7 +46,9 @@ pub enum GamepadAction {
     Confirm,
     Back,
     Selection,
-    ToggleScreen,
+    FilterPrev,
+    FilterNext,
+    FocusRail,
 }
 
 impl AppState {
@@ -63,12 +65,13 @@ impl AppState {
                 tx.send_key(KeyEvent::from(Key::Enter));
             }
             GamepadAction::Back => {
-                if !self.handle_escape(tx) && self.screen == Screen::Settings {
-                    self.screen = Screen::Library;
-                }
+                self.handle_escape(tx);
             }
             GamepadAction::Selection => {
-                if self.screen == Screen::Library && self.top_overlay().is_none() {
+                if self.screen == Screen::Library
+                    && self.top_overlay().is_none()
+                    && self.menu.request.is_none()
+                {
                     let selectable = self.library.as_ref().is_some_and(|library| {
                         library.candidates.iter().any(|candidate| {
                             candidate.status
@@ -80,14 +83,29 @@ impl AppState {
                     }
                 }
             }
-            GamepadAction::ToggleScreen => {
-                if self.top_overlay().is_none() {
-                    match self.screen {
-                        Screen::Library => self.open_settings(),
-                        Screen::Settings => self.screen = Screen::Library,
-                    }
+            GamepadAction::FilterPrev => self.cycle_filter_from_controller(-1),
+            GamepadAction::FilterNext => self.cycle_filter_from_controller(1),
+            GamepadAction::FocusRail => {
+                if self.top_overlay().is_none() && self.menu.request.is_none() {
+                    let key = if self.screen == Screen::Settings {
+                        "nav-settings"
+                    } else {
+                        "nav-library"
+                    };
+                    tx.focus(key, true);
                 }
             }
+        }
+    }
+
+    /// L1/R1 cycle the shelf filters; they do nothing where the list is hidden
+    /// or another surface already owns the D-pad.
+    fn cycle_filter_from_controller(&mut self, steps: i8) {
+        if self.screen == Screen::Library
+            && self.top_overlay().is_none()
+            && self.menu.request.is_none()
+        {
+            self.cycle_filter(steps);
         }
     }
 }
