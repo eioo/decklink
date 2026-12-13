@@ -1,15 +1,15 @@
 mod artwork;
 mod fields;
 
-use rune::{Color, Cursor, El, ScrollSpec, SurfaceFit, col, el, icon, row, text};
+use rune::{Cursor, El, ScrollSpec, col, el, icon, row, text};
 
 use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
-use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::ui::components::status_dot;
-use crate::ui::cover_tone;
+use crate::ui::cover::{CoverSpec, cover};
+use crate::ui::game_status;
 use crate::ui::icons::CLOSE;
-use crate::ui::theme::{CONTROL, HEADER, RADIUS, RADIUS_CARD, Theme, type_};
+use crate::ui::theme::{CONTROL, HEADER, RADIUS, Theme, type_};
 
 pub const WIDTH: f32 = 328.0;
 
@@ -21,7 +21,6 @@ pub fn view(
     reduced_motion: bool,
 ) -> El {
     let target = &group.target;
-    let tone = cover_tone(&group.title, t);
     let top = HEADER + if compact { 48.0 } else { 0.0 };
 
     let mut body = col()
@@ -32,7 +31,7 @@ pub fn view(
         .padding(16.0)
         .gap(16.0)
         .scroll(ScrollSpec::default())
-        .child(hero(s, t, group, tone))
+        .child(hero(s, t, group))
         .child(fields::display_name(s, t, reduced_motion));
     if let Some(shortcut) = fields::existing_shortcut(s, t, &target.id) {
         body = body.child(shortcut);
@@ -117,14 +116,14 @@ fn header(s: &AppState, t: &Theme) -> El {
         .child(close)
 }
 
-fn hero(s: &AppState, t: &Theme, group: &LibraryGroup, tone: Color) -> El {
+fn hero(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
     let target = &group.target;
-    let (status_color, status) = status(target, t);
+    let status = game_status::candidate(target, t);
 
     row()
         .w_full()
         .gap(12.0)
-        .child(hero_cover(s, t, &target.id, tone))
+        .child(hero_cover(s, t, &target.id, &group.title))
         .child(
             col()
                 .grow(1.0)
@@ -141,8 +140,8 @@ fn hero(s: &AppState, t: &Theme, group: &LibraryGroup, tone: Color) -> El {
                     row()
                         .gap(6.0)
                         .center_y()
-                        .child(status_dot(status_color))
-                        .child(text(status).font(type_::METADATA).color(status_color)),
+                        .child(status_dot(status.color))
+                        .child(text(status.label).font(type_::METADATA).color(status.color)),
                 )
                 .child(
                     text(target.kind.label())
@@ -154,25 +153,17 @@ fn hero(s: &AppState, t: &Theme, group: &LibraryGroup, tone: Color) -> El {
         )
 }
 
-fn hero_cover(s: &AppState, t: &Theme, candidate_id: &str, tone: Color) -> El {
-    let (gradient_top, gradient_bottom) = crate::ui::cover_gradient(tone, t);
-    let mut cover = el()
-        .size(96.0, 144.0)
-        .radius(RADIUS_CARD)
-        .clip_rounded(RADIUS_CARD)
-        .border(1.0, t.line)
-        .fill(tone)
-        .gradient(gradient_top, gradient_bottom);
-    if let Some(image) = s.artwork_for(candidate_id) {
-        cover = cover.child(
-            el().w_full()
-                .h_full()
-                .pixels_fit(image.pixels(), SurfaceFit::Fill),
-        );
-    } else {
-        cover = cover.child(crate::ui::placeholder_overlay("", t, 26.0, false, false));
-    }
-    cover
+fn hero_cover(s: &AppState, t: &Theme, candidate_id: &str, title: &str) -> El {
+    cover(
+        s,
+        t,
+        candidate_id,
+        title,
+        CoverSpec::fixed(96.0, 144.0)
+            .radius(crate::ui::theme::RADIUS_CARD)
+            .border(t.line)
+            .icon(26.0),
+    )
 }
 
 fn footer(s: &AppState, t: &Theme) -> El {
@@ -286,13 +277,4 @@ fn footer(s: &AppState, t: &Theme) -> El {
         save
     };
     bar.child(actions.child(save))
-}
-
-fn status(candidate: &ScanCandidate, t: &Theme) -> (Color, &'static str) {
-    match candidate.status {
-        CandidateStatus::Discovered => (t.success, "Not imported"),
-        CandidateStatus::InSteam => (t.success, "In Steam"),
-        CandidateStatus::Conflict => (t.warning, "Steam name conflict"),
-        CandidateStatus::Unavailable => (t.danger, "Unavailable"),
-    }
 }

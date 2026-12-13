@@ -11,7 +11,7 @@ use super::{error_text, header_row, section};
 pub(super) fn view(s: &AppState, t: &Theme, first: bool, content_width: f32) -> El {
     let mut refresh = button_with_label(
         "catalog-refresh",
-        if s.settings.catalog_loading {
+        if s.settings.catalog.loading {
             "Refreshing…"
         } else {
             "Refresh now"
@@ -19,7 +19,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool, content_width: f32) -> 
         Variant::Secondary,
         t,
     );
-    if s.settings.catalog_loading {
+    if s.settings.catalog.loading {
         refresh = refresh.disabled(true);
     } else {
         refresh = refresh.on_press(|s: &mut AppState| settings_state::refresh_catalog(s));
@@ -35,12 +35,12 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool, content_width: f32) -> 
         .py(10.0)
         .gap(8.0);
 
-    match &s.settings.catalog {
+    match &s.settings.catalog.status {
         None => {
             card = card
                 .child(header_row(t, "Steam catalog", Some(refresh)))
                 .child(
-                    text(if s.settings.catalog_loading {
+                    text(if s.settings.catalog.loading {
                         "Reading the cached catalog…"
                     } else {
                         "Catalog status has not been checked."
@@ -82,7 +82,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool, content_width: f32) -> 
         }
     }
 
-    if let Some(error) = &s.settings.catalog_error {
+    if let Some(error) = &s.settings.catalog.error {
         card = card.child(error_text(t, error));
     }
 

@@ -1,5 +1,3 @@
-use std::sync::atomic::Ordering;
-
 use super::worker::BatchItemResult;
 use super::{BatchOutcome, BatchRowState};
 use crate::app::AppState;
@@ -60,9 +58,7 @@ impl AppState {
     }
 
     fn apply_batch_results(&mut self) -> bool {
-        let Some(results) = self.batch.results.clone() else {
-            return false;
-        };
+        let results = self.batch.job.results();
         let pending: Vec<BatchItemResult> = {
             let results = results.lock().unwrap_or_else(|error| error.into_inner());
             if results.len() <= self.batch.applied_results {
@@ -203,7 +199,7 @@ impl AppState {
             changed = true;
         }
 
-        if let Some(result) = self.batch.run.take() {
+        if let Some(result) = self.batch.job.take() {
             self.batch.running = false;
             match result {
                 Ok(run) => {
@@ -261,8 +257,6 @@ impl AppState {
                     };
                     self.batch.done = true;
                     self.batch.outcome = Some(outcome);
-                    self.batch.progress = None;
-                    self.batch.results = None;
                     self.reopen_steam_after_import();
                 }
                 Err(error) => {
@@ -274,8 +268,6 @@ impl AppState {
                         }
                     }
                     self.batch.error = Some(error);
-                    self.batch.progress = None;
-                    self.batch.results = None;
                     self.batch.run_warnings.clear();
                     self.reopen_steam_after_import();
                 }
@@ -283,11 +275,8 @@ impl AppState {
             changed = true;
         }
 
-        if let Some(progress) = &self.batch.progress {
-            let progress = progress.load(Ordering::SeqCst);
-            if progress != self.batch.finished && self.apply_batch_results() {
-                changed = true;
-            }
+        if self.batch.job.progress() != self.batch.finished && self.apply_batch_results() {
+            changed = true;
         }
 
         changed

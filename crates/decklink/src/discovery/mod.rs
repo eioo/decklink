@@ -1,5 +1,8 @@
 //! Local game discovery. Read-only by construction.
 
+/// Installation id used for executables selected by hand rather than by a scan.
+pub const MANUAL_INSTALLATION_ID: &str = "manual";
+
 pub mod candidate;
 pub mod duplicates;
 pub mod executable;

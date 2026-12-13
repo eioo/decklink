@@ -8,7 +8,7 @@ use crate::ui::theme::{RADIUS, Theme, type_};
 use super::{error_text, header_row, section};
 
 pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
-    let busy = s.settings.steam_loading || s.settings.target_busy;
+    let busy = s.settings.steam.loading() || s.settings.steam.target_busy;
     let mut refresh = button_with_label(
         "settings-refresh-steam",
         if busy { "Detecting…" } else { "Refresh" },
@@ -27,14 +27,14 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
             .gap(10.0)
             .child(header_row(t, "Detected installations", Some(refresh)));
 
-    if let Some(error) = &s.settings.steam_error {
+    if let Some(error) = s.settings.steam.error() {
         content = content.child(error_text(t, error));
     }
 
-    match &s.settings.steam {
+    match s.settings.steam.value() {
         None => {
             content = content.child(
-                text(if s.settings.steam_loading {
+                text(if s.settings.steam.loading() {
                     "Looking for Steam installations…"
                 } else {
                     "Steam detection has not run."
@@ -57,13 +57,13 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
                     t,
                     overview,
                     installation,
-                    s.settings.target_busy,
+                    s.settings.steam.target_busy,
                 ));
             }
         }
     }
 
-    if let Some(overview) = &s.settings.steam
+    if let Some(overview) = s.settings.steam.value()
         && !overview.warnings.is_empty()
     {
         let mut warnings = col().w_full().gap(4.0);

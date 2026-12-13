@@ -31,11 +31,10 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
         );
 
     let filters = LibraryFilter::ALL.into_iter().filter(|filter| {
-        *filter != LibraryFilter::Conflict
-            || s.has_status_group(crate::discovery::candidate::CandidateStatus::Conflict)
+        *filter != LibraryFilter::Conflict || s.filter_available(LibraryFilter::Conflict)
     });
     let artwork_available =
-        !s.artwork_ui.selections_loading && s.artwork_ui.selections_error.is_none();
+        !s.artwork_ui.selections.loading() && s.artwork_ui.selections.error().is_none();
     let mut missing_artwork =
         compact_button("missing-artwork", "Missing artwork", s.missing_artwork(), t)
             .disabled(!artwork_available)

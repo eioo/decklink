@@ -1,4 +1,4 @@
-use rune::{Color, El, SurfaceFit, col, el, icon, row, text};
+use rune::{Color, El, col, row, text};
 
 use crate::app::AppState;
 use crate::app::import_ui::{ImportMode, ImportOutcome, ImportUi};
@@ -7,9 +7,8 @@ use crate::discovery::executable::ExecutableKind;
 use crate::steam::identity::{executable_key, title_key};
 use crate::steam::offline_import::SkipReason;
 use crate::ui::components::status_dot;
-use crate::ui::icons::GAMEPAD;
+use crate::ui::cover::{CoverSpec, cover as cover_art};
 use crate::ui::theme::{RADIUS, Theme, type_};
-use crate::ui::{cover_gradient, cover_tone};
 
 pub(super) fn review_row(
     s: &AppState,
@@ -17,25 +16,16 @@ pub(super) fn review_row(
     import: &ImportUi,
     candidate: &ScanCandidate,
 ) -> El {
-    let tone = cover_tone(&candidate.title, t);
-    let (gradient_top, gradient_bottom) = cover_gradient(tone, t);
-    let mut cover = el()
-        .size(40.0, 60.0)
-        .radius(RADIUS)
-        .clip_rounded(RADIUS)
-        .border(1.0, t.line)
-        .fill(tone)
-        .gradient(gradient_top, gradient_bottom);
-    if let Some(image) = s.artwork_for(&candidate.id) {
-        cover = cover.child(
-            el().w_full()
-                .h_full()
-                .pixels_fit(image.pixels(), SurfaceFit::Fill),
-        );
-    } else {
-        cover = cover.child(icon(&GAMEPAD, 16.0).color(t.fg_faint));
-        cover = cover.center();
-    }
+    let art = cover_art(
+        s,
+        t,
+        &candidate.id,
+        &candidate.title,
+        CoverSpec::fixed(40.0, 60.0)
+            .radius(RADIUS)
+            .border(t.line)
+            .icon(16.0),
+    );
     let (state_color, state) = review_state(import, candidate, t);
     row()
         .key("import-review-row")
@@ -46,7 +36,7 @@ pub(super) fn review_row(
         .radius(RADIUS)
         .fill(t.surface)
         .border(1.0, t.line)
-        .child(cover)
+        .child(art)
         .child(
             col()
                 .grow(1.0)

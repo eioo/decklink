@@ -15,7 +15,7 @@ pub(super) fn view(s: &AppState, t: &Theme) -> El {
     let Some(library) = &s.library else {
         return col();
     };
-    let scan_folders = s.roots.as_ref().map_or(0, Vec::len);
+    let scan_folders = s.roots.value().map_or(0, Vec::len);
     let matches = library.shortcut_matches.len();
     let scanned = library
         .scanned_at

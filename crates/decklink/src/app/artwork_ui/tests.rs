@@ -1,30 +1,9 @@
 use super::*;
-use crate::app::library_view::LibraryViewPreferences;
-use crate::app::{
-    AppState, Screen, sample_candidate_artwork, sample_library, sample_roots, sample_steam_matches,
-};
+use crate::app::{AppState, Screen, sample_steam_matches};
 use rune::{Env, Runtime};
 
 fn state_with_inspector() -> AppState {
-    let library = sample_library();
-    let candidate_id = library
-        .candidates
-        .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
-        .map(|candidate| candidate.id.clone())
-        .expect("sample Celeste");
-    let mut state = AppState {
-        context: None,
-        library: Some(library),
-        roots: Some(sample_roots()),
-        library_loading: false,
-        view: LibraryViewPreferences::default(),
-        ..AppState::default()
-    };
-    state.open_inspector(&candidate_id);
-    let artwork = sample_candidate_artwork(&candidate_id, "Celeste");
-    state.artwork_ui.selections.insert(candidate_id, artwork);
-    state
+    crate::app::tests::TestApp::inspector_artwork()
 }
 
 fn runtime(state: AppState) -> Runtime<AppState> {

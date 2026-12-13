@@ -11,15 +11,15 @@ use crate::ui::theme::{CONTROL, RADIUS, Theme, type_};
 use super::{error_text, section};
 
 pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
-    let busy = s.settings.artwork_source_loading
-        || s.settings.artwork_source_busy
-        || s.settings.artwork_status_loading
-        || s.settings.artwork_key_busy;
-    let source_label = match s.settings.artwork_source {
+    let busy = s.settings.artwork.source_loading
+        || s.settings.artwork.source_busy
+        || s.settings.artwork.status_loading
+        || s.settings.artwork.key_busy;
+    let source_label = match s.settings.artwork.source {
         OfficialArtworkSource::Steam => "Steam Store (default)",
         OfficialArtworkSource::SteamGridDb => "SteamGridDB",
     };
-    let source_detail = match s.settings.artwork_source {
+    let source_detail = match s.settings.artwork.source {
         OfficialArtworkSource::Steam => {
             "Uses the local Steam catalog and official Steam Store images. No API key is required."
         }
@@ -45,7 +45,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
             "Official artwork source",
             source_label,
             busy,
-            s.settings.artwork_source_menu_open,
+            s.menu.is_open(crate::app::menu::Menu::ArtworkSource),
             t,
             |s: &mut AppState, tx| settings_state::open_artwork_source_menu(s, tx),
         ))
@@ -55,7 +55,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
                 .color(t.fg_faint)
                 .wrap(),
         );
-    if let Some(error) = &s.settings.artwork_source_error {
+    if let Some(error) = &s.settings.artwork.source_error {
         source = source.child(error_text(t, error));
     }
 
@@ -64,7 +64,8 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
     content = content.child(key_card(s, t, busy));
 
     if s.settings
-        .artwork_status
+        .artwork
+        .status
         .as_ref()
         .is_some_and(|status| status.configured && status.storage == "file")
     {
@@ -80,18 +81,19 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
         );
     }
 
-    if s.settings.artwork_editing {
+    if s.settings.artwork.editing {
         content = content.child(key_editor(s, t, busy));
     } else if s
         .settings
-        .artwork_status
+        .artwork
+        .status
         .as_ref()
         .is_some_and(|status| status.configured)
     {
         content = content.child(key_actions(s, t, busy));
     }
 
-    if let Some(feedback) = &s.settings.artwork_feedback {
+    if let Some(feedback) = &s.settings.artwork.feedback {
         content = content.child(
             text(feedback.text.clone())
                 .role(if feedback.error { "alert" } else { "status" })
@@ -113,27 +115,29 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
 fn key_card(s: &AppState, t: &Theme, busy: bool) -> El {
     let configured = s
         .settings
-        .artwork_status
+        .artwork
+        .status
         .as_ref()
         .is_some_and(|status| status.configured);
     let storage = s
         .settings
-        .artwork_status
+        .artwork
+        .status
         .as_ref()
         .map(|status| status.storage)
         .unwrap_or("session");
-    let description = if let Some(error) = &s.settings.artwork_status_error {
+    let description = if let Some(error) = &s.settings.artwork.status_error {
         error.clone()
-    } else if s.settings.artwork_status_loading {
+    } else if s.settings.artwork.status_loading {
         "Checking…".to_owned()
     } else if !configured {
         "Not configured".to_owned()
     } else {
         storage_description(storage).to_owned()
     };
-    let badge = if s.settings.artwork_status_error.is_some() {
+    let badge = if s.settings.artwork.status_error.is_some() {
         "Unavailable"
-    } else if s.settings.artwork_status_loading {
+    } else if s.settings.artwork.status_loading {
         "Checking…"
     } else if !configured {
         "Not configured"
@@ -158,7 +162,7 @@ fn key_card(s: &AppState, t: &Theme, busy: bool) -> El {
                 .child(
                     text(description)
                         .font(type_::METADATA)
-                        .color(if s.settings.artwork_status_error.is_some() {
+                        .color(if s.settings.artwork.status_error.is_some() {
                             t.danger
                         } else {
                             t.fg_faint
@@ -170,17 +174,17 @@ fn key_card(s: &AppState, t: &Theme, busy: bool) -> El {
             row()
                 .gap(6.0)
                 .center_y()
-                .child(if configured && s.settings.artwork_status_error.is_none() {
+                .child(if configured && s.settings.artwork.status_error.is_none() {
                     status_dot(t.success)
                 } else {
-                    icon(&SHIELD, 14.0).color(if s.settings.artwork_status_error.is_some() {
+                    icon(&SHIELD, 14.0).color(if s.settings.artwork.status_error.is_some() {
                         t.danger
                     } else {
                         t.fg_faint
                     })
                 })
                 .child(text(badge).font(type_::METADATA).color(
-                    if configured && s.settings.artwork_status_error.is_none() {
+                    if configured && s.settings.artwork.status_error.is_none() {
                         t.fg_muted
                     } else {
                         t.fg_faint
@@ -196,13 +200,14 @@ fn key_card(s: &AppState, t: &Theme, busy: bool) -> El {
 fn key_editor(s: &AppState, t: &Theme, busy: bool) -> El {
     let configured = s
         .settings
-        .artwork_status
+        .artwork
+        .status
         .as_ref()
         .is_some_and(|status| status.configured);
-    let can_save = !busy && !s.settings.artwork_key.text.trim().is_empty();
+    let can_save = !busy && !s.settings.artwork.key.text.trim().is_empty();
     let mut save = button_with_label(
         "settings-artwork-key-save",
-        if s.settings.artwork_key_busy {
+        if s.settings.artwork.key_busy {
             "Saving…"
         } else {
             "Save key"
@@ -215,7 +220,7 @@ fn key_editor(s: &AppState, t: &Theme, busy: bool) -> El {
     if can_save {
         save = save.on_press(|s: &mut AppState| settings_state::save_artwork_key(s));
     }
-    let field = text_input(&s.settings.artwork_key, type_::BODY)
+    let field = text_input(&s.settings.artwork.key, type_::BODY)
         .align_y(Align::Center)
         .key("settings-artwork-key")
         .label("SteamGridDB API key")
@@ -228,7 +233,7 @@ fn key_editor(s: &AppState, t: &Theme, busy: bool) -> El {
         .fill(t.window)
         .border(1.0, t.line)
         .placeholder("Paste your API key", t.fg_faint)
-        .on_edit(|s: &mut AppState| &mut s.settings.artwork_key)
+        .on_edit(|s: &mut AppState| &mut s.settings.artwork.key)
         .grow(1.0)
         .min_w(160.0);
     let mut actions = row().gap(8.0).flex_wrap();

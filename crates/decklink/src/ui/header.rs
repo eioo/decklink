@@ -7,10 +7,10 @@ use crate::ui::icons::{CLOSE, MAXIMIZE, MINIMIZE, RESTORE};
 use crate::ui::theme::{CONTROL, HEADER, HEADER_WIDE, RADIUS_WINDOW, Theme, type_};
 
 fn steam_status(s: &AppState, t: &Theme) -> (rune::Color, &'static str, Option<&'static str>) {
-    if s.steam_error.is_some() {
+    if s.steam.error().is_some() {
         return (t.danger, "Steam status unavailable", None);
     }
-    let Some(status) = &s.steam else {
+    let Some(status) = s.steam.value() else {
         return (t.fg_faint, "Checking Steam", None);
     };
     match status.mode {

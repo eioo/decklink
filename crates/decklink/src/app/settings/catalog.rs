@@ -9,19 +9,20 @@ pub(super) fn refresh_status(s: &mut AppState) {
     let Some(context) = s.context.clone() else {
         return;
     };
-    s.settings.catalog_loading = true;
-    s.settings.catalog_error = None;
+    s.settings.catalog.loading = true;
+    s.settings.catalog.error = None;
     s.settings
-        .catalog_load
+        .catalog
+        .load
         .request(context, |context| context.catalog_status());
 }
 
 pub(super) fn bootstrap(s: &mut AppState) {
-    if s.settings.catalog_bootstrap {
+    if s.settings.catalog.bootstrap {
         return;
     }
-    s.settings.catalog_bootstrap = true;
-    if s.settings.catalog_loading {
+    s.settings.catalog.bootstrap = true;
+    if s.settings.catalog.loading {
         return;
     }
     refresh_status(s);
@@ -32,19 +33,19 @@ pub(super) fn refresh(s: &mut AppState) {
 }
 
 fn start_refresh(s: &mut AppState, force: bool) -> bool {
-    if s.settings.catalog_loading {
+    if s.settings.catalog.loading {
         return false;
     }
     let Some(context) = s.context.clone() else {
-        s.settings.catalog_error =
+        s.settings.catalog.error =
             Some("DeckLink cannot refresh the catalog without its app context.".to_owned());
         return false;
     };
-    s.settings.catalog_loading = true;
-    s.settings.catalog_error = None;
-    s.settings.last_catalog_poll = 0.0;
-    s.settings.catalog_poll.cancel();
-    let status = s.settings.catalog.get_or_insert(CatalogStatus {
+    s.settings.catalog.loading = true;
+    s.settings.catalog.error = None;
+    s.settings.catalog.last_poll = 0.0;
+    s.settings.catalog.poll_load.cancel();
+    let status = s.settings.catalog.status.get_or_insert(CatalogStatus {
         ready: false,
         count: 0,
         hash: None,
@@ -60,7 +61,7 @@ fn start_refresh(s: &mut AppState, force: bool) -> bool {
     status.downloaded_bytes = 0;
     status.total_bytes = None;
     status.last_error = None;
-    s.settings.catalog_refresh.request(context, move |context| {
+    s.settings.catalog.refresh.request(context, move |context| {
         if force {
             context.refresh_catalog()
         } else {
@@ -74,33 +75,33 @@ pub(super) fn poll(s: &mut AppState, now: f64) -> bool {
     let mut changed = false;
     let mut finish_bootstrap = false;
 
-    if let Some(status) = s.settings.catalog_load.take() {
-        s.settings.catalog = Some(status);
-        s.settings.catalog_loading = false;
-        finish_bootstrap = std::mem::take(&mut s.settings.catalog_bootstrap);
+    if let Some(status) = s.settings.catalog.load.take() {
+        s.settings.catalog.status = Some(status);
+        s.settings.catalog.loading = false;
+        finish_bootstrap = std::mem::take(&mut s.settings.catalog.bootstrap);
         changed = true;
     }
 
-    if let Some(status) = s.settings.catalog_poll.take() {
-        s.settings.catalog = Some(status);
+    if let Some(status) = s.settings.catalog.poll_load.take() {
+        s.settings.catalog.status = Some(status);
         changed = true;
     }
 
-    if let Some(result) = s.settings.catalog_refresh.take() {
-        s.settings.catalog_loading = false;
-        s.settings.catalog_poll.cancel();
+    if let Some(result) = s.settings.catalog.refresh.take() {
+        s.settings.catalog.loading = false;
+        s.settings.catalog.poll_load.cancel();
         match result {
             Ok(status) => {
-                s.settings.catalog = Some(status);
-                s.settings.catalog_error = None;
+                s.settings.catalog.status = Some(status);
+                s.settings.catalog.error = None;
             }
             Err(error) => {
-                if let Some(status) = &mut s.settings.catalog {
+                if let Some(status) = &mut s.settings.catalog.status {
                     status.refreshing = false;
                     status.phase = "error";
                     status.last_error = Some(error.clone());
                 }
-                s.settings.catalog_error = Some(error);
+                s.settings.catalog.error = Some(error);
             }
         }
         changed = true;
@@ -110,14 +111,15 @@ pub(super) fn poll(s: &mut AppState, now: f64) -> bool {
         changed |= start_refresh(s, false);
     }
 
-    if s.settings.catalog_loading
-        && s.settings.catalog.is_some()
-        && now - s.settings.last_catalog_poll >= POLL_SECONDS
+    if s.settings.catalog.loading
+        && s.settings.catalog.status.is_some()
+        && now - s.settings.catalog.last_poll >= POLL_SECONDS
         && let Some(context) = s.context.clone()
     {
-        s.settings.last_catalog_poll = now;
+        s.settings.catalog.last_poll = now;
         s.settings
-            .catalog_poll
+            .catalog
+            .poll_load
             .request(context, |context| context.catalog_status());
     }
 

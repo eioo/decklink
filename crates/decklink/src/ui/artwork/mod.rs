@@ -1,3 +1,8 @@
+//! Artwork dialog composition.
+//!
+//! Feature modules render the dialogs; this layer owns their stacking order
+//! and the bulk dialog entry point used by the library overlay host.
+
 mod bulk;
 mod match_dialog;
 mod picker;

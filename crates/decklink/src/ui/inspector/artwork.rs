@@ -84,14 +84,14 @@ pub fn panel(s: &AppState, t: &Theme, candidate_id: &str) -> El {
 
     if let Some(error) = &s.artwork_ui.error {
         content = content.child(
-            text(error.clone())
+            text(error)
                 .font(type_::METADATA)
                 .color(t.danger)
                 .wrap_anywhere(),
         );
-    } else if let Some(error) = &s.artwork_ui.selections_error {
+    } else if let Some(error) = s.artwork_ui.selections.error() {
         content = content.child(
-            text(error.clone())
+            text(error)
                 .font(type_::METADATA)
                 .color(t.danger)
                 .wrap_anywhere(),
@@ -103,7 +103,7 @@ pub fn panel(s: &AppState, t: &Theme, candidate_id: &str) -> El {
                 .color(t.success)
                 .wrap(),
         );
-    } else if s.artwork_ui.selections_loading {
+    } else if s.artwork_ui.selections.loading() {
         content = content.child(
             text("Loading saved artwork…")
                 .font(type_::METADATA)

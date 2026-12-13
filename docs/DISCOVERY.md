@@ -11,6 +11,20 @@ DeckLink scans user-approved folders and removable media without running any fil
 
 The scan and grouping implementation lives in [`crates/decklink/src/discovery/`](../crates/decklink/src/discovery/). Check its rules and tests before changing heuristics. A high score is a recommendation, not proof the game launches.
 
+## Display title ownership
+
+- The installation title is the display name for the card, inspector and import.
+  Candidate titles mirror it so identity and offline import see the same name.
+- Editing “Display name” is an installation rename, even when the inspector was
+  opened from a non-preferred target. DeckLink writes the installation decision
+  and the candidate override together.
+- An explicit installation title wins over candidate titles during merge.
+- Legacy candidate-only renames are promoted only when the recommended target’s
+  candidate title differs from the scan title. Saving launch options alone must
+  not rename an installation.
+- Manual executables use the reserved `manual` installation id; don’t compare it
+  as a literal at call sites.
+
 ## Identity and duplicates
 
 - Local identity can come from manifests, `steam_appid.txt`, GOG metadata, desktop entries or bounded executable metadata. Keep it separate from installed Steam shortcut matching.

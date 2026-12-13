@@ -3,50 +3,62 @@
 use crate::app::AppState;
 
 pub fn refresh(s: &mut AppState) {
-    if s.settings.backups_loading || s.settings.backup_restoring.is_some() {
+    if s.settings.backups.loading() || s.settings.backups.restoring.is_some() {
         return;
     }
     let Some(context) = s.context.clone() else {
-        s.settings.backups_error =
-            Some("DeckLink cannot read import backups without its app context.".to_owned());
+        s.settings
+            .backups
+            .set_error("DeckLink cannot read import backups without its app context.".to_owned());
         return;
     };
-    s.settings.backups_loading = true;
-    s.settings.backups_error = None;
-    s.settings
-        .backups_load
-        .request(context, |context| context.import_backups());
+    s.settings.backups.begin(move || context.import_backups());
 }
 
 pub fn begin_restore_backup(s: &mut AppState, backup_id: String) {
-    if s.settings.backups_loading || s.settings.backup_restoring.is_some() {
+    if s.settings.backups.loading() || s.settings.backups.restoring.is_some() {
         return;
     }
-    s.settings.backups_error = None;
-    s.settings.backups_notice = None;
-    s.settings.backup_confirm = Some(backup_id);
+    s.settings.backups.restore.clear();
+    s.settings.backups.notice = None;
+    s.settings.backups.confirm = Some(backup_id);
 }
 
 pub fn cancel_restore_backup(s: &mut AppState) {
-    s.settings.backup_confirm = None;
+    s.settings.backups.confirm = None;
 }
 
 pub fn restore_backup(s: &mut AppState, backup_id: String) {
-    if s.settings.backups_loading || s.settings.backup_restoring.is_some() {
+    if s.settings.backups.loading() || s.settings.backups.restoring.is_some() {
         return;
     }
-    s.settings.backup_confirm = None;
+    s.settings.backups.confirm = None;
     let Some(context) = s.context.clone() else {
-        s.settings.backups_error =
-            Some("DeckLink cannot restore an import backup without its app context.".to_owned());
+        s.settings.backups.restore.set_error(
+            "DeckLink cannot restore an import backup without its app context.".to_owned(),
+        );
         return;
     };
-    s.settings.backups_error = None;
-    s.settings.backups_notice = None;
-    s.settings.backup_restoring = Some(backup_id.clone());
+    s.settings.backups.notice = None;
+    s.settings.backups.restoring = Some(backup_id.clone());
     s.settings
-        .backup_restore
-        .request((context, backup_id), |(context, backup_id)| {
-            context.restore_import_backup(backup_id)
-        });
+        .backups
+        .restore
+        .begin(move || context.restore_import_backup(backup_id));
+}
+
+pub(super) fn poll(s: &mut AppState) -> bool {
+    let mut changed = s.settings.backups.poll();
+    if s.settings.backups.restore.poll() {
+        s.settings.backups.restoring = None;
+        s.settings.backups.confirm = None;
+        if s.settings.backups.restore.error().is_none() {
+            s.settings.backups.notice = Some("Backup restored.".to_owned());
+            refresh(s);
+            s.refresh_library();
+            super::refresh_steam(s);
+        }
+        changed = true;
+    }
+    changed
 }

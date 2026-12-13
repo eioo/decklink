@@ -141,7 +141,7 @@ impl AppState {
     }
 
     pub fn close_steam_match_dialog(&mut self, tx: &mut rune::Tx) {
-        if self.artwork_ui.match_busy {
+        if !self.can_close_overlay(crate::app::overlays::Overlay::SteamMatch) {
             return;
         }
         self.artwork_ui.match_dialog = None;

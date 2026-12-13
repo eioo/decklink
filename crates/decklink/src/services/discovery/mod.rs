@@ -16,13 +16,14 @@ use crate::services::context::AppHandle;
 
 use crate::discovery::scanner::DiscoverySnapshot;
 use crate::steam::targets::SteamTargetSelection;
+use crate::storage::atomic::write_pair_atomic;
 use crate::storage::candidate_overrides::{
-    CANDIDATE_OVERRIDES_FILE_NAME, CandidateOverride, load_candidate_overrides,
-    save_candidate_overrides,
+    CANDIDATE_OVERRIDES_FILE_NAME, CandidateOverride, encode_candidate_overrides,
+    load_candidate_overrides, save_candidate_overrides,
 };
 use crate::storage::installation_overrides::{
-    INSTALLATION_OVERRIDES_FILE_NAME, InstallationOverride, load_installation_overrides,
-    save_installation_overrides,
+    INSTALLATION_OVERRIDES_FILE_NAME, InstallationOverride, encode_installation_overrides,
+    load_installation_overrides, save_installation_overrides,
 };
 use crate::storage::library_snapshot::{
     LIBRARY_SNAPSHOT_FILE_NAME, load_library_snapshot, save_library_snapshot,
@@ -114,6 +115,30 @@ fn save_installation_decisions(
 ) -> Result<(), String> {
     let path = installation_overrides_path(app)?;
     save_installation_overrides(&path, installations).map_err(|error| format!("{error}"))
+}
+
+/// Persists a candidate override and its matching installation decision together.
+///
+/// The installation file is written second; if that write fails, the candidate
+/// file is restored so the next build cannot observe a half-applied rename.
+pub(super) fn save_library_edits(
+    app: &AppHandle,
+    overrides: &[CandidateOverride],
+    decisions: &[InstallationOverride],
+) -> Result<(), String> {
+    let overrides_path = overrides_path(app)?;
+    let decisions_path = installation_overrides_path(app)?;
+    let overrides_bytes =
+        encode_candidate_overrides(overrides).map_err(|error| format!("{error}"))?;
+    let decisions_bytes =
+        encode_installation_overrides(decisions).map_err(|error| format!("{error}"))?;
+    write_pair_atomic(
+        &overrides_path,
+        &overrides_bytes,
+        &decisions_path,
+        &decisions_bytes,
+    )
+    .map_err(|error| format!("Could not save the game edit: {error}"))
 }
 
 fn load_cached_snapshot(app: &AppHandle) -> Result<Option<DiscoverySnapshot>, String> {

@@ -9,7 +9,7 @@ use super::{error_text, header_row, section};
 pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
     let mut add_folder = button_with_label(
         "settings-add-folder",
-        if s.settings.roots_busy {
+        if s.settings.roots.loading() {
             "Updating…"
         } else {
             "Add folder"
@@ -17,7 +17,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
         Variant::Secondary,
         t,
     );
-    if s.settings.roots_busy {
+    if s.settings.roots.loading() {
         add_folder = add_folder.disabled(true);
     } else {
         add_folder = add_folder.on_press(choose_folder);
@@ -29,16 +29,11 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
             .gap(10.0)
             .child(header_row(t, "Approved folders", Some(add_folder)));
 
-    if let Some(error) = s
-        .settings
-        .roots_error
-        .as_deref()
-        .or(s.roots_error.as_deref())
-    {
+    if let Some(error) = s.settings.roots.error().or(s.roots.error()) {
         content = content.child(error_text(t, error));
     }
 
-    match &s.roots {
+    match s.roots.value() {
         None => {
             content = content.child(
                 text("Loading approved folders…")
@@ -67,7 +62,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
                     Variant::Danger,
                     t,
                 );
-                if s.settings.roots_busy {
+                if s.settings.roots.loading() {
                     remove = remove.disabled(true);
                 } else {
                     let id = root.id.clone();
@@ -102,7 +97,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
 
     let mut add_executable = button_with_label(
         "settings-add-executable",
-        if s.settings.manual_busy {
+        if s.settings.manual.loading() {
             "Adding executable…"
         } else {
             "Add executable"
@@ -110,7 +105,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
         Variant::Primary,
         t,
     );
-    if s.settings.manual_busy {
+    if s.settings.manual.loading() {
         add_executable = add_executable.disabled(true);
     } else {
         add_executable = add_executable.on_press(choose_executable);
@@ -136,10 +131,10 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
                 )
                 .child(add_executable),
         );
-    if let Some(error) = &s.settings.manual_error {
+    if let Some(error) = s.settings.manual.error() {
         manual = manual.child(error_text(t, error));
     }
-    if let Some(notice) = &s.settings.manual_notice {
+    if let Some(notice) = &s.settings.manual.notice {
         manual = manual.child(
             text(notice.clone())
                 .font(type_::METADATA)
@@ -188,8 +183,9 @@ fn choose_executable(_s: &mut AppState, tx: &mut Tx) {
         }
         Ok(None) => {}
         Err(error) => {
-            s.settings.manual_error =
-                Some(format!("Could not open the executable picker: {error}"));
+            s.settings
+                .manual
+                .set_error(format!("Could not open the executable picker: {error}"));
         }
     });
 }

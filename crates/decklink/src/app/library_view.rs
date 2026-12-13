@@ -154,11 +154,8 @@ pub struct LibraryGroup {
     pub targets: Vec<ScanCandidate>,
 }
 
-pub fn groups(
-    library: &LibrarySnapshot,
-    preferences: LibraryViewPreferences,
-    query: &str,
-) -> Vec<LibraryGroup> {
+/// Builds every visible group once, without applying the current view.
+pub fn all_groups(library: &LibrarySnapshot) -> Vec<LibraryGroup> {
     let installations: HashMap<&str, &Installation> = library
         .installations
         .iter()
@@ -175,32 +172,17 @@ pub fn groups(
             .push(candidate);
     }
 
-    let mut result: Vec<LibraryGroup> = grouped
+    grouped
         .into_iter()
         .filter_map(|(id, targets)| {
             let installation = installations.get(id).copied();
             let target = pick_target(&targets, installation)?;
-            if !preferences.filter.matches(target.status) {
-                return None;
-            }
             let title = installation
                 .map(|value| value.title.clone())
                 .unwrap_or_else(|| target.title.clone());
             let root = installation
                 .map(|value| value.root.clone())
                 .unwrap_or_else(|| target.installation_root.clone());
-            let needle = query.trim().to_lowercase();
-            if !needle.is_empty()
-                && !title.to_lowercase().contains(&needle)
-                && !root.to_lowercase().contains(&needle)
-                && !targets.iter().any(|candidate| {
-                    candidate.title.to_lowercase().contains(&needle)
-                        || candidate.executable.to_lowercase().contains(&needle)
-                        || candidate.working_directory.to_lowercase().contains(&needle)
-                })
-            {
-                return None;
-            }
             Some(LibraryGroup {
                 id: id.to_owned(),
                 title,
@@ -209,6 +191,30 @@ pub fn groups(
                 targets: targets.into_iter().cloned().collect(),
             })
         })
+        .collect()
+}
+
+/// Applies search, status and sort preferences to an already built group list.
+pub fn apply_view(
+    groups: &[LibraryGroup],
+    preferences: LibraryViewPreferences,
+    query: &str,
+) -> Vec<LibraryGroup> {
+    let needle = query.trim().to_lowercase();
+    let mut result: Vec<LibraryGroup> = groups
+        .iter()
+        .filter(|group| preferences.filter.matches(group.target.status))
+        .filter(|group| {
+            needle.is_empty()
+                || group.title.to_lowercase().contains(&needle)
+                || group.root.to_lowercase().contains(&needle)
+                || group.targets.iter().any(|candidate| {
+                    candidate.title.to_lowercase().contains(&needle)
+                        || candidate.executable.to_lowercase().contains(&needle)
+                        || candidate.working_directory.to_lowercase().contains(&needle)
+                })
+        })
+        .cloned()
         .collect();
 
     result.sort_by(|left, right| {
@@ -222,6 +228,14 @@ pub fn groups(
         }
     });
     result
+}
+
+pub fn groups(
+    library: &LibrarySnapshot,
+    preferences: LibraryViewPreferences,
+    query: &str,
+) -> Vec<LibraryGroup> {
+    apply_view(&all_groups(library), preferences, query)
 }
 
 fn pick_target<'a>(

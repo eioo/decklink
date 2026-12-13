@@ -5,16 +5,12 @@
 //! Steam. Games that need a Steam match can be opened in the inspector for the
 //! existing match chooser.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-
-use rune::Latest;
-
 mod worker;
 
 use self::worker::{BulkArtworkItem, BulkArtworkRun, run_bulk_artwork};
 
 use super::AppState;
+use crate::app::stream_job::StreamJob;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BulkArtworkScope {
@@ -65,24 +61,26 @@ pub struct BulkArtworkState {
     pub total: usize,
     pub finished: usize,
     applied_results: usize,
-    progress: Option<Arc<AtomicUsize>>,
-    results: Option<Arc<Mutex<Vec<BulkArtworkItem>>>>,
-    waker: Option<rune::Waker>,
-    run: Latest<Result<BulkArtworkRun, String>>,
+    job: StreamJob<BulkArtworkRun, BulkArtworkItem>,
 }
 
 impl BulkArtworkState {
     pub fn set_waker(&mut self, waker: rune::Waker) {
-        self.waker = Some(waker.clone());
-        self.run.set_waker(waker);
+        self.job.set_waker(waker);
     }
 
     fn reset(&mut self) {
-        let waker = self.waker.clone();
-        *self = Self::default();
-        if let Some(waker) = waker {
-            self.set_waker(waker);
-        }
+        self.open = false;
+        self.scope = BulkArtworkScope::default();
+        self.rows.clear();
+        self.running = false;
+        self.done = false;
+        self.error = None;
+        self.outcome = None;
+        self.total = 0;
+        self.finished = 0;
+        self.applied_results = 0;
+        self.job.reset();
     }
 
     pub fn can_run(&self) -> bool {
@@ -162,13 +160,7 @@ impl AppState {
     }
 
     pub fn open_bulk_artwork(&mut self) {
-        if self.bulk_artwork.open
-            || self.batch.open
-            || self.import.open
-            || self.report.open
-            || self.inspector.saving
-            || self.artwork_ui.busy()
-        {
+        if !self.can_open_overlay(crate::app::overlays::Overlay::BulkArtwork) {
             return;
         }
         let selected = self.bulk_artwork_scope_count(BulkArtworkScope::Selected);
@@ -182,7 +174,7 @@ impl AppState {
     }
 
     pub fn close_bulk_artwork(&mut self, tx: &mut rune::Tx) {
-        if self.bulk_artwork.running {
+        if !self.can_close_overlay(crate::app::overlays::Overlay::BulkArtwork) {
             return;
         }
         self.bulk_artwork.reset();
@@ -227,27 +219,21 @@ impl AppState {
                 detail: String::new(),
             })
             .collect();
-        let progress = Arc::new(AtomicUsize::new(0));
-        let results = Arc::new(Mutex::new(Vec::new()));
-        self.bulk_artwork.progress = Some(progress.clone());
-        self.bulk_artwork.results = Some(results.clone());
         let jobs = self
             .bulk_artwork
             .rows
             .iter()
             .map(|row| (row.candidate_id.clone(), row.title.clone()))
             .collect();
-        let waker = self.bulk_artwork.waker.clone();
-        self.bulk_artwork.run.request(
-            (context, jobs, progress, results, waker),
-            |(context, jobs, progress, results, waker)| {
+        self.bulk_artwork
+            .job
+            .begin(move |progress, results, waker| {
                 run_bulk_artwork(context, jobs, progress, results, waker)
-            },
-        );
+            });
     }
 
     pub fn review_bulk_artwork_match(&mut self, candidate_id: &str) {
-        if self.bulk_artwork.running {
+        if !self.can_close_overlay(crate::app::overlays::Overlay::BulkArtwork) {
             return;
         }
         self.bulk_artwork.reset();
@@ -289,9 +275,7 @@ impl AppState {
     }
 
     fn apply_bulk_artwork_results(&mut self) -> bool {
-        let Some(results) = self.bulk_artwork.results.clone() else {
-            return false;
-        };
+        let results = self.bulk_artwork.job.results();
         let pending: Vec<BulkArtworkItem> = {
             let results = results.lock().unwrap_or_else(|error| error.into_inner());
             if results.len() <= self.bulk_artwork.applied_results {
@@ -336,10 +320,7 @@ impl AppState {
             })
             .collect();
         if !urls.is_empty() {
-            self.artwork_load
-                .request((context, urls), |(context, urls)| {
-                    context.fetch_artwork(urls)
-                });
+            self.covers.want_urls(Some(&context), urls);
         }
     }
 
@@ -347,7 +328,7 @@ impl AppState {
         let mut changed = false;
         changed |= self.apply_bulk_artwork_results();
 
-        if let Some(result) = self.bulk_artwork.run.take() {
+        if let Some(result) = self.bulk_artwork.job.take() {
             self.bulk_artwork.running = false;
             match result {
                 Ok(run) => {
@@ -362,8 +343,6 @@ impl AppState {
                         needs_match: self.bulk_artwork.needs_match_count(),
                         failed: self.bulk_artwork.failed_count(),
                     });
-                    self.bulk_artwork.progress = None;
-                    self.bulk_artwork.results = None;
                 }
                 Err(error) => {
                     for row in &mut self.bulk_artwork.rows {
@@ -373,18 +352,15 @@ impl AppState {
                         }
                     }
                     self.bulk_artwork.error = Some(error);
-                    self.bulk_artwork.progress = None;
-                    self.bulk_artwork.results = None;
                 }
             }
             changed = true;
         }
 
-        if let Some(progress) = &self.bulk_artwork.progress {
-            let progress = progress.load(Ordering::SeqCst);
-            if progress != self.bulk_artwork.finished && self.apply_bulk_artwork_results() {
-                changed = true;
-            }
+        if self.bulk_artwork.job.progress() != self.bulk_artwork.finished
+            && self.apply_bulk_artwork_results()
+        {
+            changed = true;
         }
 
         changed

@@ -40,3 +40,26 @@ JavaScript runtime or Tauri command boundary.
 For behavior and safeguards, see [game discovery](DISCOVERY.md) and
 [Steam integration](STEAM_INTEGRATION.md). Use the code and tests for current
 field names rather than duplicating wire shapes here.
+
+## State and shared UI ownership
+
+- `app/load.rs` owns the simple latest-value async state (`Load<T>`).
+  `app/stream_job.rs` owns the progress/results cursor used by bulk artwork,
+  batch import and single import. Feature states do not hand-roll those fields.
+- `app/overlays.rs` owns overlay precedence, Escape closing and the shared
+  `can_open`/`can_close` gates. `app/menu.rs` owns the popup request and which
+  feature menu is open.
+- `app/cover_store.rs`, `app/cover_cache.rs` (under `artwork/`) and
+  `app/group_index.rs` own cover demand/LRU state, the disposable disk cache and
+  grouping/status availability.
+- `app/app_view.rs` composes the shell and overlays; `app/scan.rs` owns scan
+  polling and `app/selection.rs` owns selection mode. Inspector saves, menus and
+  completion polling live in `app/inspector/actions.rs`.
+- `app/settings/` owns one panel state and poll function each for Steam, scan
+  roots, manual executables, artwork, catalog and backups. The top-level
+  settings poll only delegates.
+- `ui/cover.rs`, `ui/game_status.rs` and `ui/library/item.rs` own cover fallback
+  policy, candidate status and the grid/list selection projection. Report
+  inputs, radios and checkboxes use the shared controls in `ui/components.rs`.
+- `services/artwork/` separates credential commands, client reuse, matching,
+  saved selections, live Steam application and path resolution.

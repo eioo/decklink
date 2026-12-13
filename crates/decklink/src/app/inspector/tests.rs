@@ -1,30 +1,9 @@
+use super::actions::installation_edit;
 use super::*;
 use crate::app::sample_library;
-use crate::discovery::candidate::CandidateStatus;
 
 fn state() -> AppState {
-    let mut state = AppState {
-        context: None,
-        library: Some(sample_library()),
-        library_loading: false,
-        ..AppState::default()
-    };
-    let id = state
-        .library
-        .as_ref()
-        .unwrap()
-        .candidates
-        .iter()
-        .find(|candidate| {
-            candidate.title == "Celeste"
-                && candidate.status == CandidateStatus::Discovered
-                && candidate.recommended
-        })
-        .unwrap()
-        .id
-        .clone();
-    state.open_inspector(&id);
-    state
+    crate::app::tests::TestApp::with_inspector()
 }
 
 #[test]

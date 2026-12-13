@@ -104,7 +104,7 @@ fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
             message: error.clone(),
             detail: None,
         }
-    } else if s.library_error.is_some() || s.roots_error.is_some() || s.scan_error.is_some() {
+    } else if s.library_error.is_some() || s.roots.error().is_some() || s.scan_error.is_some() {
         BaseStatus {
             color: t.danger,
             message: "Needs attention".to_owned(),
@@ -159,7 +159,7 @@ fn base_status(s: &AppState, t: &Theme) -> BaseStatus {
 fn library_warning(s: &AppState) -> Option<String> {
     if s.startup_error.is_some()
         || s.library_error.is_some()
-        || s.roots_error.is_some()
+        || s.roots.error().is_some()
         || s.scan_error.is_some()
     {
         return None;
@@ -181,8 +181,8 @@ struct CatalogLine {
 }
 
 fn catalog_status(s: &AppState, t: &Theme) -> Option<CatalogLine> {
-    let Some(status) = &s.settings.catalog else {
-        if s.settings.catalog_loading {
+    let Some(status) = &s.settings.catalog.status else {
+        if s.settings.catalog.loading {
             return Some(CatalogLine {
                 color: t.accent,
                 label: "Reading the cached catalog",
@@ -190,7 +190,7 @@ fn catalog_status(s: &AppState, t: &Theme) -> Option<CatalogLine> {
                 retry: false,
             });
         }
-        if s.settings.catalog_error.is_some() {
+        if s.settings.catalog.error.is_some() {
             return Some(CatalogLine {
                 color: t.warning,
                 label: "Catalog update failed",

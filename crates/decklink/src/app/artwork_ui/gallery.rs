@@ -51,7 +51,7 @@ impl AppState {
         let Some(group) = self.inspected_group() else {
             return;
         };
-        let Some(artwork) = self.artwork_ui.selections.get(&group.target.id) else {
+        let Some(artwork) = self.artwork_ui.for_candidate(&group.target.id) else {
             return;
         };
         let mut urls = Vec::new();
@@ -90,10 +90,10 @@ impl AppState {
         };
         let mut loaded = 0usize;
         let mut failed = false;
-        if self.image_cache.is_none() {
-            self.image_cache = Some(rune::ImageCache::new(std::sync::Arc::new(|| {})));
+        if self.artwork_ui.image_cache.is_none() {
+            self.artwork_ui.image_cache = Some(rune::ImageCache::new(std::sync::Arc::new(|| {})));
         }
-        if let Some(cache) = &self.image_cache {
+        if let Some(cache) = &self.artwork_ui.image_cache {
             for (url, result) in results {
                 let Ok(bytes) = result else {
                     failed = true;
@@ -126,7 +126,7 @@ impl AppState {
             Ok(values) => {
                 self.set_selections(values);
                 if let Some(candidate_id) = deleted {
-                    self.artwork.remove(&candidate_id);
+                    self.covers.remove(&candidate_id);
                 }
                 self.artwork_ui.saved_dialog_open = false;
                 self.artwork_ui.error = None;

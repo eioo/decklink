@@ -1,6 +1,4 @@
 use std::collections::HashSet;
-use std::sync::atomic::AtomicUsize;
-use std::sync::{Arc, Mutex};
 
 use super::worker::{BatchLiveJob, live_draft, run_live_batch, run_offline_batch};
 use super::{BatchRow, BatchRowState};
@@ -71,12 +69,7 @@ impl AppState {
     }
 
     pub fn open_batch_import_review(&mut self) {
-        if self.batch.open
-            || self.import.open
-            || self.report.open
-            || self.inspector.saving
-            || self.inspector_dirty()
-        {
+        if !self.can_open_overlay(crate::app::overlays::Overlay::BatchImport) {
             return;
         }
         let targets = self.review_import_targets();
@@ -90,7 +83,7 @@ impl AppState {
     }
 
     pub fn close_batch_import(&mut self, tx: &mut rune::Tx) {
-        if self.batch.busy() {
+        if !self.can_close_overlay(crate::app::overlays::Overlay::BatchImport) {
             return;
         }
         self.batch.reset();
@@ -128,8 +121,7 @@ impl AppState {
         self.batch.total = 0;
         self.batch.finished = 0;
         self.batch.applied_results = 0;
-        self.batch.progress = None;
-        self.batch.results = None;
+        self.batch.job.reset();
         self.batch.auto_run = false;
         self.batch.closed_steam = false;
         self.batch.reopened = false;
@@ -163,6 +155,7 @@ impl AppState {
         self.batch.reopened = false;
         self.batch.reopen_error = None;
         self.batch.auto_run = false;
+        self.batch.job.reset();
         let Some(context) = self.context.clone() else {
             self.batch.mode = ImportMode::Unavailable;
             self.batch.checking = false;
@@ -192,8 +185,6 @@ impl AppState {
         self.batch.finished = 0;
         self.batch.run_warnings.clear();
         self.batch.applied_results = 0;
-        self.batch.progress = None;
-        self.batch.results = None;
         for row in &mut self.batch.rows {
             if row.actionable() {
                 row.state = BatchRowState::Running;
@@ -232,17 +223,9 @@ impl AppState {
                     self.batch.error = Some("No games are ready to import.".to_owned());
                     return;
                 }
-                let progress = Arc::new(AtomicUsize::new(0));
-                let results = Arc::new(Mutex::new(Vec::new()));
-                self.batch.progress = Some(progress.clone());
-                self.batch.results = Some(results.clone());
-                let waker = self.batch.waker.clone();
-                self.batch.run.request(
-                    (context, jobs, progress, results, waker),
-                    |(context, jobs, progress, results, waker)| {
-                        run_live_batch(context, jobs, progress, results, waker)
-                    },
-                );
+                self.batch.job.begin(move |progress, results, waker| {
+                    run_live_batch(context, jobs, progress, results, waker)
+                });
             }
             ImportMode::Offline => {
                 let Some(plan) = self.batch.plan.clone() else {
@@ -250,9 +233,9 @@ impl AppState {
                     self.batch.error = Some("The offline import plan is missing.".to_owned());
                     return;
                 };
-                self.batch.run.request((context, plan), |(context, plan)| {
-                    run_offline_batch(context, plan)
-                });
+                self.batch
+                    .job
+                    .begin(move |_, _, _| run_offline_batch(context, plan));
             }
             ImportMode::Checking | ImportMode::Unavailable => {
                 self.batch.running = false;

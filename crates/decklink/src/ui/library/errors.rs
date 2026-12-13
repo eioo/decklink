@@ -23,7 +23,7 @@ pub(super) fn view(s: &AppState, t: &Theme) -> Option<El> {
             ),
         );
     }
-    if let Some(error) = &s.roots_error {
+    if let Some(error) = s.roots.error() {
         banners.push(
             banner(t, "roots-error-banner", "Scan folders unavailable", error).child(
                 button_compact("roots-error-retry", "Try again", Variant::Danger, t)

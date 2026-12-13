@@ -100,8 +100,8 @@ fn manual_candidate(edit: &CandidateOverride) -> ScanCandidate {
 
     ScanCandidate {
         id: edit.id.clone(),
-        root_id: "manual".to_owned(),
-        installation_id: "manual".to_owned(),
+        root_id: super::MANUAL_INSTALLATION_ID.to_owned(),
+        installation_id: super::MANUAL_INSTALLATION_ID.to_owned(),
         installation_root: edit.working_directory.clone(),
         title: edit.title.clone(),
         executable: edit.executable.clone(),

@@ -5,6 +5,7 @@ use std::path::Path;
 use crate::services::context::{AppHandle, State};
 use serde::{Deserialize, Serialize};
 
+use crate::discovery::MANUAL_INSTALLATION_ID;
 use crate::discovery::candidate::ScanCandidate;
 use crate::discovery::duplicates::{ShortcutMatch, match_shortcuts};
 use crate::discovery::executable::ExecutableKind;
@@ -29,7 +30,7 @@ use crate::storage::installation_overrides::TargetAnchor;
 use super::{
     DiscoveryState, home_directory, load_cached_snapshot, load_installation_decisions,
     load_overrides, load_roots, load_selected_steam_target, save_installation_decisions,
-    save_overrides,
+    save_library_edits, save_overrides,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -166,6 +167,40 @@ pub fn update_candidate(
         .ok_or_else(|| "The candidate is no longer in the library.".to_owned())?;
 
     let installation_id = current.installation_id.clone();
+    let mut decisions = if installation_id == MANUAL_INSTALLATION_ID {
+        Vec::new()
+    } else {
+        load_installation_decisions(&app)?
+    };
+    let existing = decisions
+        .iter()
+        .find(|decision| decision.id == installation_id)
+        .cloned();
+    let installation = latest.as_ref().and_then(|snapshot| {
+        snapshot
+            .installations
+            .iter()
+            .find(|installation| installation.id == installation_id)
+    });
+    let scan_current = scan_candidates
+        .iter()
+        .find(|candidate| candidate.id == current.id || candidate.executable == current.executable);
+    let current_display_title = existing
+        .as_ref()
+        .and_then(|decision| decision.title.clone())
+        .or_else(|| {
+            installation.map(|installation| {
+                if current.recommended
+                    && scan_current.is_some_and(|scan| current.title != scan.title)
+                {
+                    current.title.clone()
+                } else {
+                    installation.title.clone()
+                }
+            })
+        })
+        .unwrap_or_else(|| current.title.clone());
+    let title_changed = title != current_display_title;
     let mut overrides = overrides;
     upsert_candidate_override(
         &mut overrides,
@@ -180,60 +215,41 @@ pub fn update_candidate(
             manual: current.manual,
         },
     );
-    save_overrides(&app, &overrides)?;
 
-    // A candidate's display name is the installation's display name in the
-    // library and inspector. Keep the installation decision in step so a
-    // rename does not fall back to the old folder-derived title.
-    if installation_id != "manual" {
-        let mut decisions = load_installation_decisions(&app)?;
-        let existing = decisions
-            .iter()
-            .find(|decision| decision.id == installation_id)
-            .cloned();
-        let installation = latest.as_ref().and_then(|snapshot| {
-            snapshot
-                .installations
-                .iter()
-                .find(|installation| installation.id == installation_id)
-        });
-        if installation.is_some() || existing.is_some() {
-            let mut preferred_target = existing
-                .as_ref()
-                .and_then(|decision| decision.preferred_target.clone());
-            if let Some(target) = preferred_target.as_mut()
-                && target.id == edit.id
-            {
-                target.title = Some(title.clone());
-            }
-            apply_installation_edit(
-                InstallationEditRequest {
-                    id: installation_id,
-                    title: Some(title),
-                    preferred_target,
-                    alternative_target_ids: existing
-                        .as_ref()
-                        .map(|decision| decision.alternative_target_ids.clone())
-                        .unwrap_or_default(),
-                    ignored_target_ids: existing
-                        .as_ref()
-                        .map(|decision| decision.ignored_target_ids.clone())
-                        .unwrap_or_default(),
-                    app_id: existing.as_ref().and_then(|decision| decision.app_id),
-                    sgdb_game_id: existing.as_ref().and_then(|decision| decision.sgdb_game_id),
-                    sgdb_name: existing
-                        .as_ref()
-                        .and_then(|decision| decision.sgdb_name.clone()),
-                    confirmed: existing.as_ref().is_some_and(|decision| decision.confirmed),
-                },
-                InstallationEditContext {
-                    installation,
-                    existing_decision: existing.as_ref(),
-                },
-                &mut decisions,
-            )?;
-            save_installation_decisions(&app, &decisions)?;
+    // The installation title is the display name. Write it only when the user
+    // actually changed the title; a launch-option-only save must not retitle an
+    // installation through the legacy candidate-title promotion.
+    let mut installation_changed = false;
+    if installation_id != MANUAL_INSTALLATION_ID
+        && title_changed
+        && (installation.is_some() || existing.is_some())
+    {
+        let mut preferred_target = existing
+            .as_ref()
+            .and_then(|decision| decision.preferred_target.clone());
+        if let Some(target) = preferred_target.as_mut() {
+            target.title = Some(title.clone());
         }
+        apply_installation_edit(
+            InstallationEditRequest::preserving_existing(
+                installation_id,
+                Some(title),
+                preferred_target,
+                existing.as_ref(),
+            ),
+            InstallationEditContext {
+                installation,
+                existing_decision: existing.as_ref(),
+            },
+            &mut decisions,
+        )?;
+        installation_changed = true;
+    }
+
+    if installation_changed {
+        save_library_edits(&app, &overrides, &decisions)?;
+    } else {
+        save_overrides(&app, &overrides)?;
     }
 
     build_library(&app, &state)

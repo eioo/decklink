@@ -16,7 +16,7 @@ const MIN_WIDTH: f32 = 180.0;
 const VIEW_MARGIN: f32 = 8.0;
 
 pub fn layers(s: &AppState, t: &Theme, width: f32, height: f32) -> Vec<El> {
-    let Some(request) = &s.popup_menu else {
+    let Some(request) = &s.menu.request else {
         return Vec::new();
     };
     if !request.is_open() {
@@ -31,7 +31,7 @@ pub fn layers(s: &AppState, t: &Theme, width: f32, height: f32) -> Vec<El> {
         .h_full()
         .fill(Color::TRANSPARENT)
         .on_press(|s: &mut AppState, tx: &mut rune::Tx| {
-            s.popup_menu = None;
+            s.menu.close();
             tx.resolve_popup_menu(None);
         });
 
@@ -136,7 +136,7 @@ fn item_row(id: &str, title: &str, enabled: bool, checked: bool, t: &Theme) -> E
     if enabled {
         line.cursor(Cursor::Pointer).hover_fill(t.raised).on_press(
             move |s: &mut AppState, tx: &mut rune::Tx| {
-                s.popup_menu = None;
+                s.menu.close();
                 tx.resolve_popup_menu(Some(&id));
             },
         )

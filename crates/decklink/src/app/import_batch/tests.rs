@@ -1,23 +1,13 @@
 use super::*;
 use crate::app::import_ui::ImportMode;
-use crate::app::{
-    AppState, sample_batch_import, sample_library, sample_roots, sample_steam_status, view,
-};
+use crate::app::{AppState, sample_batch_import, sample_library, view};
 use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::steam::live::models::{
     LiveShortcut, LiveShortcutList, SteamIntegrationMode, SteamLiveStatus,
 };
 
 fn sample_state() -> AppState {
-    AppState {
-        context: None,
-        library: Some(sample_library()),
-        roots: Some(sample_roots()),
-        steam: Some(sample_steam_status()),
-        library_loading: false,
-        view: Default::default(),
-        ..AppState::default()
-    }
+    crate::app::tests::TestApp::with_steam()
 }
 
 #[test]

@@ -153,7 +153,7 @@ impl AppState {
             changed = true;
         }
 
-        if let Some(result) = self.import.run.take() {
+        if let Some(result) = self.import.job.take() {
             self.import.running = false;
             match result {
                 Ok(run) => {

@@ -1,12 +1,11 @@
-use rune::{Color, El, col, el, icon, row, text};
+use rune::{Color, El, col, row, text};
 
 use crate::app::AppState;
 use crate::app::import_batch::{BatchImportState, BatchRow, BatchRowState};
 use crate::discovery::executable::ExecutableKind;
 use crate::ui::components::status_dot;
-use crate::ui::icons::GAMEPAD;
+use crate::ui::cover::{CoverSpec, cover as cover_art};
 use crate::ui::theme::{RADIUS, Theme, type_};
-use crate::ui::{cover_gradient, cover_tone};
 
 pub(super) fn row_view(
     s: &AppState,
@@ -15,24 +14,16 @@ pub(super) fn row_view(
     entry: &BatchRow,
     index: usize,
 ) -> El {
-    let tone = cover_tone(&entry.candidate.title, t);
-    let (gradient_top, gradient_bottom) = cover_gradient(tone, t);
-    let mut cover = el()
-        .size(32.0, 48.0)
-        .radius(RADIUS)
-        .clip_rounded(RADIUS)
-        .border(1.0, t.line)
-        .fill(tone)
-        .gradient(gradient_top, gradient_bottom);
-    if let Some(image) = s.artwork_for(&entry.candidate.id) {
-        cover = cover.child(
-            el().w_full()
-                .h_full()
-                .pixels_fit(image.pixels(), rune::SurfaceFit::Fill),
-        );
-    } else {
-        cover = cover.center().child(icon(&GAMEPAD, 14.0).color(t.fg_faint));
-    }
+    let art = cover_art(
+        s,
+        t,
+        &entry.candidate.id,
+        &entry.candidate.title,
+        CoverSpec::fixed(32.0, 48.0)
+            .radius(RADIUS)
+            .border(t.line)
+            .icon(14.0),
+    );
     let (state_color, state) = row_state(batch, entry, t);
     let mut copy = col()
         .grow(1.0)
@@ -80,7 +71,7 @@ pub(super) fn row_view(
         .radius(RADIUS)
         .fill(t.surface)
         .border(1.0, t.line)
-        .child(cover)
+        .child(art)
         .child(copy)
         .child(
             row()

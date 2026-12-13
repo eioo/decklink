@@ -205,11 +205,8 @@ fn close_steam_is_offered_only_for_a_running_unavailable_client() {
 
 #[test]
 fn close_confirmation_can_be_opened_and_cancelled() {
-    let mut state = AppState {
-        context: None,
-        import: unavailable_ui(),
-        ..AppState::default()
-    };
+    let mut state = crate::app::tests::TestApp::empty();
+    state.import = unavailable_ui();
     state.begin_import_close_steam();
     assert!(state.import.close_confirm);
     state.cancel_import_close_steam();
@@ -218,11 +215,8 @@ fn close_confirmation_can_be_opened_and_cancelled() {
 
 #[test]
 fn starting_close_without_context_reports_an_error_without_waiting() {
-    let mut state = AppState {
-        context: None,
-        import: unavailable_ui(),
-        ..AppState::default()
-    };
+    let mut state = crate::app::tests::TestApp::empty();
+    state.import = unavailable_ui();
     state.begin_import_close_steam();
     state.start_import_close_steam();
     assert!(!state.import.close_confirm);
@@ -238,11 +232,8 @@ fn starting_close_without_context_reports_an_error_without_waiting() {
 
 #[test]
 fn reopen_without_context_reports_an_error_and_releases_the_lock() {
-    let mut state = AppState {
-        context: None,
-        import: unavailable_ui(),
-        ..AppState::default()
-    };
+    let mut state = crate::app::tests::TestApp::empty();
+    state.import = unavailable_ui();
     state.import.closed_steam = true;
     assert!(state.import.busy());
     state.reopen_import_steam_after_import();
@@ -280,14 +271,9 @@ fn close_confirmation_renders_and_keep_steam_open_dismisses_it() {
         .unwrap()
         .id
         .clone();
-    let state = AppState {
-        context: None,
-        library: Some(library),
-        roots: Some(crate::app::sample_roots()),
-        import: crate::app::sample_import_close(&candidate_id),
-        library_loading: false,
-        ..AppState::default()
-    };
+    let mut state = crate::app::tests::TestApp::library();
+    state.library = Some(library);
+    state.import = crate::app::sample_import_close(&candidate_id);
     let mut runtime = rune::Runtime::new(
         state,
         crate::app::view,

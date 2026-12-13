@@ -77,7 +77,7 @@ pub fn inspect_manual_executable(input: &Path) -> Result<ManualExecutable, Strin
         .ok_or_else(|| "The selected executable path is not valid UTF-8.".to_owned())?;
     let metadata = inspect_metadata(input, file_name, kind);
     let draft = build_draft(
-        "manual",
+        super::MANUAL_INSTALLATION_ID,
         candidate_root,
         input,
         &canonical,

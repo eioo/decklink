@@ -9,6 +9,8 @@ use std::sync::Arc;
 
 use rune::{Latest, TextEdit};
 
+use crate::app::load::Load;
+
 use super::AppState;
 use crate::artwork::model::{
     ArtworkAsset, ArtworkCategory, ArtworkGame, ArtworkProvider, CandidateArtwork,
@@ -21,6 +23,7 @@ use crate::services::discovery::library::LibrarySnapshot;
 mod gallery;
 mod official;
 mod picker;
+mod picker_poll;
 #[cfg(test)]
 mod tests;
 
@@ -58,10 +61,8 @@ pub struct SteamMatchDialog {
 }
 
 pub struct ArtworkUi {
-    pub selections: HashMap<String, CandidateArtwork>,
-    pub selections_loading: bool,
-    pub selections_error: Option<String>,
-    selections_load: Latest<Result<Vec<CandidateArtwork>, String>>,
+    pub selections: Load<HashMap<String, CandidateArtwork>>,
+    selections_revision: u64,
 
     pub panel_open: bool,
     pub official_busy: bool,
@@ -87,6 +88,7 @@ pub struct ArtworkUi {
     pub images_loading: bool,
     pub images_error: Option<String>,
     image_load: Latest<ArtworkBatch>,
+    pub(super) image_cache: Option<rune::ImageCache>,
 
     pub rename_busy: bool,
     rename: Latest<Result<LibrarySnapshot, String>>,
@@ -98,11 +100,11 @@ pub struct ArtworkUi {
 
 impl Default for ArtworkUi {
     fn default() -> Self {
+        let mut selections = Load::default();
+        selections.replace(HashMap::new());
         Self {
-            selections: HashMap::new(),
-            selections_loading: false,
-            selections_error: None,
-            selections_load: Latest::default(),
+            selections,
+            selections_revision: 0,
             panel_open: true,
             official_busy: false,
             delete_busy: false,
@@ -124,6 +126,7 @@ impl Default for ArtworkUi {
             images_loading: false,
             images_error: None,
             image_load: Latest::default(),
+            image_cache: None,
             rename_busy: false,
             rename: Latest::default(),
             pending_rename: None,
@@ -135,7 +138,7 @@ impl Default for ArtworkUi {
 
 impl ArtworkUi {
     pub fn set_waker(&mut self, waker: rune::Waker) {
-        self.selections_load.set_waker(waker.clone());
+        self.selections.set_waker(waker.clone());
         self.official.set_waker(waker.clone());
         self.picker_key.set_waker(waker.clone());
         self.picker_search.set_waker(waker.clone());
@@ -144,7 +147,8 @@ impl ArtworkUi {
         self.picker_save.set_waker(waker.clone());
         self.image_load.set_waker(waker.clone());
         self.rename.set_waker(waker.clone());
-        self.clear.set_waker(waker);
+        self.clear.set_waker(waker.clone());
+        self.image_cache = Some(rune::ImageCache::new(waker));
     }
 
     pub fn busy(&self) -> bool {
@@ -156,7 +160,13 @@ impl ArtworkUi {
     }
 
     pub fn for_candidate(&self, candidate_id: &str) -> Option<&CandidateArtwork> {
-        self.selections.get(candidate_id)
+        self.selections
+            .value()
+            .and_then(|selections| selections.get(candidate_id))
+    }
+
+    pub fn selections_revision(&self) -> u64 {
+        self.selections_revision
     }
 
     pub fn has_artwork(&self, candidate_id: &str) -> bool {
@@ -172,7 +182,6 @@ impl ArtworkUi {
         self.picker = None;
         self.pending_picker_search = None;
         self.images_error = None;
-        self.selections_error = None;
     }
 }
 
@@ -183,20 +192,24 @@ impl AppState {
     }
 
     pub fn load_artwork_selections(&mut self, context: Arc<AppContext>) {
-        self.artwork_ui.selections_loading = true;
-        self.artwork_ui.selections_error = None;
-        self.artwork_ui
-            .selections_load
-            .request(context, |context| context.candidate_artwork());
+        self.artwork_ui.selections.begin(move || {
+            context.candidate_artwork().map(|values| {
+                values
+                    .into_iter()
+                    .map(|artwork| (artwork.candidate_id.clone(), artwork))
+                    .collect()
+            })
+        });
     }
 
     pub(super) fn set_selections(&mut self, values: Vec<CandidateArtwork>) {
-        self.artwork_ui.selections = values
-            .into_iter()
-            .map(|artwork| (artwork.candidate_id.clone(), artwork))
-            .collect();
-        // The missing-artwork filter is evaluated while groups are built.
-        *self.groups_cache.borrow_mut() = None;
+        self.artwork_ui.selections.replace(
+            values
+                .into_iter()
+                .map(|artwork| (artwork.candidate_id.clone(), artwork))
+                .collect(),
+        );
+        self.artwork_ui.selections_revision = self.artwork_ui.selections_revision.wrapping_add(1);
     }
 
     pub(super) fn set_artwork_selected(&mut self, artworks: Vec<CandidateArtwork>) {
@@ -211,7 +224,8 @@ impl AppState {
         let portrait = self
             .artwork_ui
             .selections
-            .get(candidate_id)
+            .value()
+            .and_then(|selections| selections.get(candidate_id))
             .and_then(|artwork| {
                 artwork
                     .choices
@@ -219,20 +233,9 @@ impl AppState {
                     .find(|choice| choice.category == ArtworkCategory::Portrait)
                     .map(|choice| choice.asset.url.clone())
             });
-        let Some(url) = portrait else {
-            self.artwork.remove(candidate_id);
-            self.artwork_urls.remove(candidate_id);
-            return;
-        };
-        self.artwork_urls
-            .insert(candidate_id.to_owned(), url.clone());
-        let Some(context) = self.context.clone() else {
-            return;
-        };
-        self.artwork_load.request(
-            (context, vec![(candidate_id.to_owned(), url)]),
-            |(context, urls)| context.fetch_artwork(urls),
-        );
+        let context = self.context.clone();
+        self.covers.set_url(candidate_id, portrait);
+        self.covers.request(context.as_ref(), candidate_id);
     }
 
     pub(super) fn poll_artwork(&mut self, now: f64, tx: &mut rune::Tx) -> bool {
@@ -245,16 +248,12 @@ impl AppState {
     }
 
     fn poll_artwork_selections(&mut self) -> bool {
-        let Some(result) = self.artwork_ui.selections_load.take() else {
+        if !self.artwork_ui.selections.poll() {
             return false;
-        };
-        self.artwork_ui.selections_loading = false;
-        match result {
-            Ok(values) => {
-                self.set_selections(values);
-                self.artwork_ui.selections_error = None;
-            }
-            Err(error) => self.artwork_ui.selections_error = Some(error),
+        }
+        if self.artwork_ui.selections.error().is_none() {
+            self.artwork_ui.selections_revision =
+                self.artwork_ui.selections_revision.wrapping_add(1);
         }
         true
     }

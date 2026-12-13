@@ -6,8 +6,6 @@
 //! `shortcuts.vdf` transaction.
 
 use rune::Latest;
-use std::sync::atomic::AtomicUsize;
-use std::sync::{Arc, Mutex};
 
 mod poll;
 mod review;
@@ -16,6 +14,7 @@ mod worker;
 use self::worker::{BatchItemResult, BatchRun};
 
 use super::import_ui::ImportMode;
+use crate::app::stream_job::StreamJob;
 use crate::discovery::candidate::ScanCandidate;
 use crate::steam::lifecycle::SteamLifecycleOutcome;
 use crate::steam::live::models::{LiveShortcut, LiveShortcutList, SteamLiveStatus};
@@ -101,30 +100,26 @@ pub struct BatchImportState {
     auto_run: bool,
     run_warnings: Vec<String>,
     applied_results: usize,
-    progress: Option<Arc<AtomicUsize>>,
-    results: Option<Arc<Mutex<Vec<BatchItemResult>>>>,
-    waker: Option<rune::Waker>,
+    job: StreamJob<BatchRun, BatchItemResult>,
     status_load: Latest<Result<SteamLiveStatus, String>>,
     shortcuts_load: Latest<Result<LiveShortcutList, String>>,
     plan_load: Latest<Result<OfflineImportPlan, String>>,
-    run: Latest<Result<BatchRun, String>>,
     close: Latest<Result<SteamLifecycleOutcome, String>>,
     reopen: Latest<Result<(), String>>,
 }
 
 impl BatchImportState {
     pub fn set_waker(&mut self, waker: rune::Waker) {
-        self.waker = Some(waker.clone());
+        self.job.set_waker(waker.clone());
         self.status_load.set_waker(waker.clone());
         self.shortcuts_load.set_waker(waker.clone());
         self.plan_load.set_waker(waker.clone());
-        self.run.set_waker(waker.clone());
         self.close.set_waker(waker.clone());
         self.reopen.set_waker(waker);
     }
 
     fn reset(&mut self) {
-        let waker = self.waker.clone();
+        let waker = self.job.waker();
         *self = Self::default();
         if let Some(waker) = waker {
             self.set_waker(waker);

@@ -24,6 +24,32 @@ pub struct InstallationEditRequest {
     pub confirmed: bool,
 }
 
+impl InstallationEditRequest {
+    /// Carries decision-only fields forward while changing the title or target.
+    pub fn preserving_existing(
+        id: String,
+        title: Option<String>,
+        preferred_target: Option<TargetAnchor>,
+        existing: Option<&InstallationOverride>,
+    ) -> Self {
+        Self {
+            id,
+            title,
+            preferred_target,
+            alternative_target_ids: existing
+                .map(|decision| decision.alternative_target_ids.clone())
+                .unwrap_or_default(),
+            ignored_target_ids: existing
+                .map(|decision| decision.ignored_target_ids.clone())
+                .unwrap_or_default(),
+            app_id: existing.and_then(|decision| decision.app_id),
+            sgdb_game_id: existing.and_then(|decision| decision.sgdb_game_id),
+            sgdb_name: existing.and_then(|decision| decision.sgdb_name.clone()),
+            confirmed: existing.is_some_and(|decision| decision.confirmed),
+        }
+    }
+}
+
 /// The scan installation and stored decision the edit is resolved against.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct InstallationEditContext<'a> {

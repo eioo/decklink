@@ -42,6 +42,43 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Writes two related documents, restoring the first if the second fails.
+///
+/// This is a rollback boundary, not a crash journal. Each individual write is
+/// still atomic; callers that need crash recovery should add a journal above it.
+pub fn write_pair_atomic(
+    first: &Path,
+    first_bytes: &[u8],
+    second: &Path,
+    second_bytes: &[u8],
+) -> io::Result<()> {
+    let previous_first = match fs::read(first) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+
+    write_atomic(first, first_bytes)?;
+    if let Err(error) = write_atomic(second, second_bytes) {
+        let rollback = match &previous_first {
+            Some(bytes) => write_atomic(first, bytes),
+            None => match fs::remove_file(first) {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(error),
+            },
+        };
+        if rollback.is_err() {
+            return Err(io::Error::new(
+                error.kind(),
+                format!("{error}; the first document could not be rolled back"),
+            ));
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,6 +105,30 @@ mod tests {
             only_document_in(&directory),
             vec![std::ffi::OsString::from("settings.json")]
         );
+    }
+
+    #[test]
+    fn a_failed_second_write_restores_the_first_document() {
+        let directory = TempDir::new().expect("temp directory");
+        let first = directory.path().join("candidate-overrides.json");
+        let second = directory.path().join("installation-overrides.json");
+        fs::write(&first, b"old first").expect("old first");
+        fs::create_dir(&second).expect("blocking directory");
+
+        assert!(write_pair_atomic(&first, b"new first", &second, b"new second").is_err());
+        assert_eq!(fs::read(&first).expect("restored first"), b"old first");
+        assert!(second.is_dir());
+    }
+
+    #[test]
+    fn a_failed_second_write_removes_a_new_first_document() {
+        let directory = TempDir::new().expect("temp directory");
+        let first = directory.path().join("candidate-overrides.json");
+        let second = directory.path().join("installation-overrides.json");
+        fs::create_dir(&second).expect("blocking directory");
+
+        assert!(write_pair_atomic(&first, b"new first", &second, b"new second").is_err());
+        assert!(!first.exists());
     }
 
     #[test]

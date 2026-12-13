@@ -20,6 +20,136 @@ fn write_pe(path: &Path) {
     std::fs::write(path, bytes).expect("PE fixture");
 }
 
+struct EditFixture {
+    _temp: TempDir,
+    context: Arc<AppContext>,
+    game: String,
+    aster: String,
+    other: String,
+}
+
+fn edit_fixture() -> EditFixture {
+    let temp = TempDir::new().expect("temp directory");
+    let games = temp.path().join("games");
+    let game = games.join("Aster");
+    let aster = game.join("Aster.exe");
+    let other = game.join("Other.exe");
+    write_pe(&aster);
+    write_pe(&other);
+
+    let root = std::fs::canonicalize(&games).expect("canonical root");
+    let game_dir = std::fs::canonicalize(&game).expect("canonical game");
+    let aster = std::fs::canonicalize(&aster).expect("canonical executable");
+    let other = std::fs::canonicalize(&other).expect("canonical executable");
+    let root_text = root.to_str().expect("utf-8").to_owned();
+    let game_text = game_dir.to_str().expect("utf-8").to_owned();
+    let aster_text = aster.to_str().expect("utf-8").to_owned();
+    let other_text = other.to_str().expect("utf-8").to_owned();
+
+    let context = Arc::new(
+        AppContext::new(AppPaths {
+            config: temp.path().join("config"),
+            data: temp.path().join("data"),
+            cache: temp.path().join("cache"),
+        })
+        .expect("context"),
+    );
+    save_scan_roots(
+        &context
+            .path()
+            .app_config_dir()
+            .expect("config dir")
+            .join(SCAN_ROOTS_FILE_NAME),
+        &[ScanRoot {
+            id: root_text.clone(),
+            path: root_text.clone(),
+        }],
+    )
+    .expect("scan roots");
+
+    let candidate = |id: &str, title: &str, recommended: bool| ScanCandidate {
+        id: id.to_owned(),
+        root_id: root_text.clone(),
+        installation_id: game_text.clone(),
+        installation_root: game_text.clone(),
+        title: title.to_owned(),
+        executable: id.to_owned(),
+        working_directory: game_text.clone(),
+        relative_path: Path::new(id)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("")
+            .to_owned(),
+        kind: ExecutableKind::WindowsPe,
+        role: ExecutableRole::GameBinary,
+        engine: Engine::Unknown,
+        recommended,
+        auxiliary: false,
+        ignored: false,
+        root_confidence: Confidence::High,
+        selection_confidence: Confidence::High,
+        identity_confidence: Confidence::Unknown,
+        launch_confidence: Confidence::High,
+        evidence: Vec::new(),
+        metadata: ExecutableMetadata::default(),
+        reasons: Vec::new(),
+        status: CandidateStatus::Discovered,
+        launch_options: String::new(),
+        compatibility_tool: None,
+        manual: false,
+    };
+    save_cached_snapshot(
+        &context,
+        &DiscoverySnapshot {
+            scanned_at: "now".to_owned(),
+            root_ids: vec![root_text.clone()],
+            candidates: vec![
+                candidate(&aster_text, "Suggested", true),
+                candidate(&other_text, "Other", false),
+            ],
+            installations: vec![Installation {
+                id: game_text.clone(),
+                root_id: root_text,
+                root: game_text.clone(),
+                title: "Aster".to_owned(),
+                engine: Engine::Unknown,
+                root_confidence: Confidence::High,
+                identity_confidence: Confidence::Unknown,
+                identity: Default::default(),
+                launch_confidence: Confidence::High,
+                recommended_target: Some(aster_text.clone()),
+                targets: vec![aster_text.clone(), other_text.clone()],
+                evidence: Vec::new(),
+                provisional: true,
+            }],
+            warnings: Vec::new(),
+            truncated: false,
+            cancelled: false,
+            stats: ScanStats::default(),
+        },
+    )
+    .expect("snapshot");
+
+    EditFixture {
+        _temp: temp,
+        context,
+        game: game_text,
+        aster: aster_text,
+        other: other_text,
+    }
+}
+
+fn edit(id: &str, title: &str, launch_options: &str, fixture: &EditFixture) -> CandidateEdit {
+    CandidateEdit {
+        id: id.to_owned(),
+        title: title.to_owned(),
+        executable: id.to_owned(),
+        working_directory: fixture.game.clone(),
+        launch_options: launch_options.to_owned(),
+        compatibility_tool: String::new(),
+    }
+}
+
 #[test]
 fn candidate_rename_updates_the_installation_title() {
     let temp = TempDir::new().expect("temp directory");
@@ -135,4 +265,41 @@ fn candidate_rename_updates_the_installation_title() {
 
     assert_eq!(updated.candidates[0].title, "Aster Prime");
     assert_eq!(updated.installations[0].title, "Aster Prime");
+}
+
+#[test]
+fn renaming_a_non_preferred_target_renames_the_game_and_mirrors_titles() {
+    let fixture = edit_fixture();
+    let updated = fixture
+        .context
+        .update_candidate(edit(&fixture.other, "Other Prime", "", &fixture))
+        .expect("candidate update");
+
+    assert_eq!(updated.installations[0].title, "Other Prime");
+    assert!(
+        updated
+            .candidates
+            .iter()
+            .all(|candidate| candidate.title == "Other Prime")
+    );
+}
+
+#[test]
+fn a_launch_option_only_save_keeps_the_installation_title() {
+    let fixture = edit_fixture();
+    let updated = fixture
+        .context
+        .update_candidate(edit(&fixture.aster, "Aster", "-windowed", &fixture))
+        .expect("candidate update");
+
+    assert_eq!(updated.installations[0].title, "Aster");
+    assert_eq!(
+        updated
+            .candidates
+            .iter()
+            .find(|candidate| candidate.id == fixture.aster)
+            .expect("edited candidate")
+            .launch_options,
+        "-windowed"
+    );
 }

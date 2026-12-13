@@ -3,8 +3,7 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use sha2::{Digest, Sha256};
-
+use crate::artwork::cover_cache::CoverCache;
 use crate::artwork::model::{
     ArtworkAsset, ArtworkCategory, ArtworkGame, ArtworkPreferences, CandidateArtwork,
     OfficialArtworkSource,
@@ -459,21 +458,14 @@ impl AppContext {
 
         const MAX_BYTES: usize = 8 * 1024 * 1024;
         let client = self.http.clone();
-        let cache_dir = self.paths.cache.join("cover-cache");
+        let cache = CoverCache::new(self.paths.cache.join("cover-cache"));
         self.runtime.block_on(async move {
             futures_util::stream::iter(urls.into_iter().map(|(candidate_id, url)| {
                 let client = client.clone();
-                let cache_dir = cache_dir.clone();
+                let cache = cache.clone();
                 async move {
-                    let cache_path = {
-                        let mut hasher = Sha256::new();
-                        hasher.update(url.as_bytes());
-                        cache_dir.join(hex::encode(hasher.finalize()))
-                    };
                     let result = async {
-                        if let Ok(bytes) = std::fs::read(&cache_path)
-                            && !bytes.is_empty()
-                        {
+                        if let Some(bytes) = cache.get(&url) {
                             return Ok(bytes);
                         }
                         let response = client
@@ -506,7 +498,7 @@ impl AppContext {
                         if bytes.is_empty() {
                             return Err("Artwork image was empty.".to_owned());
                         }
-                        let _ = crate::storage::atomic::write_atomic(&cache_path, &bytes);
+                        let _ = cache.put(&url, &bytes);
                         Ok(bytes)
                     }
                     .await;

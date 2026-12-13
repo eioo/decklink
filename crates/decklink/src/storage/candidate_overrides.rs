@@ -87,18 +87,23 @@ pub fn load_candidate_overrides(
     Ok(candidates)
 }
 
-pub fn save_candidate_overrides(
-    path: &Path,
+pub fn encode_candidate_overrides(
     candidates: &[CandidateOverride],
-) -> Result<(), CandidateOverrideError> {
+) -> Result<Vec<u8>, CandidateOverrideError> {
     let document = CandidateOverrideDocument {
         version: CANDIDATE_OVERRIDES_VERSION,
         candidates: candidates.to_vec(),
     };
-    let json = serde_json::to_vec_pretty(&document).map_err(|error| {
+    serde_json::to_vec_pretty(&document).map_err(|error| {
         CandidateOverrideError::Message(format!("Could not encode candidate edits: {error}"))
-    })?;
+    })
+}
 
+pub fn save_candidate_overrides(
+    path: &Path,
+    candidates: &[CandidateOverride],
+) -> Result<(), CandidateOverrideError> {
+    let json = encode_candidate_overrides(candidates)?;
     write_atomic(path, &json).map_err(|error| {
         CandidateOverrideError::Message(format!(
             "Could not save candidate edits at {}: {error}",

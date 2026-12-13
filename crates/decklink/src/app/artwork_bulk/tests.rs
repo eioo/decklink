@@ -1,18 +1,8 @@
 use super::*;
-use crate::app::{
-    sample_bulk_artwork_results, sample_library, sample_roots, sample_steam_status, view,
-};
+use crate::app::{sample_bulk_artwork_results, view};
 
 fn sample_state() -> AppState {
-    AppState {
-        context: None,
-        library: Some(sample_library()),
-        roots: Some(sample_roots()),
-        steam: Some(sample_steam_status()),
-        library_loading: false,
-        view: Default::default(),
-        ..AppState::default()
-    }
+    crate::app::tests::TestApp::with_steam()
 }
 
 #[test]
@@ -91,10 +81,15 @@ fn missing_scope_keeps_existing_artwork_out_of_the_targets() {
         .unwrap()
         .id
         .clone();
-    state.artwork_ui.selections.insert(
-        keep.clone(),
-        crate::app::sample_candidate_artwork(&keep, "Kept"),
-    );
+    state
+        .artwork_ui
+        .selections
+        .value_mut()
+        .expect("selections")
+        .insert(
+            keep.clone(),
+            crate::app::sample_candidate_artwork(&keep, "Kept"),
+        );
     state.bulk_artwork.open = true;
     state.bulk_artwork.scope = BulkArtworkScope::Missing;
     assert!(

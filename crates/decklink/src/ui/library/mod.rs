@@ -11,6 +11,7 @@ use crate::ui::theme::{Theme, type_};
 mod card;
 mod errors;
 mod footer;
+mod item;
 mod report;
 mod status;
 mod toolbar;
@@ -18,7 +19,7 @@ mod toolbar;
 pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
     let groups = s.groups();
     let total = s.total_group_count();
-    let roots = s.roots.as_ref().map_or(0, Vec::len);
+    let roots = s.roots.value().map_or(0, Vec::len);
     let scanning = s.scan.is_some();
 
     let mut screen = col()
@@ -99,7 +100,7 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
         || s.batch.open
         || s.bulk_artwork.open
         || s.artwork_ui.busy()
-        || s.artwork_ui.selections_loading
+        || s.artwork_ui.selections.loading()
     {
         artwork = artwork.disabled(true).opacity(0.6);
     } else {

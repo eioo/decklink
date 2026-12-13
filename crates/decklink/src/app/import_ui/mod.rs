@@ -16,6 +16,7 @@ mod worker;
 use self::worker::{compatibility_tool, live_draft, run_live, run_offline};
 
 use super::AppState;
+use crate::app::stream_job::StreamJob;
 use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::services::context::AppContext;
 use crate::services::discovery::library::LibrarySnapshot;
@@ -78,28 +79,26 @@ pub struct ImportUi {
     pub reopen_error: Option<String>,
     closed_steam: bool,
     auto_run: bool,
-    waker: Option<rune::Waker>,
+    job: StreamJob<ImportRun, ()>,
     status_load: Latest<Result<SteamLiveStatus, String>>,
     shortcuts_load: Latest<Result<LiveShortcutList, String>>,
     plan_load: Latest<Result<OfflineImportPlan, String>>,
-    run: Latest<Result<ImportRun, String>>,
     close: Latest<Result<SteamLifecycleOutcome, String>>,
     reopen: Latest<Result<(), String>>,
 }
 
 impl ImportUi {
     pub fn set_waker(&mut self, waker: rune::Waker) {
-        self.waker = Some(waker.clone());
+        self.job.set_waker(waker.clone());
         self.status_load.set_waker(waker.clone());
         self.shortcuts_load.set_waker(waker.clone());
         self.plan_load.set_waker(waker.clone());
-        self.run.set_waker(waker.clone());
         self.close.set_waker(waker.clone());
         self.reopen.set_waker(waker);
     }
 
     fn reset(&mut self) {
-        let waker = self.waker.clone();
+        let waker = self.job.waker();
         *self = Self::default();
         if let Some(waker) = waker {
             self.set_waker(waker);
@@ -166,7 +165,7 @@ impl ImportUi {
 
 impl AppState {
     pub fn open_import_review(&mut self) {
-        if self.import.open || self.inspector.saving || self.inspector_dirty() {
+        if !self.can_open_overlay(crate::app::overlays::Overlay::Import) {
             return;
         }
         let Some(group) = self.inspected_group() else {
@@ -188,7 +187,7 @@ impl AppState {
     }
 
     pub fn close_import_review(&mut self, tx: &mut rune::Tx) {
-        if self.import.busy() {
+        if !self.can_close_overlay(crate::app::overlays::Overlay::Import) {
             return;
         }
         self.import.reset();
@@ -272,9 +271,7 @@ impl AppState {
             draft,
             has_artwork: self.artwork_ui.has_artwork(&candidate.id),
         };
-        self.import
-            .run
-            .request((context, job), |(context, job)| run_live(context, job));
+        self.import.job.begin(move |_, _, _| run_live(context, job));
     }
 
     fn start_offline_import(&mut self, context: Arc<AppContext>) {
@@ -282,9 +279,9 @@ impl AppState {
             self.import.running = false;
             return;
         };
-        self.import.run.request((context, plan), |(context, plan)| {
-            run_offline(context, plan)
-        });
+        self.import
+            .job
+            .begin(move |_, _, _| run_offline(context, plan));
     }
 
     fn candidate(&self, candidate_id: &str) -> Option<ScanCandidate> {

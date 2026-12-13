@@ -1,6 +1,8 @@
-use rune::{Color, Cursor, El, HasPopup, Tx, el, icon, row, text};
+use rune::{
+    Align, Color, Cursor, El, HasPopup, TextEdit, Tx, col, el, icon, row, text, text_input,
+};
 
-use crate::ui::icons::CHEVRON_DOWN;
+use crate::ui::icons::{CHECK, CHEVRON_DOWN};
 use crate::ui::theme::{COMPACT_CONTROL, CONTROL, RADIUS, Theme, type_};
 
 pub enum Variant {
@@ -187,4 +189,126 @@ pub fn select_trigger(
         trigger = trigger.cursor(Cursor::Pointer).on_press(action);
     }
     trigger
+}
+
+pub fn labeled_input(
+    key: impl Into<String>,
+    label: &str,
+    value: &TextEdit,
+    t: &Theme,
+    disabled: bool,
+    edit: impl for<'a> Fn(&'a mut crate::app::AppState) -> &'a mut TextEdit + 'static,
+) -> El {
+    let key = key.into();
+    col()
+        .w_full()
+        .gap(2.0)
+        .child(
+            text(label.to_owned())
+                .font(type_::METADATA)
+                .color(t.fg_muted),
+        )
+        .child(
+            text_input(value, type_::BODY)
+                .align_y(Align::Center)
+                .key(key)
+                .label(label)
+                .single_line()
+                .disabled(disabled)
+                .w_full()
+                .h(CONTROL)
+                .px(10.0)
+                .radius(RADIUS)
+                .fill(t.window)
+                .border(1.0, t.line)
+                .on_edit(edit),
+        )
+}
+
+pub fn checkbox(
+    key: impl Into<String>,
+    label: &str,
+    checked: bool,
+    disabled: bool,
+    t: &Theme,
+    on_press: impl Fn(&mut crate::app::AppState) + 'static,
+) -> El {
+    let key = key.into();
+    let mut control = el()
+        .key(key)
+        .role("checkbox")
+        .label(label)
+        .checked(checked)
+        .focusable(true)
+        .press_on_return()
+        .h(COMPACT_CONTROL)
+        .gap(8.0)
+        .center_y()
+        .radius(RADIUS)
+        .hover_fill(t.raised)
+        .on_press(move |s: &mut crate::app::AppState| on_press(s))
+        .child(
+            el().size(18.0, 18.0)
+                .center()
+                .radius(4.0)
+                .fill(if checked { t.accent } else { t.window })
+                .border(1.0, if checked { t.accent } else { t.line })
+                .children(if checked {
+                    vec![icon(&CHECK, 14.0).color(t.accent_ink)]
+                } else {
+                    Vec::new()
+                }),
+        )
+        .child(
+            text(label.to_owned())
+                .font(type_::METADATA)
+                .color(if checked { t.fg } else { t.fg_muted }),
+        );
+    if disabled {
+        control = control.disabled(true).opacity(0.6);
+    } else {
+        control = control.cursor(Cursor::Pointer);
+    }
+    control
+}
+
+pub fn radio(
+    key: impl Into<String>,
+    label: impl Into<String>,
+    checked: bool,
+    disabled: bool,
+    t: &Theme,
+    on_press: impl Fn(&mut crate::app::AppState) + 'static,
+) -> El {
+    let key = key.into();
+    let label = label.into();
+    let mut control = el()
+        .key(key)
+        .role("radio")
+        .label(label)
+        .checked(checked)
+        .focusable(true)
+        .press_on_return()
+        .size(CONTROL, CONTROL)
+        .center()
+        .radius(RADIUS)
+        .hover_fill(t.raised)
+        .on_press(move |s: &mut crate::app::AppState| on_press(s))
+        .child(
+            el().size(18.0, 18.0)
+                .radius(9.0)
+                .center()
+                .border(1.0, if checked { t.accent } else { t.line })
+                .children(if checked {
+                    vec![el().size(8.0, 8.0).radius(4.0).fill(t.accent)]
+                } else {
+                    Vec::new()
+                }),
+        );
+    if disabled {
+        control = control.disabled(true).opacity(0.6);
+    } else {
+        control = control.cursor(Cursor::Pointer);
+    }
+    control
 }

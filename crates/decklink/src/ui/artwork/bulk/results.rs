@@ -1,11 +1,10 @@
-use rune::{Color, El, ScrollSpec, col, el, icon, row, text};
+use rune::{Color, El, ScrollSpec, col, el, row, text};
 
 use crate::app::AppState;
 use crate::app::artwork_bulk::{BulkArtworkRow, BulkArtworkRowState, BulkArtworkState};
 use crate::ui::components::{Variant, button_compact, status_dot};
-use crate::ui::icons::GAMEPAD;
+use crate::ui::cover::{CoverSpec, cover as cover_art};
 use crate::ui::theme::{RADIUS, Theme, type_};
-use crate::ui::{cover_gradient, cover_tone};
 
 pub(super) fn results_body(
     s: &AppState,
@@ -45,24 +44,16 @@ pub(super) fn results_body(
 }
 
 fn result_row(s: &AppState, t: &Theme, entry: &BulkArtworkRow, index: usize) -> El {
-    let tone = cover_tone(&entry.title, t);
-    let (gradient_top, gradient_bottom) = cover_gradient(tone, t);
-    let mut cover = el()
-        .size(32.0, 48.0)
-        .radius(RADIUS)
-        .clip_rounded(RADIUS)
-        .border(1.0, t.line)
-        .fill(tone)
-        .gradient(gradient_top, gradient_bottom);
-    if let Some(image) = s.artwork_for(&entry.candidate_id) {
-        cover = cover.child(
-            el().w_full()
-                .h_full()
-                .pixels_fit(image.pixels(), rune::SurfaceFit::Fill),
-        );
-    } else {
-        cover = cover.center().child(icon(&GAMEPAD, 14.0).color(t.fg_faint));
-    }
+    let art = cover_art(
+        s,
+        t,
+        &entry.candidate_id,
+        &entry.title,
+        CoverSpec::fixed(32.0, 48.0)
+            .radius(RADIUS)
+            .border(t.line)
+            .icon(14.0),
+    );
     let color = row_color(entry, t);
     let mut copy = col().grow(1.0).min_w(0.0).gap(2.0).child(
         text(entry.title.clone())
@@ -92,7 +83,7 @@ fn result_row(s: &AppState, t: &Theme, entry: &BulkArtworkRow, index: usize) -> 
         .radius(RADIUS)
         .fill(t.surface)
         .border(1.0, t.line)
-        .child(cover)
+        .child(art)
         .child(copy)
         .child(
             row()

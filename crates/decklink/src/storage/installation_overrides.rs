@@ -107,19 +107,25 @@ pub fn load_installation_overrides(
     Ok(installations)
 }
 
-pub fn save_installation_overrides(
-    path: &Path,
+pub fn encode_installation_overrides(
     installations: &[InstallationOverride],
-) -> Result<(), InstallationOverrideError> {
+) -> Result<Vec<u8>, InstallationOverrideError> {
     let document = InstallationOverrideDocument {
         version: INSTALLATION_OVERRIDES_VERSION,
         installations: installations.to_vec(),
     };
-    let json = serde_json::to_vec_pretty(&document).map_err(|error| {
+    serde_json::to_vec_pretty(&document).map_err(|error| {
         InstallationOverrideError::Message(format!(
             "Could not encode installation decisions: {error}"
         ))
-    })?;
+    })
+}
+
+pub fn save_installation_overrides(
+    path: &Path,
+    installations: &[InstallationOverride],
+) -> Result<(), InstallationOverrideError> {
+    let json = encode_installation_overrides(installations)?;
     write_atomic(path, &json).map_err(|error| {
         InstallationOverrideError::Message(format!(
             "Could not save installation decisions at {}: {error}",

@@ -9,10 +9,10 @@ use crate::ui::theme::{RADIUS, Theme, type_};
 use super::{header_row, section};
 
 pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
-    let busy = s.settings.backups_loading || s.settings.backup_restoring.is_some();
+    let busy = s.settings.backups.loading() || s.settings.backups.restoring.is_some();
     let mut refresh = button_compact(
         "settings-backups-refresh",
-        if s.settings.backups_loading {
+        if s.settings.backups.loading() {
             "Refreshing…"
         } else {
             "Refresh"
@@ -32,7 +32,13 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
             .gap(10.0)
             .child(header_row(t, "Offline import backups", Some(refresh)));
 
-    if let Some(error) = &s.settings.backups_error {
+    if let Some(error) = s
+        .settings
+        .backups
+        .restore
+        .error()
+        .or(s.settings.backups.error())
+    {
         content = content.child(error_banner(
             t,
             "settings-backups-error",
@@ -40,7 +46,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
             error,
         ));
     }
-    if let Some(notice) = &s.settings.backups_notice {
+    if let Some(notice) = &s.settings.backups.notice {
         content = content.child(
             text(notice.clone())
                 .key("settings-backups-notice")
@@ -50,8 +56,8 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
         );
     }
 
-    match &s.settings.backups {
-        None if s.settings.backups_loading => {
+    match s.settings.backups.value() {
+        None if s.settings.backups.loading() => {
             content = content.child(
                 text("Loading import backups…")
                     .role("status")
@@ -113,8 +119,8 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
 
 fn backup_row(s: &AppState, t: &Theme, backup: &ImportBackupSummary, busy: bool) -> El {
     let (status, color) = status_label(backup.status, t);
-    let restoring = s.settings.backup_restoring.as_deref() == Some(backup.id.as_str());
-    let confirming = s.settings.backup_confirm.as_deref() == Some(backup.id.as_str());
+    let restoring = s.settings.backups.restoring.as_deref() == Some(backup.id.as_str());
+    let confirming = s.settings.backups.confirm.as_deref() == Some(backup.id.as_str());
     let restored = backup.status == ImportStatus::Restored;
 
     let action = if restoring {

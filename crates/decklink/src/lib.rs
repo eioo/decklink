@@ -23,8 +23,8 @@ pub fn run() {
             ("library", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -41,8 +41,8 @@ pub fn run() {
                     "A launch target is unavailable".to_owned(),
                 ];
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -57,17 +57,16 @@ pub fn run() {
                 catalog.phase = "downloading";
                 catalog.downloaded_bytes = 47_000_000;
                 catalog.total_bytes = Some(112_000_000);
-                s.settings.catalog = Some(catalog);
-                s.settings.catalog_loading = false;
+                s.settings.catalog.status = Some(catalog);
+                s.settings.catalog.loading = false;
             }),
             ("library-no-results", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
                 s.library_loading = false;
                 s.library_error = None;
-                s.roots = Some(app::sample_roots());
-                s.roots_error = None;
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.query = rune::TextEdit::new("no such game");
                 s.scan = None;
                 s.scan_notice = None;
@@ -94,9 +93,8 @@ pub fn run() {
                 s.library = Some(library);
                 s.library_loading = false;
                 s.library_error = None;
-                s.roots = Some(app::sample_roots());
-                s.roots_error = None;
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.scan = None;
                 s.scan_notice = None;
                 s.scan_error = None;
@@ -113,9 +111,8 @@ pub fn run() {
                 s.library_loading = false;
                 s.library_error =
                     Some("The saved library could not be read: permission denied.".to_owned());
-                s.roots = Some(app::sample_roots());
-                s.roots_error = None;
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.scan = None;
                 s.scan_notice = None;
                 s.scan_error = None;
@@ -131,9 +128,8 @@ pub fn run() {
                 s.library = None;
                 s.library_loading = true;
                 s.library_error = None;
-                s.roots = Some(app::sample_roots());
-                s.roots_error = None;
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.scan = None;
                 s.scan_notice = None;
                 s.scan_error = None;
@@ -149,9 +145,8 @@ pub fn run() {
                 s.library = Some(app::sample_empty_library());
                 s.library_loading = false;
                 s.library_error = None;
-                s.roots = Some(Vec::new());
-                s.roots_error = None;
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(Vec::new());
+                s.steam.replace(app::sample_steam_status());
                 s.scan = None;
                 s.scan_notice = None;
                 s.scan_error = None;
@@ -167,9 +162,8 @@ pub fn run() {
                 s.library = Some(app::sample_library());
                 s.library_loading = false;
                 s.library_error = None;
-                s.roots = Some(app::sample_roots());
-                s.roots_error = None;
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.scan = Some(app::sample_scan_job());
                 s.scan_notice = None;
                 s.scan_error = None;
@@ -185,9 +179,8 @@ pub fn run() {
                 s.library = Some(app::sample_library());
                 s.library_loading = false;
                 s.library_error = None;
-                s.roots = Some(app::sample_roots());
-                s.roots_error = None;
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.scan = None;
                 s.scan_notice = None;
                 s.scan_error =
@@ -202,8 +195,8 @@ pub fn run() {
             ("report", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -221,8 +214,8 @@ pub fn run() {
             ("report-evidence", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -254,18 +247,19 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("inspector scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
-                s.inspector.tools = Some(app::sample_compatibility_tools());
-                s.inspector.tools_loading = false;
+                s.inspector.tools.replace(app::sample_compatibility_tools());
                 let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
                 s.artwork_ui
                     .selections
+                    .value_mut()
+                    .expect("scene selections")
                     .insert(candidate_id.clone(), artwork);
                 s.scan = None;
                 s.scan_notice = None;
@@ -280,20 +274,21 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("name feedback scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
-                s.inspector.tools = Some(app::sample_compatibility_tools());
-                s.inspector.tools_loading = false;
+                s.inspector.tools.replace(app::sample_compatibility_tools());
                 s.inspector.name_feedback_until = Some(999.0);
                 s.inspector.name_feedback_id = 1;
                 let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
                 s.artwork_ui
                     .selections
+                    .value_mut()
+                    .expect("scene selections")
                     .insert(candidate_id.clone(), artwork);
                 s.scan = None;
                 s.scan_notice = None;
@@ -308,23 +303,22 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("shortcut scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
-                s.inspector.tools = Some(app::sample_compatibility_tools());
-                s.inspector.tools_loading = false;
+                s.inspector.tools.replace(app::sample_compatibility_tools());
                 s.scan = None;
                 s.scan_notice = None;
             }),
             ("skip-link", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -337,8 +331,8 @@ pub fn run() {
             ("catalog", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -351,14 +345,14 @@ pub fn run() {
                 status.phase = "downloading";
                 status.downloaded_bytes = 47_000_000;
                 status.total_bytes = Some(112_000_000);
-                s.settings.catalog = Some(status);
-                s.settings.catalog_loading = false;
+                s.settings.catalog.status = Some(status);
+                s.settings.catalog.loading = false;
             }),
             ("catalog-error", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -371,8 +365,8 @@ pub fn run() {
                 status.phase = "error";
                 status.last_error =
                     Some("The catalog manifest could not be downloaded.".to_owned());
-                s.settings.catalog = Some(status);
-                s.settings.catalog_loading = false;
+                s.settings.catalog.status = Some(status);
+                s.settings.catalog.loading = false;
             }),
             ("selection", |s: &mut AppState| {
                 s.context = None;
@@ -387,8 +381,8 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .collect();
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = true;
@@ -398,8 +392,8 @@ pub fn run() {
             ("list", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.view.view = app::library_view::LibraryView::List;
@@ -418,8 +412,8 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .collect();
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -430,7 +424,7 @@ pub fn run() {
                 let image =
                     cache.load(&include_bytes!("../../../assets/symbols/orbit-original.svg")[..]);
                 for id in ids {
-                    s.artwork.insert(id, image.clone());
+                    s.seed_cover(&id, image.clone());
                 }
             }),
             ("match", |s: &mut AppState| {
@@ -443,8 +437,8 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("match scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -469,8 +463,8 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("saved artwork scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -487,6 +481,8 @@ pub fn run() {
                 }
                 s.artwork_ui
                     .selections
+                    .value_mut()
+                    .expect("scene selections")
                     .insert(candidate_id.clone(), artwork);
                 s.artwork_ui.saved_dialog_open = true;
                 s.scan = None;
@@ -502,18 +498,19 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("import scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
-                s.inspector.tools = Some(app::sample_compatibility_tools());
-                s.inspector.tools_loading = false;
+                s.inspector.tools.replace(app::sample_compatibility_tools());
                 let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
                 s.artwork_ui
                     .selections
+                    .value_mut()
+                    .expect("scene selections")
                     .insert(candidate_id.clone(), artwork);
                 s.import = app::sample_import_review(&candidate_id);
                 s.scan = None;
@@ -529,29 +526,32 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("import close scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
-                s.inspector.tools = Some(app::sample_compatibility_tools());
-                s.inspector.tools_loading = false;
+                s.inspector.tools.replace(app::sample_compatibility_tools());
                 let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
                 s.artwork_ui
                     .selections
+                    .value_mut()
+                    .expect("scene selections")
                     .insert(candidate_id.clone(), artwork);
                 s.import = app::sample_import_close(&candidate_id);
-                s.steam = s.import.status.clone();
+                if let Some(status) = s.import.status.clone() {
+                    s.steam.replace(status);
+                }
                 s.scan = None;
                 s.scan_notice = None;
             }),
             ("batch-import", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -564,8 +564,8 @@ pub fn run() {
             ("batch-import-live", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_live_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_live_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -578,8 +578,8 @@ pub fn run() {
             ("batch-import-running", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_live_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_live_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -592,8 +592,8 @@ pub fn run() {
             ("batch-import-results", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_live_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_live_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -606,8 +606,8 @@ pub fn run() {
             ("batch-import-close", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -616,13 +616,15 @@ pub fn run() {
                 s.scan = None;
                 s.scan_notice = None;
                 s.batch = app::sample_batch_import_close();
-                s.steam = s.batch.status.clone();
+                if let Some(status) = s.batch.status.clone() {
+                    s.steam.replace(status);
+                }
             }),
             ("bulk-artwork-running", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -635,8 +637,8 @@ pub fn run() {
             ("bulk-artwork", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -649,8 +651,8 @@ pub fn run() {
             ("bulk-artwork-results", |s: &mut AppState| {
                 s.context = None;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -670,18 +672,19 @@ pub fn run() {
                     .map(|candidate| candidate.id.clone())
                     .expect("artwork picker scene candidate");
                 s.library = Some(library);
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
-                s.inspector.tools = Some(app::sample_compatibility_tools());
-                s.inspector.tools_loading = false;
+                s.inspector.tools.replace(app::sample_compatibility_tools());
                 let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
                 s.artwork_ui
                     .selections
+                    .value_mut()
+                    .expect("scene selections")
                     .insert(candidate_id.clone(), artwork);
                 s.artwork_ui.picker = Some(app::sample_artwork_picker(&candidate_id, "Celeste"));
                 s.scan = None;
@@ -691,8 +694,8 @@ pub fn run() {
                 s.context = None;
                 s.screen = app::Screen::Settings;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -700,27 +703,25 @@ pub fn run() {
                 s.close_inspector();
                 s.scan = None;
                 s.scan_notice = None;
-                s.settings.steam = Some(app::sample_steam_overview());
-                s.settings.steam_loading = false;
-                s.settings.catalog = Some(app::sample_catalog_status());
-                s.settings.catalog_loading = false;
-                s.settings.backups = Some(app::sample_import_backups());
-                s.settings.backups_loading = false;
-                s.settings.artwork_source = crate::artwork::model::OfficialArtworkSource::Steam;
-                s.settings.artwork_source_loading = false;
-                s.settings.artwork_status = Some(crate::services::artwork::ArtworkKeyStatus {
+                s.settings.steam.replace(app::sample_steam_overview());
+                s.settings.catalog.status = Some(app::sample_catalog_status());
+                s.settings.catalog.loading = false;
+                s.settings.backups.replace(app::sample_import_backups());
+                s.settings.artwork.source = crate::artwork::model::OfficialArtworkSource::Steam;
+                s.settings.artwork.source_loading = false;
+                s.settings.artwork.status = Some(crate::services::artwork::ArtworkKeyStatus {
                     configured: true,
                     storage: "keyring",
                 });
-                s.settings.artwork_status_loading = false;
-                s.settings.artwork_editing = false;
+                s.settings.artwork.status_loading = false;
+                s.settings.artwork.editing = false;
             }),
             ("settings-backup-confirm", |s: &mut AppState| {
                 s.context = None;
                 s.screen = app::Screen::Settings;
                 s.library = Some(app::sample_library());
-                s.roots = Some(app::sample_roots());
-                s.steam = Some(app::sample_steam_status());
+                s.roots.replace(app::sample_roots());
+                s.steam.replace(app::sample_steam_status());
                 s.library_loading = false;
                 s.view = Default::default();
                 s.selection_mode = false;
@@ -728,21 +729,19 @@ pub fn run() {
                 s.close_inspector();
                 s.scan = None;
                 s.scan_notice = None;
-                s.settings.steam = Some(app::sample_steam_overview());
-                s.settings.steam_loading = false;
-                s.settings.catalog = Some(app::sample_catalog_status());
-                s.settings.catalog_loading = false;
-                s.settings.backups = Some(app::sample_import_backups());
-                s.settings.backups_loading = false;
-                s.settings.backup_confirm = Some("1796956800000-1-1".to_owned());
-                s.settings.artwork_source = crate::artwork::model::OfficialArtworkSource::Steam;
-                s.settings.artwork_source_loading = false;
-                s.settings.artwork_status = Some(crate::services::artwork::ArtworkKeyStatus {
+                s.settings.steam.replace(app::sample_steam_overview());
+                s.settings.catalog.status = Some(app::sample_catalog_status());
+                s.settings.catalog.loading = false;
+                s.settings.backups.replace(app::sample_import_backups());
+                s.settings.backups.confirm = Some("1796956800000-1-1".to_owned());
+                s.settings.artwork.source = crate::artwork::model::OfficialArtworkSource::Steam;
+                s.settings.artwork.source_loading = false;
+                s.settings.artwork.status = Some(crate::services::artwork::ArtworkKeyStatus {
                     configured: true,
                     storage: "keyring",
                 });
-                s.settings.artwork_status_loading = false;
-                s.settings.artwork_editing = false;
+                s.settings.artwork.status_loading = false;
+                s.settings.artwork.editing = false;
             }),
         ],
         setup: Some(|s: &mut AppState, waker| s.attach_waker(waker)),
@@ -753,7 +752,7 @@ pub fn run() {
     let app = App::new(spec)
         .titlebar(Titlebar::new(56.0).controls(false).own_frame(true))
         .on_popup_menu(|s: &mut AppState, request, _tx| {
-            s.popup_menu = Some(request);
+            s.menu.request = Some(request);
         })
         .window_options(
             WindowOptions::default()
@@ -770,40 +769,7 @@ pub fn run() {
             if event.key != Key::Escape {
                 return false;
             }
-            if s.popup_menu.is_some() {
-                s.popup_menu = None;
-                tx.resolve_popup_menu(None);
-                true
-            } else if s.bulk_artwork.open {
-                s.close_bulk_artwork(tx);
-                true
-            } else if s.batch.open {
-                s.close_batch_import(tx);
-                true
-            } else if s.import.open {
-                s.close_import_review(tx);
-                true
-            } else if s.artwork_ui.picker.is_some() {
-                s.close_artwork_picker(tx);
-                true
-            } else if s.artwork_ui.match_dialog.is_some() {
-                s.close_steam_match_dialog(tx);
-                true
-            } else if s.artwork_ui.saved_dialog_open {
-                s.close_saved_artwork(tx);
-                true
-            } else if s.inspector.is_open() {
-                s.request_close_inspector();
-                true
-            } else if s.report.open {
-                s.close_report(tx);
-                true
-            } else if s.selection_mode {
-                s.toggle_selection_mode(tx);
-                true
-            } else {
-                false
-            }
+            s.handle_escape(tx)
         });
     let handle = app.handle();
     app.on_ready(move |_| {
