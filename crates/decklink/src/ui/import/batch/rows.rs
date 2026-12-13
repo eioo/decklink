@@ -1,19 +1,12 @@
-use rune::{Color, El, col, row, text};
+use rune::{El, col, row, text};
 
 use crate::app::AppState;
-use crate::app::import_batch::{BatchImportState, BatchRow, BatchRowState};
+use crate::app::import_batch::{BatchRow, BatchRowState};
 use crate::discovery::executable::ExecutableKind;
-use crate::ui::components::status_dot;
 use crate::ui::cover::{CoverSpec, cover as cover_art};
 use crate::ui::theme::{RADIUS, Theme, type_};
 
-pub(super) fn row_view(
-    s: &AppState,
-    t: &Theme,
-    batch: &BatchImportState,
-    entry: &BatchRow,
-    index: usize,
-) -> El {
+pub(super) fn row_view(s: &AppState, t: &Theme, entry: &BatchRow, index: usize) -> El {
     let art = cover_art(
         s,
         t,
@@ -24,7 +17,6 @@ pub(super) fn row_view(
             .border(t.line)
             .icon(14.0),
     );
-    let (state_color, state) = row_state(batch, entry, t);
     let mut copy = col()
         .grow(1.0)
         .min_w(0.0)
@@ -73,68 +65,6 @@ pub(super) fn row_view(
         .border(1.0, t.line)
         .child(art)
         .child(copy)
-        .child(
-            row()
-                .gap(6.0)
-                .center_y()
-                .child(status_dot(state_color))
-                .child(text(state).font(type_::METADATA).color(state_color)),
-        )
-}
-
-fn row_state(batch: &BatchImportState, row: &BatchRow, t: &Theme) -> (Color, String) {
-    let updating = row.duplicate.is_some()
-        || batch.plan.as_ref().is_some_and(|plan| {
-            plan.updates
-                .iter()
-                .any(|update| update.candidate_id == row.candidate.id)
-        });
-    match row.state {
-        BatchRowState::Ready => (t.success, "Ready to import".to_owned()),
-        BatchRowState::Update => (t.success, "Ready to update".to_owned()),
-        BatchRowState::Conflict => (
-            t.warning,
-            row.label.clone().unwrap_or_else(|| "Not ready".to_owned()),
-        ),
-        BatchRowState::Skipped => (
-            if row.label.as_deref() == Some("Already in Steam") {
-                t.success
-            } else {
-                t.warning
-            },
-            row.label.clone().unwrap_or_else(|| "Skipped".to_owned()),
-        ),
-        BatchRowState::Running => (
-            t.accent,
-            if updating {
-                "Updating…".to_owned()
-            } else {
-                "Adding…".to_owned()
-            },
-        ),
-        BatchRowState::Added => (
-            if row.warned { t.warning } else { t.success },
-            if row.warned {
-                "Added with warnings"
-            } else {
-                "Added to Steam"
-            }
-            .to_owned(),
-        ),
-        BatchRowState::Updated => (
-            if row.warned { t.warning } else { t.success },
-            if row.warned {
-                "Updated with warnings"
-            } else {
-                "Updated in Steam"
-            }
-            .to_owned(),
-        ),
-        BatchRowState::Failed => (
-            t.danger,
-            if updating { "Not updated" } else { "Not added" }.to_owned(),
-        ),
-    }
 }
 
 fn platform_label(kind: ExecutableKind) -> &'static str {

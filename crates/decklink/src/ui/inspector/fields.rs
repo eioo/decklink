@@ -118,7 +118,7 @@ pub fn primary_action(s: &AppState, t: &Theme, target: &ScanCandidate) -> El {
         );
     } else if dirty && !can_save_first {
         result = result.child(
-            text("Save or discard your edits before importing.")
+            text("Save or discard your edits before changing Steam.")
                 .font(type_::METADATA)
                 .color(t.fg_faint)
                 .wrap(),

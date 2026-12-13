@@ -98,7 +98,7 @@ impl AppState {
                 }
                 Err(error) => {
                     self.batch.mode = ImportMode::Unavailable;
-                    self.mark_batch_rows_unavailable(&error);
+                    self.mark_batch_rows_unavailable();
                     self.batch.error = Some(error);
                 }
             }
@@ -137,7 +137,7 @@ impl AppState {
                                 self.batch.mode = ImportMode::Unavailable;
                                 let error = "This Steam client does not expose shortcut creation."
                                     .to_owned();
-                                self.mark_batch_rows_unavailable(&error);
+                                self.mark_batch_rows_unavailable();
                                 self.batch.error = Some(error);
                             }
                         }
@@ -149,14 +149,14 @@ impl AppState {
                         SteamIntegrationMode::RunningDisconnected
                         | SteamIntegrationMode::Incompatible => {
                             self.batch.mode = ImportMode::Unavailable;
-                            self.mark_batch_rows_unavailable(&status.message);
+                            self.mark_batch_rows_unavailable();
                             self.batch.error = Some(status.message.clone());
                         }
                     }
                 }
                 Err(error) => {
                     self.batch.mode = ImportMode::Unavailable;
-                    self.mark_batch_rows_unavailable(&error);
+                    self.mark_batch_rows_unavailable();
                     self.batch.error = Some(error);
                 }
             }
@@ -168,7 +168,7 @@ impl AppState {
             match result {
                 Ok(list) => self.apply_live_shortcuts(&list),
                 Err(error) => {
-                    self.mark_batch_rows_unavailable(&error);
+                    self.mark_batch_rows_unavailable();
                     self.batch.error = Some(error);
                 }
             }
@@ -190,7 +190,7 @@ impl AppState {
                     }
                 }
                 Err(error) => {
-                    self.mark_batch_rows_unavailable(&error);
+                    self.mark_batch_rows_unavailable();
                     self.batch.error = Some(error);
                     self.batch.auto_run = false;
                     self.reopen_steam_after_import();

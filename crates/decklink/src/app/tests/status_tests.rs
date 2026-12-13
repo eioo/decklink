@@ -177,6 +177,37 @@ fn library_error_banners_offer_retries_and_fit_960() {
 }
 
 #[test]
+fn header_steam_closed_shows_no_secondary_availability_label() {
+    let mut state = sample_state();
+    let mut status = sample_steam_status();
+    status.mode = crate::steam::live::models::SteamIntegrationMode::Offline;
+    status.steam_running = false;
+    status.capabilities = None;
+    status.message = "Steam is not running.".to_owned();
+    state.steam.replace(status);
+    let mut runtime = Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let texts: Vec<String> = runtime
+        .elements()
+        .into_iter()
+        .filter_map(|element| element.text)
+        .collect();
+    assert!(texts.iter().any(|text| text == "Steam not open"));
+    assert!(
+        !texts.iter().any(|text| text == "Offline imports available"),
+        "the header does not advertise offline imports"
+    );
+}
+
+#[test]
 fn steam_status_refresh_is_due_every_45_seconds_without_overlapping() {
     assert!(!steam_refresh_due(44.9, 0.0, false));
     assert!(steam_refresh_due(45.0, 0.0, false));

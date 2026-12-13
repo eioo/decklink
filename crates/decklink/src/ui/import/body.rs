@@ -100,7 +100,15 @@ fn review_state(import: &ImportUi, candidate: &ScanCandidate, t: &Theme) -> (Col
         );
     }
     if import.running {
-        return (t.accent, "Importing…".to_owned());
+        return (
+            t.accent,
+            if import.updates_existing() {
+                "Updating…"
+            } else {
+                "Importing…"
+            }
+            .to_owned(),
+        );
     }
     if import.checking {
         return (t.fg_faint, "Checking…".to_owned());
@@ -149,6 +157,7 @@ fn review_state(import: &ImportUi, candidate: &ScanCandidate, t: &Theme) -> (Col
 }
 
 pub(super) fn details_block(t: &Theme, import: &ImportUi, candidate: &ScanCandidate) -> El {
+    let updating = import.updates_existing();
     let mut details = col().w_full().gap(8.0);
     if let Some(duplicate) = &import.duplicate {
         details = details.child(
@@ -166,8 +175,9 @@ pub(super) fn details_block(t: &Theme, import: &ImportUi, candidate: &ScanCandid
             warning(
                 t,
                 format!(
-                    "Steam already has a different shortcut named {}. Rename this game in DeckLink or Steam before importing.",
-                    conflict.app_name
+                    "Steam already has a different shortcut named {}. Rename this game in DeckLink or Steam before {}.",
+                    conflict.app_name,
+                    if updating { "updating" } else { "importing" }
                 ),
             ),
         );
@@ -189,7 +199,11 @@ pub(super) fn details_block(t: &Theme, import: &ImportUi, candidate: &ScanCandid
         for skipped in &plan.skipped {
             details = details.child(warning(
                 t,
-                format!("{}: {}", skipped.name, skip_explanation(skipped.reason)),
+                format!(
+                    "{}: {}",
+                    skipped.name,
+                    skip_explanation(skipped.reason, updating)
+                ),
             ));
         }
         if !plan.target_path.is_empty() {
@@ -334,13 +348,19 @@ fn skip_label(reason: SkipReason) -> &'static str {
     }
 }
 
-fn skip_explanation(reason: SkipReason) -> &'static str {
+fn skip_explanation(reason: SkipReason, updating: bool) -> &'static str {
     match reason {
         SkipReason::AlreadyInSteam => {
             "an existing shortcut with the same executable is queued for update"
         }
         SkipReason::NameConflict => "another Steam shortcut already uses this name",
         SkipReason::AppIdCollision => "Steam assigned a conflicting App ID",
-        SkipReason::DuplicateInPlan => "another item in this import uses the same target",
+        SkipReason::DuplicateInPlan => {
+            if updating {
+                "another item in this update uses the same target"
+            } else {
+                "another item in this import uses the same target"
+            }
+        }
     }
 }

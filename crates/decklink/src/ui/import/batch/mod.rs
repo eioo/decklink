@@ -4,9 +4,7 @@ mod rows;
 mod status;
 
 use self::rows::row_view;
-use self::status::{
-    action_label, close_confirm_block, progress_bar, status_block, summary, warnings,
-};
+use self::status::{action_label, progress_bar, status_block, summary, warnings};
 use crate::app::AppState;
 use crate::app::import_batch::BatchImportState;
 use crate::app::import_ui::ImportMode;
@@ -23,11 +21,12 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     }
     let busy = batch.busy();
     let done = batch.done;
+    let updating = batch.only_updates();
 
     let mut close = el()
         .key("batch-import-close")
         .role("button")
-        .label("Close import review")
+        .label("Close review")
         .focusable(true)
         .press_on_return()
         .size(CONTROL, CONTROL)
@@ -62,22 +61,20 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         )
         .child(close);
 
+    let status = status_block(batch, t);
     let mut body = col()
+        .key("batch-import-body")
         .w_full()
         .gap(10.0)
-        .max_h((window_height - 280.0).clamp(220.0, 440.0))
-        .scroll(ScrollSpec::default())
-        .child(status_block(batch, t));
-    if batch.close_confirm {
-        body = body.child(close_confirm_block(t));
-    }
+        .max_h((window_height - 300.0).clamp(200.0, 400.0))
+        .scroll(ScrollSpec::default());
     body = body.child(
         col().w_full().gap(6.0).children(
             batch
                 .rows
                 .iter()
                 .enumerate()
-                .map(|(index, row)| row_view(s, t, batch, row, index)),
+                .map(|(index, row)| row_view(s, t, row, index)),
         ),
     );
     let warnings = warnings(batch);
@@ -99,18 +96,17 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
                 })),
         );
     }
-    body = body.child(
-        text(
-            "DeckLink checks every shortcut before writing, never writes Steam files while Steam is running, and never force-kills Steam.",
-        )
-        .font(type_::METADATA)
-        .color(t.fg_faint)
-        .wrap(),
-    );
+    let body = crate::ui::scroll::scroll_area(body, "batch-import-body", t).w_full();
+    let note = text(
+        "DeckLink checks every shortcut before writing, never writes Steam files while Steam is running, and never force-kills Steam.",
+    )
+    .key("batch-import-note")
+    .font(type_::METADATA)
+    .color(t.fg_faint)
+    .wrap();
 
     let mut actions = row().w_full().gap(8.0).flex_wrap().center_y();
     if !busy
-        && !batch.close_confirm
         && (batch.error.is_some()
             || batch.mode == ImportMode::Unavailable
             || batch.failed_count() > 0)
@@ -157,16 +153,20 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     }
     actions = actions.child(cancel);
 
-    if !done && !busy && !batch.close_confirm {
+    if !done && !busy {
         if batch.can_close_steam() {
             actions = actions.child(
                 button_with_label(
                     "batch-import-close-steam",
-                    "Close Steam and import",
+                    if updating {
+                        "Close Steam and update"
+                    } else {
+                        "Close Steam and import"
+                    },
                     Variant::Primary,
                     t,
                 )
-                .on_press(|s: &mut AppState| s.begin_batch_close_steam()),
+                .on_press(|s: &mut AppState| s.start_batch_close_steam()),
             );
         } else {
             let mut run =
@@ -193,7 +193,9 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .border(1.0, t.line)
         .shadow(18.0, 48.0, t.window.alpha(0.6))
         .child(header)
-        .child(body);
+        .child(status)
+        .child(body)
+        .child(note);
     if batch.running && batch.mode == ImportMode::Live && batch.total > 0 {
         panel = panel.child(progress_bar(batch, t));
     }
@@ -217,14 +219,28 @@ fn title(batch: &BatchImportState) -> &'static str {
         "Reviewing Steam changes"
     } else if let Some(outcome) = &batch.outcome {
         if outcome.failed > 0 {
-            "Import finished with problems"
+            if batch.only_updates() {
+                "Update finished with problems"
+            } else {
+                "Import finished with problems"
+            }
         } else if !outcome.warnings.is_empty() {
-            "Import complete with warnings"
+            if batch.only_updates() {
+                "Update completed with warnings"
+            } else {
+                "Import completed with warnings"
+            }
+        } else if batch.only_updates() {
+            "Update complete"
         } else {
             "Import complete"
         }
     } else if batch.mode == ImportMode::Unavailable && !batch.can_close_steam() {
-        "Import unavailable"
+        if batch.only_updates() {
+            "Update unavailable"
+        } else {
+            "Import unavailable"
+        }
     } else if batch.only_updates() {
         "Review update"
     } else {

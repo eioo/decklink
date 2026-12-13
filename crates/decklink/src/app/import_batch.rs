@@ -91,7 +91,6 @@ pub struct BatchImportState {
     pub outcome: Option<BatchOutcome>,
     pub total: usize,
     pub finished: usize,
-    pub close_confirm: bool,
     pub closing: bool,
     pub reopening: bool,
     pub reopened: bool,
@@ -149,7 +148,21 @@ impl BatchImportState {
     }
 
     pub fn only_updates(&self) -> bool {
-        self.additions() == 0 && self.updates() > 0
+        if let Some(outcome) = &self.outcome {
+            return outcome.added == 0 && outcome.updated > 0;
+        }
+        if let Some(plan) = &self.plan {
+            return plan.shortcuts.is_empty() && !plan.updates.is_empty();
+        }
+        let has_update = self.rows.iter().any(|row| {
+            row.duplicate.is_some()
+                || matches!(row.state, BatchRowState::Update | BatchRowState::Updated)
+        });
+        let has_addition = self.rows.iter().any(|row| {
+            row.duplicate.is_none()
+                && !matches!(row.state, BatchRowState::Update | BatchRowState::Updated)
+        });
+        has_update && !has_addition
     }
 
     pub fn busy(&self) -> bool {

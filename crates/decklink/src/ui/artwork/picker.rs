@@ -62,6 +62,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .child(close);
 
     let body = col()
+        .key("artwork-picker-body")
         .w_full()
         .gap(16.0)
         .max_h((window_height - 260.0).clamp(240.0, 560.0))
@@ -72,6 +73,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     } else {
         body
     };
+    let body = crate::ui::scroll::scroll_area(body, "artwork-picker-body", t).w_full();
 
     let save_enabled = !busy && picker.game.is_some() && !picker.choices.is_empty();
     let mut save = button_with_label(
@@ -267,6 +269,7 @@ fn match_section(picker: &ArtworkPicker, t: &Theme, busy: bool) -> El {
             );
         } else {
             let mut list = col()
+                .key("artwork-picker-matches")
                 .w_full()
                 .max_h(184.0)
                 .scroll(ScrollSpec::default())
@@ -276,7 +279,8 @@ fn match_section(picker: &ArtworkPicker, t: &Theme, busy: bool) -> El {
             for game in &picker.games {
                 list = list.child(game_row(picker, game, t, busy));
             }
-            section = section.child(list);
+            section = section
+                .child(crate::ui::scroll::scroll_area(list, "artwork-picker-matches", t).w_full());
         }
     }
     if picker.games_loading {

@@ -204,22 +204,10 @@ fn close_steam_is_offered_only_for_a_running_unavailable_client() {
 }
 
 #[test]
-fn close_confirmation_can_be_opened_and_cancelled() {
-    let mut state = crate::app::tests::TestApp::empty();
-    state.import = unavailable_ui();
-    state.begin_import_close_steam();
-    assert!(state.import.close_confirm);
-    state.cancel_import_close_steam();
-    assert!(!state.import.close_confirm);
-}
-
-#[test]
 fn starting_close_without_context_reports_an_error_without_waiting() {
     let mut state = crate::app::tests::TestApp::empty();
     state.import = unavailable_ui();
-    state.begin_import_close_steam();
     state.start_import_close_steam();
-    assert!(!state.import.close_confirm);
     assert!(!state.import.closing);
     assert!(
         state
@@ -228,6 +216,41 @@ fn starting_close_without_context_reports_an_error_without_waiting() {
             .as_deref()
             .is_some_and(|error| error.contains("app context"))
     );
+}
+
+#[test]
+fn update_review_uses_update_wording() {
+    let library = crate::app::sample_library();
+    let candidate_id = library
+        .candidates
+        .iter()
+        .find(|candidate| candidate.title == "Celeste")
+        .unwrap()
+        .id
+        .clone();
+    let mut state = crate::app::tests::TestApp::library();
+    state.library = Some(library);
+    let mut import = crate::app::sample_import_review(&candidate_id);
+    import.duplicate = Some(shortcut());
+    state.import = import;
+    let mut runtime = rune::Runtime::new(
+        state,
+        crate::app::view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let texts: Vec<String> = runtime
+        .elements()
+        .into_iter()
+        .filter_map(|element| element.text)
+        .collect();
+    assert!(texts.iter().any(|text| text == "Review Steam update"));
+    assert!(texts.iter().any(|text| text == "Update offline"));
+    assert!(!texts.iter().any(|text| text == "Review Steam import"));
 }
 
 #[test]
@@ -262,7 +285,7 @@ fn a_closed_steam_lock_blocks_closing_but_allows_the_offline_run() {
 }
 
 #[test]
-fn close_confirmation_renders_and_keep_steam_open_dismisses_it() {
+fn close_steam_action_starts_without_an_inline_confirmation() {
     let library = crate::app::sample_library();
     let candidate_id = library
         .candidates
@@ -284,9 +307,15 @@ fn close_confirmation_renders_and_keep_steam_open_dismisses_it() {
         },
     );
     runtime.frame(0.0);
-    assert!(runtime.find("import-close-confirm").is_some());
-    runtime.click("import-close-cancel");
-    runtime.frame(1.0);
-    runtime.update(|s: &mut AppState, _| assert!(!s.import.close_confirm));
     assert!(runtime.find("import-close-confirm").is_none());
+    runtime.click("import-close-steam");
+    runtime.frame(1.0);
+    runtime.update(|s: &mut AppState, _| {
+        assert!(
+            s.import
+                .error
+                .as_deref()
+                .is_some_and(|error| error.contains("app context"))
+        );
+    });
 }

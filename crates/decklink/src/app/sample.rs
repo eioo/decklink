@@ -481,10 +481,9 @@ pub fn sample_import_close(candidate_id: &str) -> crate::app::import_ui::ImportU
     import.plan = None;
     import.plan_warnings.clear();
     import.error = Some(
-        "Steam is running, but live shortcut writes are unavailable. Close Steam to import offline."
+        "Steam is running, but live shortcut writes are unavailable. Close Steam to make offline changes."
             .to_owned(),
     );
-    import.close_confirm = true;
     import
 }
 
@@ -647,14 +646,13 @@ pub fn sample_batch_import_close() -> crate::app::import_batch::BatchImportState
     batch.mode = ImportMode::Unavailable;
     batch.status = Some(status);
     batch.error = Some(
-        "Steam is running, but live shortcut writes are unavailable. Close Steam to import offline.".to_owned(),
+        "Steam is running, but live shortcut writes are unavailable. Close Steam to make offline changes.".to_owned(),
     );
     for row in &mut batch.rows {
         row.state = BatchRowState::Conflict;
         row.label = Some("Not ready".to_owned());
-        row.detail = "Steam must be closed before DeckLink can import offline.".to_owned();
+        row.detail.clear();
     }
-    batch.close_confirm = true;
     batch
 }
 

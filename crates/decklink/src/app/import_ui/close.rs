@@ -3,21 +3,10 @@
 use super::{AppState, ImportMode};
 
 impl AppState {
-    pub fn begin_import_close_steam(&mut self) {
-        if self.import.can_close_steam() {
-            self.import.close_confirm = true;
-        }
-    }
-
-    pub fn cancel_import_close_steam(&mut self) {
-        self.import.close_confirm = false;
-    }
-
     pub fn start_import_close_steam(&mut self) {
-        if !self.import.close_confirm {
+        if !self.import.can_close_steam() {
             return;
         }
-        self.import.close_confirm = false;
         let Some(context) = self.context.clone() else {
             self.import.error =
                 Some("DeckLink cannot close Steam without its app context.".to_owned());

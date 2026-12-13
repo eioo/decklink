@@ -196,6 +196,7 @@ pub fn view(s: &AppState, t: &Theme) -> Option<El> {
     }
 
     let mut body = col()
+        .key("steam-match-body")
         .w_full()
         .gap(12.0)
         .max_h(320.0)
@@ -211,6 +212,7 @@ pub fn view(s: &AppState, t: &Theme) -> Option<El> {
         );
     }
     body = body.child(results).child(update);
+    let body = crate::ui::scroll::scroll_area(body, "steam-match-body", t).w_full();
 
     let footer = row().w_full().gap(8.0).center_y().child(spacer()).child(
         button("steam-match-cancel", "Cancel", Variant::Ghost, t)

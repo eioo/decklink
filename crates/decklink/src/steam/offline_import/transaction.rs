@@ -400,7 +400,7 @@ pub(super) fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
 pub(super) fn ensure_steam_closed(steam_running: bool) -> Result<(), String> {
     if steam_running {
         return Err(
-            "Steam is running. Close Steam before using offline import, or use the live client."
+            "Steam is running. Close Steam before making offline changes, or use the live client."
                 .to_owned(),
         );
     }

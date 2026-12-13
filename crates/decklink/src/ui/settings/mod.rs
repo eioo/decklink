@@ -14,7 +14,7 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
     let content_width = content_width(width, narrow);
     let padding = if narrow { 16.0 } else { 24.0 };
 
-    col()
+    let screen = col()
         .key("settings-screen")
         .w_full()
         .h_full()
@@ -36,7 +36,11 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, width: f32) -> El {
                     .child(diagnostics_section(t, false, content_width))
                     .child(import_notice(t)),
             ),
-        )
+        );
+
+    crate::ui::scroll::scroll_area(screen, "settings-screen", t)
+        .w_full()
+        .h_full()
 }
 
 fn content_width(width: f32, narrow: bool) -> f32 {

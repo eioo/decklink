@@ -55,10 +55,11 @@ is running but live writes are unavailable.
 - [x] Port footer: batch summary, `Cancel` / `Close`, `Add` / `Update` primary
       actions, disabled while checking, importing or nothing ready, and a
       progress bar above the footer. `Check again` replaces retry-failed.
-- [x] Port `Close Steam and import/update`: an inline confirmation closes Steam
+- [x] Port `Close Steam and import/update`: the primary action closes Steam
       gracefully, plans and applies the offline transaction automatically, and
-      reopens Steam only when DeckLink closed it. Closing and reopening are
-      visible states; nothing is force-killed.
+      reopens Steam only when DeckLink closed it. There is no inline
+      confirmation. Closing and reopening are visible states; nothing is
+      force-killed.
 - [x] Port `Escape`/close protection while a write is in progress. Never leave a
       misleading enabled Cancel.
 

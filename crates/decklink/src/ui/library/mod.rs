@@ -198,13 +198,16 @@ fn body(
     let mut shelf = col()
         .key("library-shelf")
         .w_full()
-        .grow(1.0)
-        .min_h(0.0)
+        .h_full()
         .scroll(ScrollSpec::default());
     if s.report.open {
         shelf = shelf.child(report::view(s, t));
     }
-    shelf.child(content)
+    crate::ui::scroll::scroll_area(shelf.child(content), "library-shelf", t)
+        .w_full()
+        .min_w(0.0)
+        .grow(1.0)
+        .min_h(0.0)
 }
 
 fn skeleton(t: &Theme) -> El {

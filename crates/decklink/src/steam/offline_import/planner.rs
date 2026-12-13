@@ -161,7 +161,7 @@ fn validate_draft(
     let launch_options = validate_launch_options(&draft.launch_options)?;
     if !draft.compatibility_tool.trim().is_empty() {
         warnings.push(format!(
-            "{}: compatibility tools cannot be applied during offline import; Steam's default is used.",
+            "{}: compatibility tools cannot be applied offline; Steam's default is used.",
             name
         ));
     }

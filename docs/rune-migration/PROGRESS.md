@@ -164,7 +164,7 @@ single-game and batch import and Settings backup restore are implemented.
 | 2026-12-11 | 1478c38 | `cargo check -p decklink` | Pass |
 | 2026-12-11 | 1478c38 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
 | 2026-12-11 | 1478c38 | `cargo test --workspace` | 383 passed, 8 ignored |
-| 2026-12-11 | 1478c38 | Headless snapshots at 1280×800 and 960×600 | import and batch reviews, import close confirmation, batch close confirmation; library and remaining scenes unchanged |
+| 2026-12-11 | 1478c38 | Headless snapshots at 1280×800 and 960×600 | import and batch reviews, import close action, batch close action; library and remaining scenes unchanged |
 | 2026-12-12 | bdffb3e | `cargo check -p decklink` | Pass |
 | 2026-12-12 | bdffb3e | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
 | 2026-12-12 | bdffb3e | `cargo test --workspace` | 388 passed, 8 ignored |

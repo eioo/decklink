@@ -35,7 +35,7 @@ impl LiveError {
     pub fn debugging_unavailable() -> Self {
         Self::new(
             "steam_debugging_unavailable",
-            "Steam is running, but live changes are unavailable. Close Steam and use offline import.",
+            "Steam is running, but live changes are unavailable. Close Steam to make offline changes.",
             false,
         )
     }
@@ -59,7 +59,7 @@ impl LiveError {
     pub fn timeout() -> Self {
         Self::new(
             "steam_timeout",
-            "Steam did not answer in time. Try again, or close Steam and use offline import.",
+            "Steam did not answer in time. Try again, or close Steam to make offline changes.",
             true,
         )
     }

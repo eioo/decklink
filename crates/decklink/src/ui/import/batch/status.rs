@@ -1,10 +1,9 @@
-use rune::{El, col, el, row, spacer, text};
+use rune::{El, col, el, row, text};
 
 use super::WIDTH;
-use crate::app::AppState;
 use crate::app::import_batch::{BatchImportState, BatchRowState};
 use crate::app::import_ui::ImportMode;
-use crate::ui::components::{Variant, button_with_label, status_dot};
+use crate::ui::components::status_dot;
 use crate::ui::theme::{RADIUS, Theme, type_};
 
 pub(super) fn progress_bar(batch: &BatchImportState, t: &Theme) -> El {
@@ -27,19 +26,23 @@ pub(super) fn progress_bar(batch: &BatchImportState, t: &Theme) -> El {
 }
 
 pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
+    let updating = batch.only_updates();
+    let change = if updating { "update" } else { "import" };
     let (color, label, copy) = if batch.closing {
         (
             t.accent,
             "Closing Steam",
-            "Asking Steam to close gracefully. DeckLink will plan the offline import next and never force-kills Steam."
-                .to_owned(),
+            format!(
+                "Asking Steam to close gracefully. DeckLink will plan the offline {change} next and never force-kills Steam."
+            ),
         )
     } else if batch.reopening {
         (
             t.accent,
             "Reopening Steam",
-            "The import finished. DeckLink is starting the selected Steam installation again."
-                .to_owned(),
+            format!(
+                "The {change} finished. DeckLink is starting the selected Steam installation again."
+            ),
         )
     } else if batch.running {
         (
@@ -51,7 +54,11 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
         if let Some(error) = &batch.reopen_error {
             (
                 t.warning,
-                "Import complete · Steam did not reopen",
+                if updating {
+                    "Update complete · Steam did not reopen"
+                } else {
+                    "Import complete · Steam did not reopen"
+                },
                 format!("{} Steam could not reopen: {error}", summary_copy(outcome)),
             )
         } else {
@@ -66,9 +73,19 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
                     t.success
                 },
                 if outcome.failed > 0 {
-                    "Import finished with problems"
+                    if updating {
+                        "Update finished with problems"
+                    } else {
+                        "Import finished with problems"
+                    }
                 } else if !outcome.warnings.is_empty() {
-                    "Import completed with warnings"
+                    if updating {
+                        "Update completed with warnings"
+                    } else {
+                        "Import completed with warnings"
+                    }
+                } else if updating {
+                    "Update complete"
                 } else {
                     "Import complete"
                 },
@@ -85,7 +102,13 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
         (
             t.warning,
             if batch.mode == ImportMode::Unavailable {
-                "Import unavailable"
+                if updating {
+                    "Update unavailable"
+                } else {
+                    "Import unavailable"
+                }
+            } else if updating {
+                "Update blocked"
             } else {
                 "Import blocked"
             },
@@ -95,7 +118,11 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
         if batch.mode == ImportMode::Offline {
             (
                 t.fg_faint,
-                "Planning offline import",
+                if updating {
+                    "Planning offline update"
+                } else {
+                    "Planning offline import"
+                },
                 "Steam is closed. DeckLink is preparing one backed-up shortcuts file.".to_owned(),
             )
         } else {
@@ -130,12 +157,22 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
             ),
             ImportMode::Unavailable => (
                 t.warning,
-                "Import unavailable",
+                if updating {
+                    "Update unavailable"
+                } else {
+                    "Import unavailable"
+                },
                 batch
                     .error
                     .clone()
                     .or_else(|| batch.status.as_ref().map(|status| status.message.clone()))
-                    .unwrap_or_else(|| "Steam cannot import these games right now.".to_owned()),
+                    .unwrap_or_else(|| {
+                        if updating {
+                            "Steam cannot update these games right now.".to_owned()
+                        } else {
+                            "Steam cannot import these games right now.".to_owned()
+                        }
+                    }),
             ),
             ImportMode::Checking => (
                 t.fg_faint,
@@ -169,83 +206,40 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
         )
 }
 
-pub(super) fn close_confirm_block(t: &Theme) -> El {
-    col()
-        .key("batch-import-close-confirm")
-        .w_full()
-        .gap(8.0)
-        .padding(12.0)
-        .radius(RADIUS)
-        .fill(t.warning.alpha(0.08))
-        .border(1.0, t.warning.alpha(0.35))
-        .child(
-            row()
-                .gap(8.0)
-                .center_y()
-                .child(status_dot(t.warning))
-                .child(
-                    text("Steam is running")
-                        .font(type_::COMPACT)
-                        .color(t.fg),
-                ),
-        )
-        .child(
-            text(
-                "DeckLink can close Steam gracefully, import the games offline, then reopen Steam. Downloads or a running game may be interrupted.",
-            )
-            .font(type_::METADATA)
-            .color(t.fg_muted)
-            .wrap(),
-        )
-        .child(
-            row()
-                .w_full()
-                .gap(8.0)
-                .flex_wrap()
-                .center_y()
-                .child(spacer())
-                .child(
-                    button_with_label(
-                        "batch-import-close-cancel",
-                        "Keep Steam open",
-                        Variant::Ghost,
-                        t,
-                    )
-                    .on_press(|s: &mut AppState| s.cancel_batch_close_steam()),
-                )
-                .child(
-                    button_with_label(
-                        "batch-import-close-confirm",
-                        "Close Steam and import",
-                        Variant::Primary,
-                        t,
-                    )
-                    .on_press(|s: &mut AppState| s.start_batch_close_steam()),
-                ),
-        )
-}
-
 pub(super) fn action_label(batch: &BatchImportState) -> String {
+    let updating = batch.only_updates();
     if batch.running {
-        return "Importing…".to_owned();
+        return if updating {
+            "Updating…".to_owned()
+        } else {
+            "Importing…".to_owned()
+        };
     }
     let additions = batch.additions();
     let updates = batch.updates();
     let offline = batch.mode == ImportMode::Offline;
     match (additions, updates) {
-        (0, 0) => "Nothing to import".to_owned(),
-        (0, updates) => {
-            if offline {
-                format!("Update {updates} games offline")
+        (0, 0) => {
+            if updating {
+                "Nothing to update".to_owned()
             } else {
-                format!("Update {updates} games in Steam")
+                "Nothing to import".to_owned()
+            }
+        }
+        (0, updates) => {
+            let games = if updates == 1 { "game" } else { "games" };
+            if offline {
+                format!("Update {updates} {games} offline")
+            } else {
+                format!("Update {updates} {games} in Steam")
             }
         }
         (additions, 0) => {
+            let games = if additions == 1 { "game" } else { "games" };
             if offline {
-                format!("Add {additions} games offline")
+                format!("Add {additions} {games} offline")
             } else {
-                format!("Add {additions} games to Steam")
+                format!("Add {additions} {games} to Steam")
             }
         }
         (additions, updates) => {
@@ -265,8 +259,12 @@ pub(super) fn summary(batch: &BatchImportState) -> String {
     if batch.reopening {
         return "Reopening Steam…".to_owned();
     }
-    if batch.close_confirm || batch.can_close_steam() {
-        return "Close Steam to import offline.".to_owned();
+    if batch.can_close_steam() {
+        return if batch.only_updates() {
+            "Close Steam to update offline.".to_owned()
+        } else {
+            "Close Steam to import offline.".to_owned()
+        };
     }
     if let Some(outcome) = &batch.outcome {
         return summary_copy(outcome);
@@ -274,6 +272,8 @@ pub(super) fn summary(batch: &BatchImportState) -> String {
     if batch.running {
         return if batch.total > 0 {
             format!("{} of {} finished", batch.finished, batch.total)
+        } else if batch.only_updates() {
+            "Preparing update…".to_owned()
         } else {
             "Preparing import…".to_owned()
         };

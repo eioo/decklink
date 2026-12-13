@@ -15,23 +15,19 @@ fn steam_status(s: &AppState, t: &Theme) -> (rune::Color, &'static str, Option<&
     };
     match status.mode {
         SteamIntegrationMode::Live => (t.success, "Steam connected", Some("Live integration")),
-        SteamIntegrationMode::RunningDisconnected => (
-            t.fg_muted,
-            "Steam running",
-            Some("Offline changes available"),
-        ),
+        SteamIntegrationMode::RunningDisconnected => (t.success, "Steam running", None),
         SteamIntegrationMode::Offline => (
-            t.fg_muted,
+            if status.steam_running {
+                t.success
+            } else {
+                t.fg_muted
+            },
             if status.steam_running {
                 "Steam running"
             } else {
-                "Steam closed"
+                "Steam not open"
             },
-            Some(if status.steam_running {
-                "Offline only"
-            } else {
-                "Offline imports available"
-            }),
+            status.steam_running.then_some("Offline only"),
         ),
         SteamIntegrationMode::Incompatible => (
             t.warning,
@@ -140,7 +136,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>, t: &Theme, compact: bool) -> El
         .center_y()
         .fill(t.surface)
         .border_sides([0.0, 0.0, 0.0, 1.0], t.line)
-        .clip_rounded(RADIUS_WINDOW)
+        .clip_corners([RADIUS_WINDOW, RADIUS_WINDOW, 0.0, 0.0])
         .child(drag)
         .child(steam)
         .child(controls)

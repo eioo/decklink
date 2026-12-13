@@ -1,24 +1,31 @@
-use rune::{El, col, row, spacer, text};
+use rune::{El, col, row, text};
 
-use crate::app::AppState;
 use crate::app::import_ui::{ImportMode, ImportUi};
-use crate::ui::components::{Variant, button_with_label, status_dot};
+use crate::ui::components::status_dot;
 use crate::ui::theme::{RADIUS, Theme, type_};
 
 pub(super) fn status_block(import: &ImportUi, t: &Theme) -> El {
+    let updating = import.updates_existing()
+        || import
+            .outcome
+            .as_ref()
+            .is_some_and(|outcome| outcome.updated);
+    let change = if updating { "update" } else { "import" };
     let (color, label, copy) = if import.closing {
         (
             t.accent,
             "Closing Steam",
-            "Asking Steam to close gracefully. DeckLink will plan the offline import next and never force-kills Steam."
-                .to_owned(),
+            format!(
+                "Asking Steam to close gracefully. DeckLink will plan the offline {change} next and never force-kills Steam."
+            ),
         )
     } else if import.reopening {
         (
             t.accent,
             "Reopening Steam",
-            "The import finished. DeckLink is starting the selected Steam installation again."
-                .to_owned(),
+            format!(
+                "The {change} finished. DeckLink is starting the selected Steam installation again."
+            ),
         )
     } else if import.running {
         (
@@ -30,7 +37,11 @@ pub(super) fn status_block(import: &ImportUi, t: &Theme) -> El {
         if let Some(error) = &import.reopen_error {
             (
                 t.warning,
-                "Import complete · Steam did not reopen",
+                if updating {
+                    "Update complete · Steam did not reopen"
+                } else {
+                    "Import complete · Steam did not reopen"
+                },
                 format!("{} Steam could not reopen: {error}", outcome_copy(outcome)),
             )
         } else {
@@ -45,7 +56,13 @@ pub(super) fn status_block(import: &ImportUi, t: &Theme) -> El {
                     t.warning
                 },
                 if outcome.warnings.is_empty() {
-                    "Import complete"
+                    if updating {
+                        "Update complete"
+                    } else {
+                        "Import complete"
+                    }
+                } else if updating {
+                    "Update completed with warnings"
                 } else {
                     "Import completed with warnings"
                 },
@@ -62,7 +79,13 @@ pub(super) fn status_block(import: &ImportUi, t: &Theme) -> El {
         (
             t.warning,
             if import.mode == ImportMode::Unavailable {
-                "Import unavailable"
+                if updating {
+                    "Update unavailable"
+                } else {
+                    "Import unavailable"
+                }
+            } else if updating {
+                "Update blocked"
             } else {
                 "Import blocked"
             },
@@ -72,7 +95,11 @@ pub(super) fn status_block(import: &ImportUi, t: &Theme) -> El {
         if import.mode == ImportMode::Offline {
             (
                 t.fg_faint,
-                "Planning offline import",
+                if updating {
+                    "Planning offline update"
+                } else {
+                    "Planning offline import"
+                },
                 "Steam is closed. DeckLink is preparing one backed-up shortcuts file.".to_owned(),
             )
         } else {
@@ -107,12 +134,22 @@ pub(super) fn status_block(import: &ImportUi, t: &Theme) -> El {
             ),
             ImportMode::Unavailable => (
                 t.warning,
-                "Import unavailable",
+                if updating {
+                    "Update unavailable"
+                } else {
+                    "Import unavailable"
+                },
                 import
                     .error
                     .clone()
                     .or_else(|| import.status.as_ref().map(|status| status.message.clone()))
-                    .unwrap_or_else(|| "Steam cannot import this game right now.".to_owned()),
+                    .unwrap_or_else(|| {
+                        if updating {
+                            "Steam cannot update this game right now.".to_owned()
+                        } else {
+                            "Steam cannot import this game right now.".to_owned()
+                        }
+                    }),
             ),
             ImportMode::Checking => (
                 t.fg_faint,
@@ -142,62 +179,6 @@ pub(super) fn status_block(import: &ImportUi, t: &Theme) -> El {
                         .font(type_::METADATA)
                         .color(t.fg_muted)
                         .wrap_anywhere(),
-                ),
-        )
-}
-
-pub(super) fn close_confirm_block(t: &Theme) -> El {
-    col()
-        .key("import-close-confirm")
-        .w_full()
-        .gap(8.0)
-        .padding(12.0)
-        .radius(RADIUS)
-        .fill(t.warning.alpha(0.08))
-        .border(1.0, t.warning.alpha(0.35))
-        .child(
-            row()
-                .gap(8.0)
-                .center_y()
-                .child(status_dot(t.warning))
-                .child(
-                    text("Steam is running")
-                        .font(type_::COMPACT)
-                        .color(t.fg),
-                ),
-        )
-        .child(
-            text(
-                "DeckLink can close Steam gracefully, import the game offline, then reopen Steam. Downloads or a running game may be interrupted.",
-            )
-            .font(type_::METADATA)
-            .color(t.fg_muted)
-            .wrap(),
-        )
-        .child(
-            row()
-                .w_full()
-                .gap(8.0)
-                .flex_wrap()
-                .center_y()
-                .child(spacer())
-                .child(
-                    button_with_label(
-                        "import-close-cancel",
-                        "Keep Steam open",
-                        Variant::Ghost,
-                        t,
-                    )
-                    .on_press(|s: &mut AppState| s.cancel_import_close_steam()),
-                )
-                .child(
-                    button_with_label(
-                        "import-close-steam-confirm",
-                        "Close Steam and import",
-                        Variant::Primary,
-                        t,
-                    )
-                    .on_press(|s: &mut AppState| s.start_import_close_steam()),
                 ),
         )
 }

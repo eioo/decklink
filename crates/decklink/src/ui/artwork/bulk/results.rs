@@ -13,6 +13,7 @@ pub(super) fn results_body(
     window_height: f32,
 ) -> El {
     let mut body = col()
+        .key("bulk-artwork-body")
         .w_full()
         .gap(10.0)
         .max_h((window_height - 280.0).clamp(220.0, 440.0))
@@ -35,12 +36,14 @@ pub(super) fn results_body(
                 .map(|(index, row)| result_row(s, t, row, index)),
         ),
     );
-    body.child(
+    let body = body.child(
         text("Official artwork is saved to DeckLink only. Steam shortcuts and artwork are untouched.")
             .font(type_::METADATA)
             .color(t.fg_faint)
             .wrap(),
-    )
+    );
+
+    crate::ui::scroll::scroll_area(body, "bulk-artwork-body", t).w_full()
 }
 
 fn result_row(s: &AppState, t: &Theme, entry: &BulkArtworkRow, index: usize) -> El {

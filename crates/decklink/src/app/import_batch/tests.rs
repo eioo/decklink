@@ -92,6 +92,85 @@ fn sample_batch_can_run_and_counts_its_rows() {
 }
 
 #[test]
+fn conflicted_additions_keep_a_mixed_batch_from_reading_as_an_update() {
+    use crate::app::sample_batch_import_close;
+
+    let mut state = sample_state();
+    state.batch = sample_batch_import_close();
+    assert!(!state.batch.only_updates());
+}
+
+#[test]
+fn update_only_batch_uses_update_wording() {
+    let mut state = sample_state();
+    state.batch.open = true;
+    state.batch.mode = ImportMode::Offline;
+    state.batch.status = Some(crate::app::sample_steam_status());
+    state.batch.rows = batch_rows(1);
+    state.batch.rows[0].state = BatchRowState::Update;
+    assert!(state.batch.only_updates());
+
+    let mut runtime = rune::Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let texts: Vec<String> = runtime
+        .elements()
+        .into_iter()
+        .filter_map(|element| element.text)
+        .collect();
+    assert!(texts.iter().any(|text| text == "Review update"));
+    assert!(texts.iter().any(|text| text == "Update 1 game offline"));
+    assert!(!texts.iter().any(|text| text == "Ready to update"));
+}
+
+#[test]
+fn unavailable_batch_shows_the_reason_once_above_the_rows() {
+    let mut runtime = rune::Runtime::new(
+        unavailable_state(),
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let elements = runtime.elements();
+    for key in ["batch-import-status", "batch-import-note"] {
+        let element = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} is rendered"));
+        assert!(
+            !element.path.contains("batch-import-body"),
+            "{key} stays outside the scrolling list: {}",
+            element.path
+        );
+    }
+    let texts: Vec<String> = elements
+        .into_iter()
+        .filter_map(|element| element.text)
+        .collect();
+    let reason = "Steam is running without live shortcut access.";
+    let shown = texts.iter().filter(|text| text.as_str() == reason).count();
+    assert_eq!(
+        shown, 1,
+        "the batch-wide reason appears once, above the rows"
+    );
+    assert!(
+        !texts.iter().any(|text| text == "Not ready"),
+        "rows do not repeat a per-item status label"
+    );
+}
+
+#[test]
 fn header_review_import_opens_the_batch_dialog() {
     let state = sample_state();
     let mut runtime = rune::Runtime::new(
@@ -378,20 +457,9 @@ fn close_steam_is_offered_only_for_a_running_unavailable_client() {
 }
 
 #[test]
-fn close_confirmation_can_be_opened_and_cancelled() {
-    let mut state = unavailable_state();
-    state.begin_batch_close_steam();
-    assert!(state.batch.close_confirm);
-    state.cancel_batch_close_steam();
-    assert!(!state.batch.close_confirm);
-}
-
-#[test]
 fn starting_close_without_context_reports_an_error_without_waiting() {
     let mut state = unavailable_state();
-    state.begin_batch_close_steam();
     state.start_batch_close_steam();
-    assert!(!state.batch.close_confirm);
     assert!(!state.batch.closing);
     assert!(
         state
@@ -420,7 +488,7 @@ fn reopen_without_context_reports_an_error_and_releases_the_lock() {
 }
 
 #[test]
-fn close_confirmation_renders_and_keep_steam_open_dismisses_it() {
+fn close_steam_action_starts_without_an_inline_confirmation() {
     use crate::app::sample_batch_import_close;
 
     let mut state = sample_state();
@@ -435,11 +503,17 @@ fn close_confirmation_renders_and_keep_steam_open_dismisses_it() {
         },
     );
     runtime.frame(0.0);
-    assert!(runtime.find("batch-import-close-confirm").is_some());
-    runtime.click("batch-import-close-cancel");
-    runtime.frame(1.0);
-    runtime.update(|s: &mut AppState, _| assert!(!s.batch.close_confirm));
     assert!(runtime.find("batch-import-close-confirm").is_none());
+    runtime.click("batch-import-close-steam");
+    runtime.frame(1.0);
+    runtime.update(|s: &mut AppState, _| {
+        assert!(
+            s.batch
+                .error
+                .as_deref()
+                .is_some_and(|error| error.contains("app context"))
+        );
+    });
 }
 
 #[test]

@@ -48,7 +48,7 @@ pub async fn apply_offline_import(
     let steam_running = steam_is_running(&home);
     if steam_running {
         return Err(
-            "Steam is running. Close Steam before using offline import, or use the live client."
+            "Steam is running. Close Steam before making offline changes, or use the live client."
                 .to_owned(),
         );
     }
@@ -144,7 +144,7 @@ fn target(
     let home =
         home_directory().ok_or_else(|| "Could not determine the home directory.".to_owned())?;
     let selection = load_selected_steam_target(app)?.ok_or_else(|| {
-        "Confirm a Steam account in Settings before importing offline.".to_owned()
+        "Confirm a Steam account in Settings before making offline changes.".to_owned()
     })?;
     Ok((home, selection))
 }

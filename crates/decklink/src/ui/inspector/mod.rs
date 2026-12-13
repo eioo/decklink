@@ -26,8 +26,7 @@ pub fn view(
     let mut body = col()
         .key("inspector-body")
         .w_full()
-        .grow(1.0)
-        .min_h(0.0)
+        .h_full()
         .padding(16.0)
         .gap(16.0)
         .scroll(ScrollSpec::default())
@@ -58,6 +57,11 @@ pub fn view(
     if target.manual {
         body = body.child(fields::remove_manual(s, t));
     }
+
+    let body = crate::ui::scroll::scroll_area(body, "inspector-body", t)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0);
 
     let mut panel = col()
         .key("inspector")

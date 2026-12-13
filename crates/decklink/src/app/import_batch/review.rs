@@ -90,21 +90,10 @@ impl AppState {
         tx.return_focus("review-import", true);
     }
 
-    pub fn begin_batch_close_steam(&mut self) {
-        if self.batch.can_close_steam() {
-            self.batch.close_confirm = true;
-        }
-    }
-
-    pub fn cancel_batch_close_steam(&mut self) {
-        self.batch.close_confirm = false;
-    }
-
     pub fn start_batch_close_steam(&mut self) {
-        if !self.batch.close_confirm {
+        if !self.batch.can_close_steam() {
             return;
         }
-        self.batch.close_confirm = false;
         let Some(context) = self.context.clone() else {
             self.batch.error =
                 Some("DeckLink cannot close Steam without its app context.".to_owned());
@@ -148,7 +137,6 @@ impl AppState {
         self.batch.plan_warnings.clear();
         self.batch.run_warnings.clear();
         self.batch.outcome = None;
-        self.batch.close_confirm = false;
         self.batch.closing = false;
         self.batch.closed_steam = false;
         self.batch.reopening = false;
@@ -160,7 +148,7 @@ impl AppState {
             self.batch.mode = ImportMode::Unavailable;
             self.batch.checking = false;
             let error = "DeckLink cannot check Steam without its app context.".to_owned();
-            self.mark_batch_rows_unavailable(&error);
+            self.mark_batch_rows_unavailable();
             self.batch.error = Some(error);
             return;
         };
@@ -174,7 +162,11 @@ impl AppState {
             return;
         }
         let Some(context) = self.context.clone() else {
-            self.batch.error = Some("DeckLink cannot import without its app context.".to_owned());
+            self.batch.error = Some(if self.batch.only_updates() {
+                "DeckLink cannot update without its app context.".to_owned()
+            } else {
+                "DeckLink cannot import without its app context.".to_owned()
+            });
             return;
         };
         self.batch.running = true;
@@ -220,7 +212,11 @@ impl AppState {
                     .collect();
                 if jobs.is_empty() {
                     self.batch.running = false;
-                    self.batch.error = Some("No games are ready to import.".to_owned());
+                    self.batch.error = Some(if self.batch.only_updates() {
+                        "No games are ready to update.".to_owned()
+                    } else {
+                        "No games are ready to import.".to_owned()
+                    });
                     return;
                 }
                 self.batch.job.begin(move |progress, results, waker| {
@@ -230,7 +226,11 @@ impl AppState {
             ImportMode::Offline => {
                 let Some(plan) = self.batch.plan.clone() else {
                     self.batch.running = false;
-                    self.batch.error = Some("The offline import plan is missing.".to_owned());
+                    self.batch.error = Some(if self.batch.only_updates() {
+                        "The offline update plan is missing.".to_owned()
+                    } else {
+                        "The offline import plan is missing.".to_owned()
+                    });
                     return;
                 };
                 self.batch
@@ -247,7 +247,7 @@ impl AppState {
         let Some(context) = self.context.clone() else {
             self.batch.checking = false;
             let error = "DeckLink cannot check Steam without its app context.".to_owned();
-            self.mark_batch_rows_unavailable(&error);
+            self.mark_batch_rows_unavailable();
             self.batch.error = Some(error);
             return true;
         };
@@ -261,7 +261,7 @@ impl AppState {
         {
             self.batch.checking = false;
             let error = "This Steam client cannot list shortcuts for duplicate checks.".to_owned();
-            self.mark_batch_rows_unavailable(&error);
+            self.mark_batch_rows_unavailable();
             self.batch.error = Some(error);
             return true;
         }
@@ -274,9 +274,12 @@ impl AppState {
     pub(super) fn start_batch_offline_plan(&mut self) -> bool {
         let Some(context) = self.context.clone() else {
             self.batch.checking = false;
-            let error =
-                "DeckLink cannot plan an offline import without its app context.".to_owned();
-            self.mark_batch_rows_unavailable(&error);
+            let error = if self.batch.only_updates() {
+                "DeckLink cannot plan an offline update without its app context.".to_owned()
+            } else {
+                "DeckLink cannot plan an offline import without its app context.".to_owned()
+            };
+            self.mark_batch_rows_unavailable();
             self.batch.error = Some(error);
             return true;
         };
@@ -297,7 +300,7 @@ impl AppState {
         if drafts.is_empty() {
             self.batch.checking = false;
             let error = "No games are ready to plan.".to_owned();
-            self.mark_batch_rows_unavailable(&error);
+            self.mark_batch_rows_unavailable();
             self.batch.error = Some(error);
             return true;
         }
@@ -309,11 +312,11 @@ impl AppState {
         true
     }
 
-    pub(super) fn mark_batch_rows_unavailable(&mut self, detail: &str) {
+    pub(super) fn mark_batch_rows_unavailable(&mut self) {
         for row in &mut self.batch.rows {
             row.state = BatchRowState::Conflict;
             row.label = Some("Not ready".to_owned());
-            row.detail = detail.to_owned();
+            row.detail.clear();
         }
     }
 
@@ -397,6 +400,7 @@ impl AppState {
     }
 
     pub(super) fn apply_offline_plan(&mut self, plan: OfflineImportPlan) {
+        let updating = plan.shortcuts.is_empty() && !plan.updates.is_empty();
         for row in &mut self.batch.rows {
             row.reset();
             row.state = BatchRowState::Skipped;
@@ -433,14 +437,17 @@ impl AppState {
             {
                 row.state = BatchRowState::Skipped;
                 row.label = Some(skip_label(skipped.reason).to_owned());
-                row.detail = skip_explanation(skipped.reason).to_owned();
+                row.detail = skip_explanation(skipped.reason, updating).to_owned();
             }
         }
         self.batch.plan_warnings = plan.warnings.clone();
         self.batch.plan = Some(plan);
         if self.batch.actionable_count() == 0 && self.batch.error.is_none() {
-            self.batch.error =
-                Some("No games can be imported with the current shortcuts file.".to_owned());
+            self.batch.error = Some(if self.batch.only_updates() {
+                "No games can be updated with the current shortcuts file.".to_owned()
+            } else {
+                "No games can be imported with the current shortcuts file.".to_owned()
+            });
         }
     }
 }
@@ -477,13 +484,19 @@ pub fn skip_label(reason: SkipReason) -> &'static str {
     }
 }
 
-fn skip_explanation(reason: SkipReason) -> &'static str {
+fn skip_explanation(reason: SkipReason, updating: bool) -> &'static str {
     match reason {
         SkipReason::AlreadyInSteam => {
             "An existing shortcut with the same executable is queued for update."
         }
         SkipReason::NameConflict => "Another Steam shortcut already uses this name.",
         SkipReason::AppIdCollision => "Steam assigned a conflicting App ID.",
-        SkipReason::DuplicateInPlan => "Another item in this import uses the same target.",
+        SkipReason::DuplicateInPlan => {
+            if updating {
+                "Another item in this update uses the same target."
+            } else {
+                "Another item in this import uses the same target."
+            }
+        }
     }
 }

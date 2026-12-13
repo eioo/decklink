@@ -11,6 +11,7 @@ pub mod library;
 pub mod nav;
 pub mod popup_menu;
 pub mod relative_time;
+pub mod scroll;
 pub mod settings;
 pub mod theme;
 
@@ -24,6 +25,7 @@ pub fn content(body: El) -> El {
         .role("main")
         .focusable(true)
         .grow(1.0)
+        .min_w(0.0)
         .min_h(0.0)
         .h_full()
         .child(body)

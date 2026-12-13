@@ -5,7 +5,7 @@ mod status;
 use rune::{Color, Cursor, El, ScrollSpec, col, el, icon, row, spacer, text};
 
 use self::body::{details_block, review_row};
-use self::status::{close_confirm_block, status_block};
+use self::status::status_block;
 use crate::app::AppState;
 use crate::app::import_ui::ImportMode;
 use crate::ui::components::{Variant, button_with_label};
@@ -31,11 +31,12 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .find(|candidate| candidate.id == *candidate_id)?;
     let busy = import.busy();
     let done = import.outcome.is_some();
+    let updating = import.updates_existing();
 
     let mut close = el()
         .key("import-close")
         .role("button")
-        .label("Close import review")
+        .label("Close review")
         .focusable(true)
         .press_on_return()
         .size(CONTROL, CONTROL)
@@ -75,7 +76,7 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
                         } else {
                             "Import complete"
                         }
-                    } else if import.updates_existing() {
+                    } else if updating {
                         "Review Steam update"
                     } else {
                         "Review Steam import"
@@ -99,23 +100,23 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     let review = review_row(s, t, import, candidate);
     let details = details_block(t, import, candidate);
 
-    let mut body = col()
-        .w_full()
-        .gap(14.0)
-        .max_h((window_height - 280.0).clamp(220.0, 440.0))
-        .scroll(ScrollSpec::default())
-        .child(status);
-    if import.close_confirm {
-        body = body.child(close_confirm_block(t));
-    }
-    let body = body.child(review).child(details);
+    let body = crate::ui::scroll::scroll_area(
+        col()
+            .key("import-body")
+            .w_full()
+            .gap(14.0)
+            .max_h((window_height - 280.0).clamp(220.0, 440.0))
+            .scroll(ScrollSpec::default())
+            .child(status)
+            .child(review)
+            .child(details),
+        "import-body",
+        t,
+    )
+    .w_full();
 
     let mut actions = row().w_full().gap(8.0).flex_wrap().center_y();
-    if !busy
-        && !done
-        && !import.close_confirm
-        && (import.error.is_some() || import.mode == ImportMode::Unavailable)
-    {
+    if !busy && !done && (import.error.is_some() || import.mode == ImportMode::Unavailable) {
         actions = actions.child(
             button_with_label("import-check-again", "Check again", Variant::Secondary, t)
                 .on_press(|s: &mut AppState| s.check_import_status()),
@@ -139,20 +140,28 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     }
     actions = actions.child(cancel);
 
-    if !done && !busy && !import.close_confirm {
+    if !done && !busy {
         if import.can_close_steam() {
             actions = actions.child(
                 button_with_label(
                     "import-close-steam",
-                    "Close Steam and import",
+                    if updating {
+                        "Close Steam and update"
+                    } else {
+                        "Close Steam and import"
+                    },
                     Variant::Primary,
                     t,
                 )
-                .on_press(|s: &mut AppState| s.begin_import_close_steam()),
+                .on_press(|s: &mut AppState| s.start_import_close_steam()),
             );
         } else {
             let label = if import.running {
-                "Importing…"
+                if updating {
+                    "Updating…"
+                } else {
+                    "Importing…"
+                }
             } else if import.mode == ImportMode::Offline {
                 if import.updates_existing() {
                     "Update offline"

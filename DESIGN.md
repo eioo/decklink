@@ -396,7 +396,9 @@ directly under the name rather than inside a reserved empty block.
 The app is a full-height flex shell in a transparent, frameless window with a
 12px outer radius. A 56px global header spans the top, carrying the 24px Orbit
 symbol and 20px `DeckLink` wordmark, the real Steam connection indicator and
-40×40 window controls on the right. The empty header area is a drag region. Below
+40×40 window controls on the right. The header rounds only its two top corners
+to follow the window; its bottom edge stays square against the rail and content.
+The empty header area is a drag region. Below
 it, a 56px icon navigation rail carries Library and Settings with 44×44 targets,
 accessible names and visible focus. The header and rail use the lighter surface
 tone; the content uses window ground. The rail has a single right border. Below
@@ -460,8 +462,12 @@ shell edges; its controls align to the content padding.
 The header, library header, toolbar and inspector header do not
 scroll with content. The shelf and the inspector body scroll independently.
 Scrollbars are thin (10px), with a transparent track, a `line` thumb with an 8px
-radius and a `lineHover` thumb on hover. The caret and text-selection tint use
-the accent; text selection is accent at 32% with primary text.
+radius and a `lineHover` thumb on hover. The library shelf, inspector body,
+Settings and scrolling dialog bodies show one whenever their content overflows;
+it sits on the right edge clear of the content, follows the scroll, drags to
+scroll, and clicking the track pages toward the press. The caret and
+text-selection tint use the accent; text selection is accent at 32% with primary
+text.
 
 ### Responsive Behavior
 
@@ -568,9 +574,9 @@ borders, add inner frames or stack a border on a border to create emphasis.
   at the far right and uses a danger hover. The browser preview omits Minimize
   and Maximize/Restore.
 - **Steam connection:** a 8px status dot plus a short label on the right:
-  `Steam connected` with `Live integration`, `Steam running` with
-  `Offline changes available`, `Steam closed` with `Offline imports available`,
-  `Steam unsupported`, `Checking Steam` or `Steam status unavailable`. The dot
+  `Steam connected` with `Live integration`, `Steam running` with `Offline only`,
+  `Steam not open`, `Steam unsupported`, `Checking Steam` or
+  `Steam status unavailable`. The dot is green whenever Steam is running. The dot
   and label share the semantic tone; warnings and the status message appear in
   the title. It reports real status and does not pretend writes are available.
 - **Navigation rail:** 56px wide, surface ground, 1px right border, items 44×44
@@ -875,27 +881,30 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   writes one backed-up transaction for additions and existing-shortcut updates,
   including saved artwork.
 - **Title and readiness:** the dialog is `Review import` for new games and
-  `Review update` when only existing shortcuts change. It checks Steam status
-  and existing shortcuts first. It shows `Live Steam` when the running client
-  can be changed directly, or `Offline import` / `Offline update` with
+  `Review update` when only existing shortcuts change. When only existing
+  shortcuts change, the dialog, status and footer copy use `update` instead of
+  `import`. It checks Steam status and existing shortcuts first. It shows
+  `Live Steam` when the running client can be changed directly, or
+  `Offline import` / `Offline update` with
   `Steam is closed · shortcuts are backed up and verified`, or the exact reason
   changes are unavailable and a `Check again` action. When Steam is running but
-  live writes are unavailable, the primary action is `Close Steam and import`.
-  It opens an inline confirmation explaining that Steam will be closed
-  gracefully, imported offline and reopened, and that downloads or a running
-  game may be interrupted. Confirming closes Steam, plans and applies the
-  offline transaction automatically, then reopens Steam only if DeckLink closed
-  it. Closing or reopening is always shown as its own status; DeckLink never
-  force-kills Steam. A duplicate executable
+  live writes are unavailable, the primary action is `Close Steam and import`
+  or `Close Steam and update`. Activating it immediately closes Steam, plans and
+  applies the offline transaction automatically, then reopens Steam only if
+  DeckLink closed it. There is no additional inline confirmation. Closing or
+  reopening is always shown as its own status; DeckLink never force-kills Steam.
+  A duplicate executable
   with changed saved details or artwork reads `Ready to update`; an unchanged
   duplicate executable reads `Already in Steam`; a duplicate display name reads
   `Name already in Steam`; an AppID or in-batch collision reads `Shortcut
   conflict`.
-- **Rows:** a 32×48px cover thumbnail, the title, platform and a per-item
-  state: `Ready to import`, `Ready to update`, `Adding…`, `Added`, `Added with
-  warnings`, `Updating…`, `Updated`, `Updated with warnings`, `Not added`,
-  `Not updated`, `Already in Steam`, `Name already in Steam`, `Shortcut
-  conflict` or `Not ready`. A failed row shows the Steam error in red.
+- **Rows:** a 32×48px cover thumbnail, the title, platform and any per-item
+  detail. Rows carry no status label; batch progress, skipped counts and
+  outcomes are reported by the status block and footer. A failed row shows the
+  Steam error in red. A client-wide reason that blocks the whole batch is shown
+  once in the status block above the list, not repeated under every row. Only
+  the rows and warnings scroll; the status block and the safety note stay fixed
+  above and below the list.
 - **Artwork:** saved portrait, wide, hero, logo and icon selections are applied
   after each live shortcut is verified. Official Steam artwork includes the
   game's real icon; DeckLink does not generate an icon from a logo or cover.
@@ -907,9 +916,9 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   added/updated/skipped/failed counts). `Cancel` or `Close`, then `Done` after
   completion, and the primary `Add N games to Steam`, `Update N games in Steam`
   or `Add X and update Y in Steam` are on the right; offline mode uses `offline`
-  in those labels. `Close Steam and import` replaces that primary action when
-  Steam is running without live shortcut access, and the inline confirmation has
-  `Keep Steam open` and `Close Steam and import`. `Check again` appears after an
+  in those labels. `Close Steam and import` or `Close Steam and update` replaces
+  that primary action when Steam is running without live shortcut access and
+  starts the close/import/reopen flow directly. `Check again` appears after an
   unavailable check or a failed import. While a live batch is writing, a 4px
   progress bar above the footer and the footer copy report finished games out of
   the batch. Adding is disabled while the client check runs, importing is in

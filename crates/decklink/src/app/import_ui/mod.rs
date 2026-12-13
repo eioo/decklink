@@ -72,7 +72,6 @@ pub struct ImportUi {
     pub plan_warnings: Vec<String>,
     pub running: bool,
     pub outcome: Option<ImportOutcome>,
-    pub close_confirm: bool,
     pub closing: bool,
     pub reopening: bool,
     pub reopened: bool,
@@ -213,7 +212,6 @@ impl AppState {
         self.import.plan = None;
         self.import.plan_warnings.clear();
         self.import.outcome = None;
-        self.import.close_confirm = false;
         self.import.closing = false;
         self.import.closed_steam = false;
         self.import.reopening = false;
@@ -237,7 +235,11 @@ impl AppState {
             return;
         };
         let Some(context) = self.context.clone() else {
-            self.import.error = Some("DeckLink cannot import without its app context.".to_owned());
+            self.import.error = Some(if self.import.updates_existing() {
+                "DeckLink cannot update without its app context.".to_owned()
+            } else {
+                "DeckLink cannot import without its app context.".to_owned()
+            });
             return;
         };
         self.import.running = true;
@@ -336,8 +338,11 @@ impl AppState {
         };
         let Some(context) = self.context.clone() else {
             self.import.checking = false;
-            self.import.error =
-                Some("DeckLink cannot plan an offline import without its app context.".to_owned());
+            self.import.error = Some(if self.import.updates_existing() {
+                "DeckLink cannot plan an offline update without its app context.".to_owned()
+            } else {
+                "DeckLink cannot plan an offline import without its app context.".to_owned()
+            });
             return true;
         };
         let draft = OfflineShortcutDraft {

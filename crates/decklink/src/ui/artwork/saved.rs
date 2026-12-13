@@ -101,6 +101,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     }
 
     let mut body = col()
+        .key("saved-artwork-body")
         .w_full()
         .gap(GAP)
         .max_h((window_height - 280.0).clamp(260.0, 560.0))
@@ -121,6 +122,8 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
                 .wrap(),
         );
     }
+
+    let body = crate::ui::scroll::scroll_area(body, "saved-artwork-body", t).w_full();
 
     let panel = col()
         .key("saved-artwork-dialog")
