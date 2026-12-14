@@ -156,6 +156,30 @@ fn back_in_settings_leaves_the_screen_alone() {
 }
 
 #[test]
+fn the_sidebar_hands_focus_back_to_the_active_pane() {
+    let mut runtime = runtime_with_gamepad();
+
+    press(&mut runtime, GamepadAction::FocusRail, 1.0);
+    assert_eq!(focused(&runtime).as_deref(), Some("nav-library"));
+    press(&mut runtime, GamepadAction::Right, 2.0);
+    let key = focused(&runtime).expect("Right leaves the sidebar");
+    assert!(key.starts_with('/'), "Right lands on a shelf card: {key}");
+
+    press(&mut runtime, GamepadAction::FocusRail, 3.0);
+    press(&mut runtime, GamepadAction::Back, 4.0);
+    let key = focused(&runtime).expect("B leaves the sidebar");
+    assert!(key.starts_with('/'), "B lands on a shelf card: {key}");
+
+    runtime.update(|s: &mut AppState, _| s.screen = Screen::Settings);
+    runtime.frame(5.0);
+    press(&mut runtime, GamepadAction::FocusRail, 6.0);
+    assert_eq!(focused(&runtime).as_deref(), Some("nav-settings"));
+    press(&mut runtime, GamepadAction::Right, 7.0);
+    let key = focused(&runtime).expect("Right leaves the Settings sidebar");
+    assert!(key.starts_with("settings-"), "Right enters Settings: {key}");
+}
+
+#[test]
 fn start_never_reaches_the_sidebar_through_an_overlay() {
     let mut state = TestApp::with_inspector();
     state

@@ -57,7 +57,13 @@ impl AppState {
             GamepadAction::Up => send_vertical_move(tx, -1),
             GamepadAction::Down => send_vertical_move(tx, 1),
             GamepadAction::Left => tx.send_key(KeyEvent::from(Key::Left)),
-            GamepadAction::Right => tx.send_key(KeyEvent::from(Key::Right)),
+            GamepadAction::Right => {
+                if on_rail(tx) {
+                    leave_rail(tx);
+                } else {
+                    tx.send_key(KeyEvent::from(Key::Right));
+                }
+            }
             GamepadAction::Confirm => {
                 if tx.focused().is_none() {
                     tx.send_key(KeyEvent::from(Key::Down));
@@ -65,7 +71,11 @@ impl AppState {
                 tx.send_key(KeyEvent::from(Key::Enter));
             }
             GamepadAction::Back => {
-                self.handle_escape(tx);
+                if on_rail(tx) {
+                    leave_rail(tx);
+                } else {
+                    self.handle_escape(tx);
+                }
             }
             GamepadAction::Selection => {
                 if self.screen == Screen::Library
@@ -108,6 +118,19 @@ impl AppState {
             self.cycle_filter(steps);
         }
     }
+}
+
+/// Whether keyboard focus sits on one of the sidebar screen buttons.
+fn on_rail(tx: &Tx) -> bool {
+    tx.focused().is_some_and(|key| key.starts_with("nav-"))
+}
+
+/// Returns from the sidebar to the active pane, as a Deck user expects from
+/// Right or B: focus drops, and the pane's cold entry lands on its first
+/// control (the first card in the Library).
+fn leave_rail(tx: &mut Tx) {
+    tx.blur();
+    tx.send_key(KeyEvent::from(Key::Down));
 }
 
 fn send_vertical_move(tx: &mut Tx, direction: i8) {

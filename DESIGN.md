@@ -505,7 +505,8 @@ dismiss a review or discard drawer edits. Filter cycling wraps and skips
 
 D-pad and left stick move focus geometrically between controls, entering the
 first library card on a cold start. Start moves focus to the sidebar, whose two
-screen buttons then rove with the D-pad. Focus reveals its target in the
+screen buttons then rove with the D-pad; Right or B returns to the active
+pane's first control. Focus reveals its target in the
 scrolling shelf or Settings body. Arrows stay with text fields, sliders and open
 popups; popup pickers trap direction and focus their current value;
 dialogs trap direction inside their own panel. Up/Down leave a focused text
