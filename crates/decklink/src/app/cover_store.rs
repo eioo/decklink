@@ -28,6 +28,7 @@ pub(super) struct CoverStore {
     last_used: HashMap<String, u64>,
     tick: u64,
     revision: u64,
+    in_flight: bool,
 }
 
 impl CoverStore {
@@ -104,6 +105,10 @@ impl CoverStore {
     }
 
     pub(super) fn poll(&mut self, context: Option<&Arc<AppContext>>) -> bool {
+        if self.load.is_pending() {
+            return false;
+        }
+        self.in_flight = false;
         let Some(results) = self.load.take() else {
             return false;
         };
@@ -138,7 +143,7 @@ impl CoverStore {
     }
 
     fn start(&mut self, context: Option<&Arc<AppContext>>) {
-        if self.load.is_pending() {
+        if self.in_flight {
             return;
         }
         let Some(context) = context.cloned() else {
@@ -158,6 +163,7 @@ impl CoverStore {
         if batch.is_empty() {
             return;
         }
+        self.in_flight = true;
         self.load.request((context, batch), |(context, urls)| {
             context.fetch_artwork(urls)
         });
@@ -261,6 +267,59 @@ mod tests {
     fn polling_without_a_finished_batch_is_idle() {
         let mut store = CoverStore::default();
         assert!(!store.poll(None));
+    }
+
+    #[test]
+    fn a_settled_batch_is_not_dropped_before_poll() {
+        use std::time::{Duration, Instant};
+
+        use crate::artwork::cover_cache::CoverCache;
+        use crate::services::context::{AppContext, AppPaths};
+
+        let temp = tempfile::tempdir().expect("temp directory");
+        let paths = AppPaths {
+            config: temp.path().join("config"),
+            data: temp.path().join("data"),
+            cache: temp.path().join("cache"),
+        };
+        let cover_cache = CoverCache::new(paths.cache.join("cover-cache"));
+        let svg = include_bytes!("../../../../assets/symbols/orbit-original.svg");
+        let context = Arc::new(AppContext::new(paths).expect("context"));
+        let mut store = CoverStore::default();
+        store.set_waker(Arc::new(|| {}));
+
+        for index in 0..5 {
+            let id = format!("game-{index}");
+            let url = format!("https://example.test/{index}.svg");
+            cover_cache.put(&url, svg).expect("cover cache write");
+            store.set_url(&id, Some(url));
+        }
+        for index in 0..4 {
+            store.request(Some(&context), &format!("game-{index}"));
+        }
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while store.load.is_pending() {
+            assert!(Instant::now() < deadline, "first batch should land");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        // A newly mounted card requests its cover before the next poll takes
+        // the settled batch.
+        store.request(Some(&context), "game-4");
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while store.image_count() < 5 {
+            assert!(Instant::now() < deadline, "all covers should load");
+            store.poll(Some(&context));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        for index in 0..5 {
+            assert!(
+                store.image(&format!("game-{index}")).is_some(),
+                "cover {index} should be present"
+            );
+        }
     }
 
     #[test]
