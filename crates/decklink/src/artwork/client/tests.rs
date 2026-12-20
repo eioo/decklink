@@ -132,3 +132,58 @@ async fn lists_static_portrait_assets_and_rejects_unsafe_urls() {
     assert_eq!(assets[0].id, 1);
     assert_eq!(assets[1].id, 2);
 }
+
+#[tokio::test]
+async fn lists_logos_and_icons_with_category_mimes_and_ico_dimensions() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/logos/game/42"))
+        .and(query_param("mimes", "image/png,image/webp"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "data": [{
+                "id": 10, "score": 1, "style": "official",
+                "width": 806, "height": 343, "mime": "image/png",
+                "url": "https://cdn2.steamgriddb.com/logo/example.png",
+                "thumb": "https://cdn2.steamgriddb.com/logo_thumb/example.png"
+            }]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/icons/game/42"))
+        .and(query_param("mimes", "image/png,image/vnd.microsoft.icon"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "data": [{
+                "id": 11, "score": 1, "style": "official",
+                "width": 0, "height": 0, "mime": "image/vnd.microsoft.icon",
+                "url": "https://cdn2.steamgriddb.com/icon/example.ico",
+                "thumb": "https://cdn2.steamgriddb.com/icon/example/32/256x256.png"
+            }]
+        })))
+        .mount(&server)
+        .await;
+
+    let client = test_client(&server);
+    let logos = client
+        .list_artwork("test-key", 42, ArtworkCategory::Logo)
+        .await
+        .expect("logos");
+    assert_eq!(logos.len(), 1);
+    assert_eq!(logos[0].id, 10);
+
+    let icons = client
+        .list_artwork("test-key", 42, ArtworkCategory::Icon)
+        .await
+        .expect("icons");
+    assert_eq!(icons.len(), 1);
+    assert_eq!(icons[0].id, 11);
+    assert_eq!(icons[0].width, 256);
+    assert_eq!(icons[0].height, 256);
+    assert_eq!(icons[0].mime, "image/vnd.microsoft.icon");
+    assert_eq!(
+        icons[0].thumb_url,
+        "https://cdn2.steamgriddb.com/icon/example/32/256x256.png"
+    );
+}

@@ -54,6 +54,17 @@ impl ArtworkCategory {
         }
     }
 
+    /// MIME types SteamGridDB accepts for each endpoint. Logos do not allow
+    /// JPEG and icons are served as PNG or ICO; sending an unsupported type
+    /// makes the API reject the whole request.
+    pub fn mimes(self) -> &'static str {
+        match self {
+            Self::Portrait | Self::Landscape | Self::Hero => "image/png,image/jpeg,image/webp",
+            Self::Logo => "image/png,image/webp",
+            Self::Icon => "image/png,image/vnd.microsoft.icon",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Portrait => "Portrait",
@@ -260,7 +271,7 @@ pub fn validate_asset_for_provider(
 pub fn is_supported_mime(mime: &str) -> bool {
     matches!(
         mime.trim().to_ascii_lowercase().as_str(),
-        "image/png" | "image/jpeg" | "image/webp" | "image/x-icon"
+        "image/png" | "image/jpeg" | "image/webp" | "image/x-icon" | "image/vnd.microsoft.icon"
     )
 }
 
@@ -569,6 +580,10 @@ mod tests {
         let mut invalid = asset("https://cdn2.steamgriddb.com/grid/example.png");
         invalid.width = 0;
         assert!(validate_asset(&invalid).is_err());
+
+        let mut icon = asset("https://cdn2.steamgriddb.com/icon/example.ico");
+        icon.mime = "image/vnd.microsoft.icon".to_owned();
+        validate_asset(&icon).expect("ICO icon asset");
     }
 
     #[test]

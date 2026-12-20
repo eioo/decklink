@@ -138,7 +138,7 @@ impl SteamGridDbClient {
         let url = self.endpoint(&[category.endpoint(), "game", &game_id.to_string()])?;
         let mut query = vec![
             ("types", "static"),
-            ("mimes", "image/png,image/jpeg,image/webp"),
+            ("mimes", category.mimes()),
             ("nsfw", "false"),
             ("humor", "false"),
             ("epilepsy", "false"),
@@ -152,7 +152,7 @@ impl SteamGridDbClient {
         let mut assets: Vec<ArtworkAsset> = raw
             .into_iter()
             .filter(|asset| !asset.nsfw && !asset.humor && !asset.epilepsy)
-            .filter_map(|asset| asset.into_asset())
+            .filter_map(|asset| asset.into_asset(category))
             .filter(|asset| seen.insert(asset.id))
             .collect();
 
@@ -323,15 +323,24 @@ struct RawArtworkAsset {
 }
 
 impl RawArtworkAsset {
-    fn into_asset(self) -> Option<ArtworkAsset> {
+    fn into_asset(self, category: ArtworkCategory) -> Option<ArtworkAsset> {
         let url = self.url?;
         let thumb_url = self.thumb.unwrap_or_else(|| url.clone());
         let mime = self
             .mime
             .filter(|value| is_supported_mime(value))
             .or_else(|| infer_mime(&url))?;
-        let width = self.width.filter(|value| *value > 0)?;
-        let height = self.height.filter(|value| *value > 0)?;
+        // SteamGridDB reports ICO icons without dimensions. Treat them as the
+        // 256px icon Steam expects instead of dropping every ICO result.
+        let fallback_dimension = (category == ArtworkCategory::Icon).then_some(256);
+        let width = self
+            .width
+            .filter(|value| *value > 0)
+            .or(fallback_dimension)?;
+        let height = self
+            .height
+            .filter(|value| *value > 0)
+            .or(fallback_dimension)?;
 
         let asset = ArtworkAsset {
             id: self.id,
@@ -360,6 +369,8 @@ fn infer_mime(url: &str) -> Option<String> {
         Some("image/jpeg".to_owned())
     } else if path.ends_with(".webp") {
         Some("image/webp".to_owned())
+    } else if path.ends_with(".ico") {
+        Some("image/x-icon".to_owned())
     } else {
         None
     }
