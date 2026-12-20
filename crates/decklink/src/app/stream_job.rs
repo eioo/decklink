@@ -102,13 +102,21 @@ mod tests {
     #[test]
     fn progress_results_and_the_final_run_stay_separate() {
         let mut job = StreamJob::<&'static str, u32>::default();
-        job.begin(|progress, results, _| {
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        job.begin(move |progress, results, _| {
+            started_tx.send(()).expect("signal worker start");
+            release_rx.recv().expect("wait for release");
             results.lock().unwrap().push(1);
             progress.fetch_add(1, Ordering::SeqCst);
             Ok("done")
         });
+        started_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("worker started");
         assert_eq!(job.progress(), 0);
         assert_eq!(job.results().lock().unwrap().len(), 0);
+        release_tx.send(()).expect("release worker");
         assert_eq!(wait_ready(&mut job), Some(Ok("done")));
         assert_eq!(job.progress(), 1);
         assert_eq!(*job.results().lock().unwrap(), vec![1]);
