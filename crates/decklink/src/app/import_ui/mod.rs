@@ -2,8 +2,8 @@
 //!
 //! The dialog checks the live client first. A running Steam client creates or
 //! updates the shortcut through its API and then applies saved artwork; a
-//! closed client plans and applies `shortcuts.vdf` with a verified backup.
-//! Both paths reload the library after a successful write.
+//! closed client plans and applies `shortcuts.vdf` and compatibility mappings
+//! with verified backups. Both paths reload the library after a successful write.
 
 use std::sync::Arc;
 

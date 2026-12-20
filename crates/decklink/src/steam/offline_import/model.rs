@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::steam::offline_artwork::OfflineArtworkOutcome;
 
 pub(super) const MAX_SHORTCUTS_BYTES: u64 = 16_777_216;
+pub(super) const MAX_CONFIG_BYTES: u64 = 16_777_216;
 pub(super) const ABSENT_FINGERPRINT: &str = "absent";
 pub(super) const BACKUP_VERSION: u32 = 1;
 
@@ -105,6 +106,15 @@ pub struct PlannedShortcutUpdate {
     pub candidate_id: String,
 }
 
+/// One forced compatibility tool mapping to write into Steam's `config.vdf`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedCompatibility {
+    pub app_id: u32,
+    pub name: String,
+    pub tool_name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OfflineImportPlan {
@@ -118,6 +128,12 @@ pub struct OfflineImportPlan {
     pub skipped: Vec<SkippedShortcut>,
     #[serde(default)]
     pub warnings: Vec<String>,
+    #[serde(default)]
+    pub config_path: String,
+    #[serde(default)]
+    pub expected_config_fingerprint: String,
+    #[serde(default)]
+    pub compatibility: Vec<PlannedCompatibility>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -130,6 +146,8 @@ pub struct OfflineImportOutcome {
     pub skipped: Vec<SkippedShortcut>,
     pub warnings: Vec<String>,
     pub artwork: Vec<OfflineArtworkOutcome>,
+    #[serde(default)]
+    pub compatibility: Vec<PlannedCompatibility>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -140,6 +158,9 @@ pub struct ImportBackupSummary {
     pub target_path: String,
     pub status: ImportStatus,
     pub has_original: bool,
+    /// Whether the backup also covers Steam's root `config.vdf` compatibility
+    /// mappings.
+    pub includes_config: bool,
 }
 
 /// A backup directory whose journal could not be read. The UI must show this
@@ -168,6 +189,14 @@ pub(super) struct ImportJournal {
     pub(super) original_fingerprint: String,
     pub(super) expected_new_fingerprint: String,
     pub(super) backup_path: Option<String>,
+    #[serde(default)]
+    pub(super) config_target_path: Option<String>,
+    #[serde(default)]
+    pub(super) config_original_fingerprint: Option<String>,
+    #[serde(default)]
+    pub(super) config_expected_new_fingerprint: Option<String>,
+    #[serde(default)]
+    pub(super) config_backup_path: Option<String>,
     pub(super) status: ImportStatus,
 }
 
@@ -207,6 +236,7 @@ mod tests {
                 target_path: "/games/shortcuts.vdf".to_owned(),
                 status,
                 has_original: true,
+                includes_config: false,
             };
             let value = serde_json::to_value(&summary).expect("serialize backup summary");
             assert_eq!(value["status"], expected);

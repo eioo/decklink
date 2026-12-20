@@ -1,7 +1,8 @@
 //! Read-only discovery of installed Steam Play compatibility tools.
 //!
-//! DeckLink saves the chosen tool with the game for a future import. It does
-//! not modify Steam's compatibility mappings in this build.
+//! DeckLink saves the chosen tool with the game for a future import. Offline
+//! imports write targeted mappings through `compat_config`; live imports use
+//! Steam's compatibility manager.
 
 use std::collections::BTreeMap;
 use std::fs;

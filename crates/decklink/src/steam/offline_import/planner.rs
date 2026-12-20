@@ -3,18 +3,23 @@
 use std::path::Path;
 
 use crate::artwork::model::validate_candidate_id;
+use crate::discovery::executable::ExecutableKind;
 use crate::discovery::manual::{
     inspect_manual_executable, validate_launch_options, validate_title, validate_working_directory,
 };
 use crate::steam::binary_vdf::serialize_document;
+use crate::steam::compat_config::{read_compat_tool, set_compat_tool};
+use crate::steam::compatibility::validate_compatibility_tool;
+use crate::steam::files::read_bounded;
 use crate::steam::identity::{executable_key, title_key};
 use crate::steam::shortcut_document::NewShortcut;
 use crate::steam::shortcuts::{Shortcut, read_shortcuts};
-use crate::steam::targets::SteamTargetSelection;
+use crate::steam::targets::{SteamTargetSelection, config_path_for_target};
+use crate::steam::text_vdf::parse_document;
 
 use super::model::{
-    OfflineImportPlan, OfflineShortcutDraft, PlannedShortcut, PlannedShortcutUpdate, SkipReason,
-    SkippedShortcut,
+    MAX_CONFIG_BYTES, OfflineImportPlan, OfflineShortcutDraft, PlannedCompatibility,
+    PlannedShortcut, PlannedShortcutUpdate, SkipReason, SkippedShortcut,
 };
 use super::transaction::{ensure_steam_closed, fingerprint, read_target};
 
@@ -35,10 +40,12 @@ pub fn plan_offline_import(
     let mut planned: Vec<PlannedShortcut> = Vec::new();
     let mut updates: Vec<PlannedShortcutUpdate> = Vec::new();
     let mut skipped = Vec::new();
-    let mut warnings = Vec::new();
+    let warnings = Vec::new();
+    let mut compatibility: Vec<PlannedCompatibility> = Vec::new();
+    let mut config_source: Option<ConfigSource> = None;
 
     for draft in drafts {
-        let new_shortcut = validate_draft(draft, &mut warnings)?;
+        let (new_shortcut, compatibility_tool) = validate_draft(draft)?;
         if let Some(current) = existing.iter().find(|shortcut| {
             executable_key(shortcut.executable_path()) == executable_key(&new_shortcut.executable)
         }) {
@@ -54,7 +61,22 @@ pub fn plan_offline_import(
                 });
                 continue;
             }
-            if !update_needed(current, &new_shortcut) && !draft.update_existing {
+            let compatibility_changed = if let Some(tool_name) = compatibility_tool.as_deref() {
+                let app_id = current.app_id.ok_or_else(|| {
+                    format!(
+                        "The existing shortcut {:?} has no AppID and cannot be updated safely.",
+                        current.app_name
+                    )
+                })?;
+                let source = ensure_config_source(&mut config_source, home, selection)?;
+                read_compat_tool(&source.text, app_id)?.as_deref() != Some(tool_name)
+            } else {
+                false
+            };
+            if !update_needed(current, &new_shortcut)
+                && !draft.update_existing
+                && !compatibility_changed
+            {
                 skipped.push(SkippedShortcut {
                     name: new_shortcut.name,
                     executable: new_shortcut.executable,
@@ -85,6 +107,7 @@ pub fn plan_offline_import(
                 });
                 continue;
             }
+            let name = new_shortcut.name.clone();
             updates.push(PlannedShortcutUpdate {
                 order: current.order.clone(),
                 app_id,
@@ -96,6 +119,13 @@ pub fn plan_offline_import(
                 stored_executable: new_shortcut.stored_executable,
                 candidate_id: draft.candidate_id.clone(),
             });
+            if compatibility_changed && let Some(tool_name) = compatibility_tool {
+                compatibility.push(PlannedCompatibility {
+                    app_id,
+                    name,
+                    tool_name,
+                });
+            }
             continue;
         }
         if let Some(reason) = duplicate_reason(&existing, &new_shortcut) {
@@ -123,6 +153,8 @@ pub fn plan_offline_import(
             });
             continue;
         }
+        let name = new_shortcut.name.clone();
+        let app_id = new_shortcut.app_id;
         planned.push(PlannedShortcut {
             name: new_shortcut.name,
             executable: new_shortcut.executable,
@@ -132,7 +164,25 @@ pub fn plan_offline_import(
             app_id: new_shortcut.app_id,
             candidate_id: draft.candidate_id.clone(),
         });
+        if let Some(tool_name) = compatibility_tool {
+            compatibility.push(PlannedCompatibility {
+                app_id,
+                name,
+                tool_name,
+            });
+        }
     }
+
+    let (config_path, expected_config_fingerprint) = if compatibility.is_empty() {
+        (String::new(), String::new())
+    } else {
+        let source = ensure_config_source(&mut config_source, home, selection)?;
+        let mut preview = source.text.clone();
+        for mapping in &compatibility {
+            preview = set_compat_tool(&preview, mapping.app_id, &mapping.tool_name)?;
+        }
+        (source.path.clone(), fingerprint(Some(&source.bytes)))
+    };
 
     Ok(OfflineImportPlan {
         target_path: target.path.to_string_lossy().into_owned(),
@@ -141,13 +191,58 @@ pub fn plan_offline_import(
         updates,
         skipped,
         warnings,
+        config_path,
+        expected_config_fingerprint,
+        compatibility,
     })
 }
 
-fn validate_draft(
-    draft: &OfflineShortcutDraft,
-    warnings: &mut Vec<String>,
-) -> Result<NewShortcut, String> {
+struct ConfigSource {
+    path: String,
+    bytes: Vec<u8>,
+    text: String,
+}
+
+fn ensure_config_source<'a>(
+    slot: &'a mut Option<ConfigSource>,
+    home: &Path,
+    selection: &SteamTargetSelection,
+) -> Result<&'a ConfigSource, String> {
+    if slot.is_none() {
+        *slot = Some(read_config_source(home, selection)?);
+    }
+    Ok(slot.as_ref().expect("config source was just loaded"))
+}
+
+fn read_config_source(
+    home: &Path,
+    selection: &SteamTargetSelection,
+) -> Result<ConfigSource, String> {
+    let path = config_path_for_target(home, selection)?;
+    let bytes = read_bounded(&path, MAX_CONFIG_BYTES).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            format!(
+                "Steam config.vdf is missing at {}. Start Steam once to create it, then plan the import again.",
+                path.display()
+            )
+        } else {
+            format!(
+                "Could not read Steam config.vdf at {}: {error}",
+                path.display()
+            )
+        }
+    })?;
+    let text = String::from_utf8(bytes.clone())
+        .map_err(|_| format!("Steam config.vdf at {} is not valid UTF-8.", path.display()))?;
+    parse_document(&text).map_err(|error| format!("Steam config.vdf is corrupt: {error}"))?;
+    Ok(ConfigSource {
+        path: path.to_string_lossy().into_owned(),
+        bytes,
+        text,
+    })
+}
+
+fn validate_draft(draft: &OfflineShortcutDraft) -> Result<(NewShortcut, Option<String>), String> {
     let name = validate_title(&draft.name)?;
     if !draft.candidate_id.is_empty() {
         validate_candidate_id(&draft.candidate_id)?;
@@ -159,13 +254,15 @@ fn validate_draft(
         validate_working_directory(Path::new(draft.start_dir.trim()))?
     };
     let launch_options = validate_launch_options(&draft.launch_options)?;
-    if !draft.compatibility_tool.trim().is_empty() {
-        warnings.push(format!(
-            "{}: compatibility tools cannot be applied offline; Steam's default is used.",
-            name
-        ));
-    }
-    NewShortcut::build(name, executable.executable, start_dir, launch_options)
+    let compatibility_tool = if executable.kind == ExecutableKind::WindowsPe {
+        validate_compatibility_tool(&draft.compatibility_tool)?
+    } else {
+        None
+    };
+    Ok((
+        NewShortcut::build(name, executable.executable, start_dir, launch_options)?,
+        compatibility_tool,
+    ))
 }
 
 pub(super) fn validate_planned(planned: &PlannedShortcut) -> Result<NewShortcut, String> {
@@ -355,6 +452,45 @@ mod tests {
         .expect("repeat apply");
         assert!(outcome.backup_id.is_none());
         assert!(outcome.added.is_empty());
+    }
+
+    #[test]
+    fn missing_config_is_an_error_only_when_compatibility_is_applied() {
+        let (home, _backups, selection, _games, mut draft) = setup();
+        let config_path = config_path_for_target(home.path(), &selection).expect("config path");
+        fs::remove_file(&config_path).expect("remove config");
+
+        let plain =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plain plan");
+        assert!(plain.compatibility.is_empty());
+        assert!(plain.config_path.is_empty());
+
+        draft.compatibility_tool = "proton_hotfix".to_owned();
+        let error =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect_err("missing config");
+        assert!(error.contains("config.vdf is missing"), "{error}");
+    }
+
+    #[test]
+    fn unchanged_compatibility_tool_does_not_rewrite_config_on_field_update() {
+        let (home, backups, selection, _games, mut draft) = setup();
+        draft.compatibility_tool = "proton_hotfix".to_owned();
+        let first =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        apply_offline_import(home.path(), &selection, &first, true, false, backups.path())
+            .expect("first apply");
+
+        draft.launch_options = "-fullscreen".to_owned();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("update plan");
+        assert_eq!(plan.updates.len(), 1);
+        assert!(plan.compatibility.is_empty());
+        assert!(plan.config_path.is_empty());
+        assert!(plan.expected_config_fingerprint.is_empty());
     }
 
     #[test]

@@ -8,6 +8,7 @@
 pub mod app_id;
 pub mod artwork_image;
 pub mod binary_vdf;
+pub mod compat_config;
 pub mod compatibility;
 pub mod files;
 pub mod identity;

@@ -3,7 +3,7 @@
 //! The header action reviews every eligible game in one dialog. Live imports
 //! list shortcuts once, then create or update each shortcut through Steam and
 //! apply saved artwork; offline imports plan every draft and apply one verified
-//! `shortcuts.vdf` transaction.
+//! transaction covering `shortcuts.vdf` and any compatibility mappings.
 
 use rune::Latest;
 

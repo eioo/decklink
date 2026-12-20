@@ -787,7 +787,8 @@ secondary actions.
   installed Proton builds and custom tools, plus `Steam default`. A saved tool
   that is no longer installed remains visible as `Saved (id)` instead of being
   silently substituted. The value is saved with the game and applied when the
-  shortcut is imported.
+  shortcut is imported, whether Steam is open or closed. Leaving it at
+  `Steam default` during an offline update leaves an existing mapping unchanged.
 - **Artwork:** shows saved image count and source, then `Use official artwork`
   and `Use SteamGridDB`. Official artwork uses the configured source and always
   opens the match chooser when using Steam. `Use SteamGridDB` opens the picker. `View saved
@@ -914,15 +915,15 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   update shortcuts through the running live client or the closed-client offline
   fallback. Live import adds shortcuts one at a time while
   saved artwork downloads and applies with bounded concurrency; offline import
-  writes one backed-up transaction for additions and existing-shortcut updates,
-  including saved artwork.
+  writes one backed-up transaction for additions, existing-shortcut updates,
+  saved artwork and compatibility mappings in `shortcuts.vdf` and `config.vdf`.
 - **Title and readiness:** the dialog is `Review import` for new games and
   `Review update` when only existing shortcuts change. When only existing
   shortcuts change, the dialog, status and footer copy use `update` instead of
   `import`. It checks Steam status and existing shortcuts first. It shows
   `Live Steam` when the running client can be changed directly, or
   `Offline import` / `Offline update` with
-  `Steam is closed · shortcuts are backed up and verified`, or the exact reason
+  `Steam is closed · Steam files are backed up and verified`, or the exact reason
   changes are unavailable and a `Check again` action. When Steam is running but
   live writes are unavailable, the primary action is `Close Steam and import`
   or `Close Steam and update`. Activating it immediately closes Steam, plans and
@@ -1025,11 +1026,13 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   never echoed back into the field. The file fallback carries a warning tint and
   states that it is not encrypted at rest.
 - Import backups use one divided surface. Each row shows the local creation time,
-  the target `shortcuts.vdf` path and a status dot plus `Committed`, `Restored`,
+  the target `shortcuts.vdf` path, a note when the backup also covers `config.vdf`
+  compatibility mappings, and a status dot plus `Committed`, `Restored`,
   `Failed and rolled back`, `Needs manual recovery` or `Interrupted`. A 36px
   `Restore` action asks for an inline confirmation before replacing the current
-  file; a restored backup is disabled. Restore requires Steam to be closed and
-  is refused when the target changed after the import.
+  shortcuts, or shortcuts and compatibility mappings; a restored backup is
+  disabled. Restore requires Steam to be closed and is refused when any target
+  changed after the import or a backup is missing or damaged.
 - Diagnostics use a two-column definition grid with hairline dividers and a
   single-column fallback below 640px.
 - One bottom notice carries the live and offline import limits; installation

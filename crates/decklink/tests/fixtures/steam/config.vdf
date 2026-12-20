@@ -1,0 +1,23 @@
+"InstallConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"AutoUpdateWindowEnabled"		"0"
+				"CompatToolMapping"
+				{
+					"0"
+					{
+						"name"		"proton_9"
+						"config"		""
+						"priority"		"250"
+					}
+				}
+				"DeckLinkFixtureUnknown"		"preserve me"
+			}
+		}
+	}
+}

@@ -123,7 +123,7 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
                 } else {
                     "Planning offline import"
                 },
-                "Steam is closed. DeckLink is preparing one backed-up shortcuts file.".to_owned(),
+                "Steam is closed. DeckLink is preparing a backed-up offline write.".to_owned(),
             )
         } else {
             (
@@ -153,7 +153,7 @@ pub(super) fn status_block(batch: &BatchImportState, t: &Theme) -> El {
                 } else {
                     "Offline import"
                 },
-                "Steam is closed · shortcuts are backed up and verified.".to_owned(),
+                "Steam is closed · Steam files are backed up and verified.".to_owned(),
             ),
             ImportMode::Unavailable => (
                 t.warning,

@@ -8,6 +8,13 @@ installations or copied Steam files.
 Text KeyValues document used by the login-user mapping tests. The two SteamID64
 values map to userdata account IDs `1` and `2`. Display names are synthetic.
 
+## `config.vdf`
+
+Text KeyValues document representing an installation-level Steam config. It has
+a synthetic `CompatToolMapping` entry for AppID `0` plus an unknown `Steam`
+field, proving targeted compatibility edits preserve unrelated entries,
+comments and formatting.
+
 ## `shortcuts.vdf`
 
 Binary KeyValues document used by the Rust read-only parser tests.

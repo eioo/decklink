@@ -227,7 +227,7 @@ fn import_notice(t: &Theme) -> El {
                 .color(t.fg),
         )
         .child(
-            text("Live import uses the running Steam client and confirms each shortcut by reading it back. Offline import works only while Steam is closed, backs up shortcuts.vdf, rejects stale plans and writes saved artwork into Steam's grid folder. When live changes are unavailable, DeckLink can close Steam, import or update offline and reopen it after you confirm.")
+            text("Live import uses the running Steam client and confirms each shortcut by reading it back. Offline import works only while Steam is closed, backs up shortcuts.vdf and config.vdf before writing, rejects stale plans and writes saved artwork into Steam's grid folder. When live changes are unavailable, DeckLink can close Steam, import or update offline and reopen it after you confirm.")
                 .font(type_::METADATA)
                 .color(t.fg_muted)
                 .wrap(),

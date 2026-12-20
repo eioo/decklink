@@ -444,9 +444,8 @@ pub fn sample_import_review(candidate_id: &str) -> crate::app::import_ui::Import
     import.candidate_id = Some(candidate_id.to_owned());
     import.mode = ImportMode::Offline;
     import.status = Some(sample_steam_status());
-    import.plan_warnings = vec![
-        "Steam is closed, so DeckLink will write and verify shortcuts.vdf offline.".to_owned(),
-    ];
+    import.plan_warnings =
+        vec!["Steam is closed, so DeckLink will write and verify Steam files offline.".to_owned()];
     import.plan = Some(OfflineImportPlan {
         target_path: "/home/player/.steam/steam/userdata/123456789/config/shortcuts.vdf".to_owned(),
         expected_fingerprint: "sample-fingerprint".to_owned(),
@@ -462,6 +461,9 @@ pub fn sample_import_review(candidate_id: &str) -> crate::app::import_ui::Import
         updates: Vec::new(),
         skipped: Vec::new(),
         warnings: Vec::new(),
+        config_path: String::new(),
+        expected_config_fingerprint: String::new(),
+        compatibility: Vec::new(),
     });
     import
 }
@@ -517,9 +519,8 @@ pub fn sample_batch_import() -> crate::app::import_batch::BatchImportState {
             duplicate: None,
         })
         .collect();
-    batch.plan_warnings = vec![
-        "Steam is closed, so DeckLink will write and verify shortcuts.vdf offline.".to_owned(),
-    ];
+    batch.plan_warnings =
+        vec!["Steam is closed, so DeckLink will write and verify Steam files offline.".to_owned()];
     if let Some(row) = batch.rows.get_mut(1) {
         row.state = BatchRowState::Update;
         row.duplicate = Some(LiveShortcut {
@@ -793,6 +794,7 @@ pub fn sample_import_backups() -> crate::steam::offline_import::ImportBackupList
                     .to_owned(),
                 status: ImportStatus::Committed,
                 has_original: true,
+                includes_config: true,
             },
             ImportBackupSummary {
                 id: "1796870400000-1-2".to_owned(),
@@ -801,6 +803,7 @@ pub fn sample_import_backups() -> crate::steam::offline_import::ImportBackupList
                     .to_owned(),
                 status: ImportStatus::Restored,
                 has_original: true,
+                includes_config: false,
             },
         ],
         unreadable: vec![UnreadableImportBackup {

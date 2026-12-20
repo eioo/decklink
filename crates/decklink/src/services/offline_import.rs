@@ -1,4 +1,4 @@
-//! Tauri boundary for the closed-Steam `shortcuts.vdf` import fallback.
+//! Tauri boundary for the closed-Steam import fallback.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

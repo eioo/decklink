@@ -70,6 +70,9 @@ fn offline_plan(update: bool) -> OfflineImportPlan {
         },
         skipped: Vec::new(),
         warnings: Vec::new(),
+        config_path: String::new(),
+        expected_config_fingerprint: String::new(),
+        compatibility: Vec::new(),
     }
 }
 

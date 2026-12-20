@@ -41,7 +41,7 @@ is running but live writes are unavailable.
 - [x] Port readiness copy:
       - `Live Steam`;
       - `Offline import` / `Offline update` with
-        `Steam is closed · shortcuts are backed up and verified`;
+        `Steam is closed · Steam files are backed up and verified`;
       - exact unavailable reason and `Check again`.
 - [x] Port per-item duplicate states:
       `Ready to update`, `Already in Steam`, `Name already in Steam`,

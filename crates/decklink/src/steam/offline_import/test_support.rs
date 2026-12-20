@@ -10,6 +10,7 @@ use crate::steam::targets::{SteamTargetSelection, detect_overview};
 use super::model::OfflineShortcutDraft;
 
 pub const FIXTURE: &[u8] = include_bytes!("../../../tests/fixtures/steam/shortcuts.vdf");
+pub const CONFIG_FIXTURE: &[u8] = include_bytes!("../../../tests/fixtures/steam/config.vdf");
 
 pub fn write_pe(path: &Path) {
     let mut bytes = vec![0_u8; 256];
@@ -32,6 +33,9 @@ pub fn setup() -> (
     let config = root.join("userdata/1/config");
     fs::create_dir_all(&config).expect("config");
     fs::write(config.join("shortcuts.vdf"), FIXTURE).expect("shortcuts fixture");
+    let steam_config = root.join("config");
+    fs::create_dir_all(&steam_config).expect("steam config");
+    fs::write(steam_config.join("config.vdf"), CONFIG_FIXTURE).expect("config fixture");
 
     let games = home.path().join("games/Offline Game");
     fs::create_dir_all(&games).expect("game directory");

@@ -307,7 +307,7 @@ fn compatibility(s: &AppState, t: &Theme) -> El {
         );
     } else {
         field = field.child(
-            text("Used when importing into a running Steam client.")
+            text("Applied when importing or updating this game in Steam.")
                 .font(type_::METADATA)
                 .color(t.fg_faint),
         );

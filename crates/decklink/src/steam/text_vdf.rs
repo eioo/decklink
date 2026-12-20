@@ -1,8 +1,9 @@
-//! Bounded read-only parser for Steam's text KeyValues files.
+//! Bounded parser for Steam's text KeyValues files.
 //!
-//! DeckLink only needs account labels from `loginusers.vdf` in M1, so this
-//! parser implements the text grammar without any mutation or serialisation.
-//! It rejects oversized input rather than guessing at truncation.
+//! The parser reads account labels from `loginusers.vdf` and compatibility
+//! mappings from `config.vdf`. A span-preserving variant lets targeted edits
+//! rewrite one value while leaving comments, formatting and unrelated entries
+//! intact. It rejects oversized input rather than guessing at truncation.
 
 use std::fmt;
 
@@ -100,8 +101,56 @@ impl fmt::Display for TextVdfError {
 
 impl std::error::Error for TextVdfError {}
 
+/// A parsed value with the byte span it occupied in the source text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TextVdfSpanValue {
+    String {
+        value: String,
+        start: usize,
+        end: usize,
+    },
+    Object(TextVdfSpanObject),
+}
+
+/// One key/value entry with byte spans in the source text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextVdfSpanEntry {
+    pub key: String,
+    pub key_start: usize,
+    pub key_end: usize,
+    pub value: TextVdfSpanValue,
+}
+
+/// An object with byte spans, including the positions of its braces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextVdfSpanObject {
+    pub start: usize,
+    pub end: usize,
+    pub entries: Vec<TextVdfSpanEntry>,
+}
+
+impl TextVdfSpanObject {
+    pub fn get_entry_ignore_ascii_case(&self, key: &str) -> Option<&TextVdfSpanEntry> {
+        self.entries
+            .iter()
+            .find(|entry| entry.key.eq_ignore_ascii_case(key))
+    }
+
+    pub fn get_object_ignore_ascii_case(&self, key: &str) -> Option<&TextVdfSpanObject> {
+        match &self.get_entry_ignore_ascii_case(key)?.value {
+            TextVdfSpanValue::Object(object) => Some(object),
+            TextVdfSpanValue::String { .. } => None,
+        }
+    }
+}
+
 /// Parses a complete text KeyValues document into its top-level entries.
 pub fn parse_document(text: &str) -> Result<TextVdfObject, TextVdfError> {
+    Ok(to_object(parse_document_spans(text)?))
+}
+
+/// Parses a document while retaining byte spans for targeted edits.
+pub fn parse_document_spans(text: &str) -> Result<TextVdfSpanObject, TextVdfError> {
     let mut parser = Parser { text, position: 0 };
 
     if parser.peek_char() == Some('\u{feff}') {
@@ -120,21 +169,39 @@ pub fn parse_document(text: &str) -> Result<TextVdfObject, TextVdfError> {
     Ok(root)
 }
 
+fn to_object(span: TextVdfSpanObject) -> TextVdfObject {
+    let mut object = TextVdfObject::default();
+    for entry in span.entries {
+        let value = match entry.value {
+            TextVdfSpanValue::String { value, .. } => TextVdfValue::String(value),
+            TextVdfSpanValue::Object(child) => TextVdfValue::Object(to_object(child)),
+        };
+        object.entries.push((entry.key, value));
+    }
+    object
+}
+
 struct Parser<'a> {
     text: &'a str,
     position: usize,
 }
 
 impl Parser<'_> {
-    fn parse_entries(&mut self, depth: usize, braced: bool) -> Result<TextVdfObject, TextVdfError> {
+    fn parse_entries(
+        &mut self,
+        depth: usize,
+        braced: bool,
+    ) -> Result<TextVdfSpanObject, TextVdfError> {
         if depth > MAX_DEPTH {
             return Err(TextVdfError::DepthLimit {
                 offset: self.position,
             });
         }
 
+        let mut start = 0;
         if braced {
             self.skip_trivia();
+            start = self.position;
             match self.peek_char() {
                 Some('{') => self.bump_char(),
                 Some(character) => {
@@ -149,16 +216,27 @@ impl Parser<'_> {
             self.skip_trivia();
         }
 
-        let mut object = TextVdfObject::default();
+        let mut entries = Vec::new();
 
         loop {
             self.skip_trivia();
             match self.peek_char() {
                 None if braced => return Err(TextVdfError::UnexpectedEof),
-                None => return Ok(object),
+                None => {
+                    return Ok(TextVdfSpanObject {
+                        start,
+                        end: self.text.len(),
+                        entries,
+                    });
+                }
                 Some('}') if braced => {
+                    let end = self.position + '}'.len_utf8();
                     self.bump_char();
-                    return Ok(object);
+                    return Ok(TextVdfSpanObject {
+                        start,
+                        end,
+                        entries,
+                    });
                 }
                 Some('}') => {
                     return Err(TextVdfError::UnexpectedCharacter {
@@ -169,36 +247,48 @@ impl Parser<'_> {
                 Some(_) => {}
             }
 
-            if object.entries.len() >= MAX_ENTRIES {
+            if entries.len() >= MAX_ENTRIES {
                 return Err(TextVdfError::EntryLimit {
                     offset: self.position,
                 });
             }
 
-            let key = self.parse_token()?;
+            let (key, key_start, key_end) = self.parse_token_with_span()?;
             self.skip_trivia();
             let value = match self.peek_char() {
-                Some('{') => TextVdfValue::Object(self.parse_entries(depth + 1, true)?),
-                Some(_) => TextVdfValue::String(self.parse_token()?),
+                Some('{') => TextVdfSpanValue::Object(self.parse_entries(depth + 1, true)?),
+                Some(_) => {
+                    let (value, start, end) = self.parse_token_with_span()?;
+                    TextVdfSpanValue::String { value, start, end }
+                }
                 None => return Err(TextVdfError::UnexpectedEof),
             };
 
-            object.entries.push((key, value));
+            entries.push(TextVdfSpanEntry {
+                key,
+                key_start,
+                key_end,
+                value,
+            });
         }
     }
 
-    fn parse_token(&mut self) -> Result<String, TextVdfError> {
+    fn parse_token_with_span(&mut self) -> Result<(String, usize, usize), TextVdfError> {
         self.skip_trivia();
-        let offset = self.position;
+        let start = self.position;
 
-        match self.peek_char() {
-            None => Err(TextVdfError::UnexpectedEof),
-            Some('"') => self.parse_quoted_string(),
+        let value = match self.peek_char() {
+            None => return Err(TextVdfError::UnexpectedEof),
+            Some('"') => self.parse_quoted_string()?,
             Some(character @ ('{' | '}')) => {
-                Err(TextVdfError::UnexpectedCharacter { offset, character })
+                return Err(TextVdfError::UnexpectedCharacter {
+                    offset: start,
+                    character,
+                });
             }
-            Some(_) => self.parse_unquoted_token(),
-        }
+            Some(_) => self.parse_unquoted_token()?,
+        };
+        Ok((value, start, self.position))
     }
 
     fn parse_quoted_string(&mut self) -> Result<String, TextVdfError> {

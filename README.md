@@ -34,8 +34,8 @@
 
 - **Find your games.** Scan your folders for Windows and Linux games. DeckLink groups executables by installation and suggests titles from the Steam catalog.
 - **Make them yours.** Choose the launch executable and artwork. Use official Steam artwork or browse SteamGridDB for alternatives.
-- **Import in batches.** Preview new shortcuts and existing matches before applying changes. A compatible live Steam client can add or update shortcuts without a restart and apply your choice of installed Proton tool.
-- **Import with Steam closed.** No debugger required. DeckLink backs up the shortcut file before writing, and you can restore it in **Settings → Backups and recovery**.
+- **Import in batches.** Preview new shortcuts and existing matches before applying changes. A compatible live Steam client can add or update shortcuts and apply your choice of installed Proton tool without a restart.
+- **Import with Steam closed.** No debugger required. DeckLink backs up `shortcuts.vdf` and, when compatibility changes, `config.vdf` before writing, and you can restore them in **Settings → Backups and recovery**.
 - **Play with a controller.** Connect a gamepad and DeckLink adds a Steam Deck-style hint band. Use the D-pad or left stick to move, A to select, B to go back, L1/R1 to cycle the shelf filter and Start to focus the sidebar.
 
 ## Installation
@@ -51,7 +51,7 @@ On Steam Deck, switch to **Desktop Mode**. Download the Linux x86_64 AppImage fr
 
 ### Import without restarting Steam
 
-Enable Steam's **CEF remote debugger** to add or update shortcuts and apply artwork while Steam is running. You only need to restart Steam to enable debugging, not for each import.
+Enable Steam's **CEF remote debugger** to add or update shortcuts and apply artwork while Steam is running. Compatibility tools work either way, including offline while Steam is closed. You only need to restart Steam to enable debugging, not for each import.
 
 - **Steam Deck:** In Gaming Mode, enable **Developer Mode** under **Settings → System**. Then turn on **Settings → Developer → CEF Remote Debugging**. Restart Steam and open DeckLink in Desktop Mode.
 - **Desktop Linux:** Fully quit Steam, then launch it from a terminal with `steam -cef-enable-debugging`. Use the same flag whenever you start Steam for a live session.

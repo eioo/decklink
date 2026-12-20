@@ -179,15 +179,39 @@ fn canonical_installation(
 /// identifiers still exist in the detected Steam directory layout. Unlike
 /// [`detect_overview`] it does not read login labels or parse any account's
 /// shortcuts, so a library read never walks the whole Steam tree.
-fn resolve_target_path(home: &Path, selection: &SteamTargetSelection) -> Result<PathBuf, String> {
-    let installation = installation_roots(home)
+fn resolve_installation_root(
+    home: &Path,
+    selection: &SteamTargetSelection,
+) -> Result<PathBuf, String> {
+    installation_roots(home)
         .into_iter()
         .find(|path| path.to_string_lossy() == selection.installation_id)
-        .ok_or_else(|| "The selected Steam installation is no longer available.".to_owned())?;
+        .ok_or_else(|| "The selected Steam installation is no longer available.".to_owned())
+}
+
+fn resolve_target_path(home: &Path, selection: &SteamTargetSelection) -> Result<PathBuf, String> {
+    let installation = resolve_installation_root(home, selection)?;
     let account = account_directory(&installation, &selection.account_id)
         .ok_or_else(|| "The selected Steam account is no longer available.".to_owned())?;
 
     Ok(account.join("config").join("shortcuts.vdf"))
+}
+
+/// Resolves the selected installation's root `config/config.vdf`, where Steam
+/// stores forced compatibility mappings shared across its accounts.
+pub fn config_path_for_target(
+    home: &Path,
+    selection: &SteamTargetSelection,
+) -> Result<PathBuf, String> {
+    let installation = resolve_installation_root(home, selection)?;
+    let config = installation.join("config");
+    if !config.is_dir() {
+        return Err(format!(
+            "The selected Steam installation's config directory is missing: {}",
+            config.display()
+        ));
+    }
+    Ok(config.join("config.vdf"))
 }
 
 /// Mirrors the account discovery rules in [`read_accounts`] for one id: a

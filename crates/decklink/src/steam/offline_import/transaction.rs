@@ -1,8 +1,8 @@
 //! Transaction writer for validated offline imports.
 //!
-//! A plan records the original file fingerprint. Applying the plan re-reads the
-//! file, rejects a stale plan, backs up the original, journals the transaction,
-//! writes a temporary file and atomically renames it.
+//! A plan records the original file fingerprints. Applying the plan re-reads
+//! each file, rejects a stale plan, backs up the originals, journals the
+//! transaction, writes temporary files and atomically renames them.
 
 use std::collections::HashMap;
 use std::fs;
@@ -14,18 +14,23 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sha2::{Digest, Sha256};
 
 use crate::steam::binary_vdf::{VdfDocument, parse_document, serialize_document};
+use crate::steam::compat_config::{read_compat_tool, set_compat_tool};
+use crate::steam::compatibility::validate_compatibility_tool;
 use crate::steam::files::read_bounded;
 use crate::steam::identity::{executable_key, title_key};
 use crate::steam::offline_artwork::{self, OfflineArtworkOutcome, PreparedOfflineArtwork};
 use crate::steam::shortcut_document::{empty_document, insert_shortcut, update_shortcut};
 use crate::steam::shortcuts::read_shortcuts;
-use crate::steam::targets::{SteamTargetSelection, shortcuts_path_for_target};
+use crate::steam::targets::{
+    SteamTargetSelection, config_path_for_target, shortcuts_path_for_target,
+};
 
 use super::duplicate_reason;
 use super::journal::{update_journal_status, write_journal};
 use super::model::{
-    ABSENT_FINGERPRINT, BACKUP_VERSION, ImportJournal, ImportStatus, MAX_SHORTCUTS_BYTES,
-    OfflineImportOutcome, OfflineImportPlan, PlannedShortcut, PlannedShortcutUpdate,
+    ABSENT_FINGERPRINT, BACKUP_VERSION, ImportJournal, ImportStatus, MAX_CONFIG_BYTES,
+    MAX_SHORTCUTS_BYTES, OfflineImportOutcome, OfflineImportPlan, PlannedCompatibility,
+    PlannedShortcut, PlannedShortcutUpdate,
 };
 use super::planner::{validate_planned, validate_planned_update};
 
@@ -33,6 +38,28 @@ pub(super) struct TargetFile {
     pub(super) path: PathBuf,
     pub(super) bytes: Option<Vec<u8>>,
     pub(super) document: VdfDocument,
+}
+
+struct ConfigBase {
+    path: PathBuf,
+    bytes: Vec<u8>,
+    text: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WriteKind {
+    Shortcuts,
+    Config,
+}
+
+struct PendingWrite {
+    path: PathBuf,
+    original: Option<Vec<u8>>,
+    bytes: Vec<u8>,
+    new_fingerprint: String,
+    label: &'static str,
+    backup_name: &'static str,
+    kind: WriteKind,
 }
 
 pub fn apply_offline_import(
@@ -67,6 +94,7 @@ pub fn apply_offline_import_with_artwork(
         return Err("Offline import requires explicit confirmation.".to_owned());
     }
     ensure_steam_closed(steam_running)?;
+    validate_compatibility_plan(plan)?;
     let target = read_target(home, selection)?;
     if target.path.to_string_lossy() != plan.target_path {
         return Err("The import plan targets a different Steam account.".to_owned());
@@ -77,6 +105,11 @@ pub fn apply_offline_import_with_artwork(
                 .to_owned(),
         );
     }
+    let config_base = if plan.compatibility.is_empty() {
+        None
+    } else {
+        Some(read_config_base(home, selection, plan)?)
+    };
     if plan.shortcuts.is_empty() && plan.updates.is_empty() {
         return Ok(OfflineImportOutcome {
             backup_id: None,
@@ -86,6 +119,7 @@ pub fn apply_offline_import_with_artwork(
             skipped: plan.skipped.clone(),
             warnings: plan.warnings.clone(),
             artwork: Vec::new(),
+            compatibility: Vec::new(),
         });
     }
 
@@ -224,19 +258,66 @@ pub fn apply_offline_import_with_artwork(
             skipped: plan.skipped.clone(),
             warnings,
             artwork: artwork_outcomes,
+            compatibility: Vec::new(),
         });
     }
+
+    let applied_compatibility: Vec<PlannedCompatibility> = plan
+        .compatibility
+        .iter()
+        .filter(|mapping| {
+            added
+                .iter()
+                .any(|shortcut| shortcut.app_id == mapping.app_id)
+                || updated
+                    .iter()
+                    .any(|shortcut| shortcut.app_id == mapping.app_id)
+        })
+        .cloned()
+        .collect();
+    let config_write = if applied_compatibility.is_empty() {
+        None
+    } else {
+        let base = config_base.ok_or_else(|| {
+            "The import plan has compatibility mappings but no Steam config target.".to_owned()
+        })?;
+        let mut text = base.text;
+        for mapping in &applied_compatibility {
+            text = set_compat_tool(&text, mapping.app_id, &mapping.tool_name)?;
+        }
+        for mapping in &applied_compatibility {
+            if read_compat_tool(&text, mapping.app_id)?.as_deref()
+                != Some(mapping.tool_name.as_str())
+            {
+                return Err("Steam config.vdf did not retain the compatibility tool.".to_owned());
+            }
+        }
+        let bytes = text.into_bytes();
+        let new_fingerprint = fingerprint(Some(&bytes));
+        Some(PendingWrite {
+            path: base.path,
+            original: Some(base.bytes),
+            bytes,
+            new_fingerprint,
+            label: "Steam config file",
+            backup_name: "config.vdf",
+            kind: WriteKind::Config,
+        })
+    };
 
     let bytes = serialize_document(&document)
         .map_err(|error| format!("Could not encode the shortcuts file: {error}"))?;
     let new_fingerprint = fingerprint(Some(&bytes));
-    let backup = commit(
-        &target.path,
-        target.bytes.as_deref(),
-        &bytes,
-        &new_fingerprint,
-        backup_root,
-    )?;
+    let shortcuts_write = PendingWrite {
+        path: target.path,
+        original: target.bytes,
+        bytes,
+        new_fingerprint,
+        label: "shortcuts file",
+        backup_name: "shortcuts.vdf",
+        kind: WriteKind::Shortcuts,
+    };
+    let backup = commit_files(backup_root, shortcuts_write, config_write)?;
 
     if let Err(error) = update_journal_status(backup_root, &backup, ImportStatus::Committed) {
         warnings.push(format!(
@@ -251,56 +332,135 @@ pub fn apply_offline_import_with_artwork(
         skipped: plan.skipped.clone(),
         warnings,
         artwork: artwork_outcomes,
+        compatibility: applied_compatibility,
     })
 }
 
-/// One write, verify and failure-recovery path for an already-built plan.
-fn commit(
-    target_path: &Path,
-    original: Option<&[u8]>,
-    bytes: &[u8],
-    new_fingerprint: &str,
-    backup_root: &Path,
-) -> Result<ImportJournal, String> {
-    let backup = create_backup(backup_root, target_path, original, new_fingerprint)?;
-
-    if let Err(error) = replace_target(target_path, bytes) {
-        return Err(fail_and_roll_back(
-            backup_root,
-            &backup,
-            target_path,
-            new_fingerprint,
-            original,
-            FailureKind::Write(&error),
-        ));
+fn validate_compatibility_plan(plan: &OfflineImportPlan) -> Result<(), String> {
+    let mut seen: Vec<u32> = Vec::new();
+    for mapping in &plan.compatibility {
+        if mapping.app_id == 0 {
+            return Err("A compatibility mapping has no shortcut AppID.".to_owned());
+        }
+        let Some(tool_name) = validate_compatibility_tool(&mapping.tool_name)? else {
+            return Err("A compatibility mapping has no selected tool.".to_owned());
+        };
+        if tool_name != mapping.tool_name {
+            return Err("A compatibility tool identifier is not normalized.".to_owned());
+        }
+        if seen.contains(&mapping.app_id) {
+            return Err("The import plan contains duplicate compatibility mappings.".to_owned());
+        }
+        seen.push(mapping.app_id);
+        let in_plan = plan
+            .shortcuts
+            .iter()
+            .any(|shortcut| shortcut.app_id == mapping.app_id)
+            || plan
+                .updates
+                .iter()
+                .any(|update| update.app_id == mapping.app_id);
+        if !in_plan {
+            return Err(
+                "A compatibility mapping targets a shortcut that is not in the import plan."
+                    .to_owned(),
+            );
+        }
     }
+    Ok(())
+}
 
-    let written = match read_bounded(target_path, MAX_SHORTCUTS_BYTES) {
+fn read_config_base(
+    home: &Path,
+    selection: &SteamTargetSelection,
+    plan: &OfflineImportPlan,
+) -> Result<ConfigBase, String> {
+    let path = config_path_for_target(home, selection)?;
+    if plan.config_path.is_empty() || path.to_string_lossy() != plan.config_path {
+        return Err("The import plan targets a different Steam config.".to_owned());
+    }
+    let bytes = match read_bounded(&path, MAX_CONFIG_BYTES) {
         Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!(
+                "Steam config.vdf is missing at {}. Start Steam once to create it, then plan the import again.",
+                path.display()
+            ));
+        }
         Err(error) => {
-            return Err(fail_and_roll_back(
-                backup_root,
-                &backup,
-                target_path,
-                new_fingerprint,
-                original,
-                FailureKind::VerificationRead(format!(
-                    "Could not verify the written shortcuts file: {error}"
-                )),
+            return Err(format!(
+                "Could not read Steam config.vdf at {}: {error}",
+                path.display()
             ));
         }
     };
-    let verified =
-        read_shortcuts(&written).is_ok() && fingerprint(Some(&written)) == new_fingerprint;
-    if !verified {
-        return Err(fail_and_roll_back(
-            backup_root,
-            &backup,
-            target_path,
-            new_fingerprint,
-            original,
-            FailureKind::Verification,
-        ));
+    if fingerprint(Some(&bytes)) != plan.expected_config_fingerprint {
+        return Err(
+            "Steam config.vdf changed after the plan was created. Review the import again."
+                .to_owned(),
+        );
+    }
+    let text = String::from_utf8(bytes.clone())
+        .map_err(|_| format!("Steam config.vdf at {} is not valid UTF-8.", path.display()))?;
+    crate::steam::text_vdf::parse_document(&text)
+        .map_err(|error| format!("Steam config.vdf is corrupt: {error}"))?;
+    Ok(ConfigBase { path, bytes, text })
+}
+
+/// One write, verify and failure-recovery path for an already-built plan.
+fn commit_files(
+    backup_root: &Path,
+    shortcuts: PendingWrite,
+    config: Option<PendingWrite>,
+) -> Result<ImportJournal, String> {
+    let backup = create_backup(backup_root, &shortcuts, config.as_ref())?;
+    let mut writes = vec![&shortcuts];
+    if let Some(config) = config.as_ref() {
+        writes.push(config);
+    }
+
+    for write in &writes {
+        if let Err(error) = replace_file(&write.path, &write.bytes, write.label) {
+            return Err(fail_and_roll_back(
+                backup_root,
+                &backup,
+                &writes,
+                FailureKind::Write(&error),
+            ));
+        }
+        let max_bytes = match write.kind {
+            WriteKind::Shortcuts => MAX_SHORTCUTS_BYTES,
+            WriteKind::Config => MAX_CONFIG_BYTES,
+        };
+        let written = match read_bounded(&write.path, max_bytes) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return Err(fail_and_roll_back(
+                    backup_root,
+                    &backup,
+                    &writes,
+                    FailureKind::VerificationRead(format!(
+                        "Could not verify the written {}: {error}",
+                        write.label
+                    )),
+                ));
+            }
+        };
+        let parsed = match write.kind {
+            WriteKind::Shortcuts => read_shortcuts(&written).is_ok(),
+            WriteKind::Config => std::str::from_utf8(&written)
+                .ok()
+                .and_then(|text| crate::steam::text_vdf::parse_document(text).ok())
+                .is_some(),
+        };
+        if !parsed || fingerprint(Some(&written)) != write.new_fingerprint {
+            return Err(fail_and_roll_back(
+                backup_root,
+                &backup,
+                &writes,
+                FailureKind::Verification(write.label),
+            ));
+        }
     }
 
     Ok(backup)
@@ -308,7 +468,7 @@ fn commit(
 
 enum FailureKind<'a> {
     Write(&'a str),
-    Verification,
+    Verification(&'static str),
     VerificationRead(String),
 }
 
@@ -318,31 +478,33 @@ enum FailureKind<'a> {
 fn fail_and_roll_back(
     backup_root: &Path,
     backup: &ImportJournal,
-    target_path: &Path,
-    expected_new_fingerprint: &str,
-    original: Option<&[u8]>,
+    writes: &[&PendingWrite],
     failure: FailureKind<'_>,
 ) -> String {
-    let rollback = rollback_if_matching(target_path, expected_new_fingerprint, original);
+    let rollback = rollback_writes(writes);
     let status = if rollback.is_ok() {
         ImportStatus::Failed
     } else {
         ImportStatus::NeedsRecovery
     };
     let journal_error = update_journal_status(backup_root, backup, status).err();
+    let restored = if writes.len() == 1 {
+        "the original was restored"
+    } else {
+        "the original files were restored"
+    };
     let message = match (&failure, &rollback) {
         (FailureKind::Write(error), Ok(())) => {
-            format!("Offline import failed and the original was restored: {error}")
+            format!("Offline import failed and {restored}: {error}")
         }
         (FailureKind::Write(error), Err(rollback_error)) => format!(
             "Offline import failed: {error}. Automatic rollback also failed: {rollback_error}"
         ),
-        (FailureKind::Verification, Ok(())) => {
-            "The written shortcuts file failed verification and the original was restored."
-                .to_owned()
+        (FailureKind::Verification(label), Ok(())) => {
+            format!("The written {label} failed verification and {restored}.")
         }
-        (FailureKind::Verification, Err(error)) => {
-            format!("The written shortcuts file failed verification and rollback failed: {error}")
+        (FailureKind::Verification(label), Err(error)) => {
+            format!("The written {label} failed verification and rollback failed: {error}")
         }
         (FailureKind::VerificationRead(error), Ok(())) => {
             format!("{error}. The original was restored.")
@@ -387,11 +549,19 @@ pub(super) fn read_target(
 }
 
 pub(super) fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
-    match read_bounded(path, MAX_SHORTCUTS_BYTES) {
+    read_optional_file(path, "shortcuts file", MAX_SHORTCUTS_BYTES)
+}
+
+pub(super) fn read_optional_file(
+    path: &Path,
+    label: &str,
+    max_bytes: u64,
+) -> Result<Option<Vec<u8>>, String> {
+    match read_bounded(path, max_bytes) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(format!(
-            "Could not read the shortcuts file at {}: {error}",
+            "Could not read the {label} at {}: {error}",
             path.display()
         )),
     }
@@ -416,14 +586,18 @@ pub(super) fn fingerprint(bytes: Option<&[u8]>) -> String {
     hex::encode(hasher.finalize())
 }
 
-pub(super) fn replace_target(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn replace_file(path: &Path, bytes: &[u8], label: &str) -> Result<(), String> {
     let parent = path
         .parent()
-        .ok_or_else(|| "The shortcuts file has no parent directory.".to_owned())?;
+        .ok_or_else(|| format!("The {label} has no parent directory."))?;
     let permissions = fs::metadata(path)
         .ok()
         .map(|metadata| metadata.permissions());
-    let temporary = parent.join(format!(".shortcuts.vdf.{}.tmp", std::process::id()));
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("steam-file");
+    let temporary = parent.join(format!(".{file_name}.{}.tmp", std::process::id()));
 
     let result = (|| -> std::io::Result<()> {
         let mut file = fs::File::create(&temporary)?;
@@ -442,22 +616,58 @@ pub(super) fn replace_target(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }
-    result.map_err(|error| format!("Could not replace the shortcuts file: {error}"))
+    result.map_err(|error| format!("Could not replace the {label}: {error}"))
 }
 
-fn rollback_if_matching(
-    target_path: &Path,
-    expected_new_fingerprint: &str,
-    original: Option<&[u8]>,
-) -> Result<(), String> {
-    let current = read_optional(target_path)?;
-    if fingerprint(current.as_deref()) != expected_new_fingerprint {
-        return Err("The target changed before rollback; manual recovery is required.".to_owned());
+fn rollback_writes(writes: &[&PendingWrite]) -> Result<(), String> {
+    let mut errors = Vec::new();
+    for write in writes {
+        let max_bytes = match write.kind {
+            WriteKind::Shortcuts => MAX_SHORTCUTS_BYTES,
+            WriteKind::Config => MAX_CONFIG_BYTES,
+        };
+        let current = match read_optional_file(&write.path, write.label, max_bytes) {
+            Ok(current) => current,
+            Err(error) => {
+                errors.push(error);
+                continue;
+            }
+        };
+        let current_fingerprint = fingerprint(current.as_deref());
+        let original_fingerprint = fingerprint(write.original.as_deref());
+        if current_fingerprint == original_fingerprint {
+            continue;
+        }
+        if current_fingerprint != write.new_fingerprint {
+            errors.push(if write.kind == WriteKind::Shortcuts {
+                "The target changed before rollback; manual recovery is required.".to_owned()
+            } else {
+                format!(
+                    "The {} changed before rollback; manual recovery is required.",
+                    write.label
+                )
+            });
+            continue;
+        }
+        match write.original.as_deref() {
+            Some(bytes) => {
+                if let Err(error) = replace_file(&write.path, bytes, write.label) {
+                    errors.push(error);
+                }
+            }
+            None => match fs::remove_file(&write.path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    errors.push(format!("Could not remove the new {}: {error}", write.label));
+                }
+            },
+        }
     }
-    match original {
-        Some(bytes) => replace_target(target_path, bytes),
-        None => fs::remove_file(target_path)
-            .map_err(|error| format!("Could not remove the new shortcuts file: {error}")),
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join(" "))
     }
 }
 
@@ -472,9 +682,8 @@ fn next_backup_id(created_at_ms: u64) -> String {
 
 fn create_backup(
     backup_root: &Path,
-    target_path: &Path,
-    original: Option<&[u8]>,
-    expected_new_fingerprint: &str,
+    shortcuts: &PendingWrite,
+    config: Option<&PendingWrite>,
 ) -> Result<ImportJournal, String> {
     let created_at_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -485,24 +694,9 @@ fn create_backup(
     fs::create_dir_all(&directory)
         .map_err(|error| format!("Could not create the backup directory: {error}"))?;
 
-    let backup_path = match original {
-        Some(bytes) => {
-            let path = directory.join("shortcuts.vdf");
-            let mut file = fs::File::create(&path)
-                .map_err(|error| format!("Could not create the shortcuts backup: {error}"))?;
-            file.write_all(bytes)
-                .map_err(|error| format!("Could not write the shortcuts backup: {error}"))?;
-            file.sync_all()
-                .map_err(|error| format!("Could not flush the shortcuts backup: {error}"))?;
-            if fingerprint(Some(&fs::read(&path).map_err(|error| {
-                format!("Could not verify the shortcuts backup: {error}")
-            })?))
-                != fingerprint(Some(bytes))
-            {
-                return Err("The shortcuts backup failed its integrity check.".to_owned());
-            }
-            Some(path.to_string_lossy().into_owned())
-        }
+    let backup_path = write_backup_file(&directory, shortcuts)?;
+    let config_backup_path = match config {
+        Some(config) => write_backup_file(&directory, config)?,
         None => None,
     };
 
@@ -510,14 +704,40 @@ fn create_backup(
         version: BACKUP_VERSION,
         id,
         created_at_ms,
-        target_path: target_path.to_string_lossy().into_owned(),
-        original_fingerprint: fingerprint(original),
-        expected_new_fingerprint: expected_new_fingerprint.to_owned(),
+        target_path: shortcuts.path.to_string_lossy().into_owned(),
+        original_fingerprint: fingerprint(shortcuts.original.as_deref()),
+        expected_new_fingerprint: shortcuts.new_fingerprint.clone(),
         backup_path,
+        config_target_path: config.map(|write| write.path.to_string_lossy().into_owned()),
+        config_original_fingerprint: config.map(|write| fingerprint(write.original.as_deref())),
+        config_expected_new_fingerprint: config.map(|write| write.new_fingerprint.clone()),
+        config_backup_path,
         status: ImportStatus::Prepared,
     };
     write_journal(&directory, &journal)?;
     Ok(journal)
+}
+
+fn write_backup_file(directory: &Path, write: &PendingWrite) -> Result<Option<String>, String> {
+    let Some(bytes) = write.original.as_deref() else {
+        return Ok(None);
+    };
+    let path = directory.join(write.backup_name);
+    let mut file = fs::File::create(&path)
+        .map_err(|error| format!("Could not create the {} backup: {error}", write.label))?;
+    file.write_all(bytes)
+        .map_err(|error| format!("Could not write the {} backup: {error}", write.label))?;
+    file.sync_all()
+        .map_err(|error| format!("Could not flush the {} backup: {error}", write.label))?;
+    let stored = fs::read(&path)
+        .map_err(|error| format!("Could not verify the {} backup: {error}", write.label))?;
+    if fingerprint(Some(&stored)) != fingerprint(Some(bytes)) {
+        return Err(format!(
+            "The {} backup failed its integrity check.",
+            write.label
+        ));
+    }
+    Ok(Some(path.to_string_lossy().into_owned()))
 }
 
 #[cfg(test)]
@@ -527,9 +747,9 @@ mod tests {
     use crate::artwork::model::ArtworkCategory;
     use crate::steam::artwork_image::PreparedImage;
     use crate::steam::offline_artwork::PreparedChoice;
-    use crate::steam::offline_import::test_support::{FIXTURE, setup};
+    use crate::steam::offline_import::test_support::{CONFIG_FIXTURE, FIXTURE, setup};
     use crate::steam::offline_import::{
-        list_import_backups, plan_offline_import, restore_import_backup,
+        SkipReason, list_import_backups, plan_offline_import, restore_import_backup,
     };
     use std::sync::{Arc, Barrier};
     use tempfile::TempDir;
@@ -575,6 +795,145 @@ mod tests {
         )
         .expect("restore");
         assert_eq!(fs::read(&target).expect("restored"), FIXTURE);
+    }
+
+    #[test]
+    fn applies_a_compatibility_tool_and_restores_shortcuts_and_config() {
+        let (home, backups, selection, _games, mut draft) = setup();
+        draft.compatibility_tool = "proton_hotfix".to_owned();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        assert!(plan.warnings.is_empty(), "no offline compatibility warning");
+        assert_eq!(plan.compatibility.len(), 1);
+        let app_id = plan.shortcuts[0].app_id;
+        assert_eq!(plan.compatibility[0].app_id, app_id);
+        let config_path = config_path_for_target(home.path(), &selection).expect("config path");
+        assert_eq!(plan.config_path, config_path.to_string_lossy());
+        assert_ne!(plan.expected_config_fingerprint, ABSENT_FINGERPRINT);
+
+        let outcome =
+            apply_offline_import(home.path(), &selection, &plan, true, false, backups.path())
+                .expect("apply");
+        assert_eq!(outcome.compatibility.len(), 1);
+        let text = fs::read_to_string(&config_path).expect("config text");
+        assert_eq!(
+            read_compat_tool(&text, app_id).expect("read mapping"),
+            Some("proton_hotfix".to_owned())
+        );
+        assert_eq!(
+            read_compat_tool(&text, 0).expect("existing mapping"),
+            Some("proton_9".to_owned())
+        );
+        assert!(text.contains("\"DeckLinkFixtureUnknown\"\t\t\"preserve me\""));
+
+        let summary = restore_import_backup(
+            home.path(),
+            &selection,
+            backups.path(),
+            &outcome.backup_id.expect("backup id"),
+            true,
+            false,
+        )
+        .expect("restore");
+        assert_eq!(summary.status, ImportStatus::Restored);
+        assert!(summary.has_original);
+        assert!(summary.includes_config);
+        let target = shortcuts_path_for_target(home.path(), &selection).expect("target");
+        assert_eq!(fs::read(&target).expect("shortcuts"), FIXTURE);
+        assert_eq!(fs::read(&config_path).expect("config"), CONFIG_FIXTURE);
+    }
+
+    #[test]
+    fn changing_only_the_compatibility_tool_updates_an_existing_shortcut() {
+        let (home, backups, selection, _games, mut draft) = setup();
+        draft.compatibility_tool = "proton_hotfix".to_owned();
+        let first =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        apply_offline_import(home.path(), &selection, &first, true, false, backups.path())
+            .expect("first apply");
+        let app_id = first.shortcuts[0].app_id;
+        let config_path = config_path_for_target(home.path(), &selection).expect("config path");
+
+        let same =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("same plan");
+        assert!(same.updates.is_empty());
+        assert_eq!(same.skipped[0].reason, SkipReason::AlreadyInSteam);
+
+        draft.compatibility_tool = "proton_experimental".to_owned();
+        let changed =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("change plan");
+        assert_eq!(changed.updates.len(), 1);
+        assert_eq!(changed.compatibility.len(), 1);
+        assert_eq!(changed.compatibility[0].app_id, app_id);
+        apply_offline_import(
+            home.path(),
+            &selection,
+            &changed,
+            true,
+            false,
+            backups.path(),
+        )
+        .expect("change apply");
+        let text = fs::read_to_string(&config_path).expect("config text");
+        assert_eq!(
+            read_compat_tool(&text, app_id).expect("mapping"),
+            Some("proton_experimental".to_owned())
+        );
+        assert_eq!(
+            read_compat_tool(&text, 0).expect("existing mapping"),
+            Some("proton_9".to_owned())
+        );
+    }
+
+    #[test]
+    fn rejects_a_stale_config_plan() {
+        let (home, backups, selection, _games, mut draft) = setup();
+        draft.compatibility_tool = "proton_hotfix".to_owned();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        let config_path = config_path_for_target(home.path(), &selection).expect("config path");
+        let mut changed = fs::read(&config_path).expect("config");
+        changed.extend_from_slice(b"\n// changed\n");
+        fs::write(&config_path, changed).expect("external change");
+
+        let error =
+            apply_offline_import(home.path(), &selection, &plan, true, false, backups.path())
+                .expect_err("stale config plan");
+        assert!(
+            error.contains("config.vdf changed after the plan"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn rolls_back_shortcuts_when_the_config_write_fails() {
+        let (home, backups, selection, _games, mut draft) = setup();
+        draft.compatibility_tool = "proton_hotfix".to_owned();
+        let plan =
+            plan_offline_import(home.path(), &selection, std::slice::from_ref(&draft), false)
+                .expect("plan");
+        let config_path = config_path_for_target(home.path(), &selection).expect("config path");
+        let temporary = config_path
+            .parent()
+            .expect("config parent")
+            .join(format!(".config.vdf.{}.tmp", std::process::id()));
+        fs::create_dir(&temporary).expect("blocking temporary path");
+
+        let error =
+            apply_offline_import(home.path(), &selection, &plan, true, false, backups.path())
+                .expect_err("config write failure");
+        assert!(
+            error.contains("Offline import failed and the original files were restored"),
+            "unexpected error: {error}"
+        );
+        let target = shortcuts_path_for_target(home.path(), &selection).expect("target");
+        assert_eq!(fs::read(&target).expect("shortcuts"), FIXTURE);
+        assert_eq!(fs::read(&config_path).expect("config"), CONFIG_FIXTURE);
     }
 
     #[test]
@@ -685,12 +1044,28 @@ mod tests {
             original_fingerprint: fingerprint(Some(original)),
             expected_new_fingerprint: fingerprint(Some(written)),
             backup_path: None,
+            config_target_path: None,
+            config_original_fingerprint: None,
+            config_expected_new_fingerprint: None,
+            config_backup_path: None,
             status: ImportStatus::Prepared,
         };
         let directory = backup_root.join("imports").join(&journal.id);
         fs::create_dir_all(&directory).expect("journal directory");
         write_journal(&directory, &journal).expect("journal");
         journal
+    }
+
+    fn pending_write(path: &Path, original: Option<&[u8]>, written: &[u8]) -> PendingWrite {
+        PendingWrite {
+            path: path.to_path_buf(),
+            original: original.map(<[u8]>::to_vec),
+            bytes: written.to_vec(),
+            new_fingerprint: fingerprint(Some(written)),
+            label: "shortcuts file",
+            backup_name: "shortcuts.vdf",
+            kind: WriteKind::Shortcuts,
+        }
     }
 
     #[test]
@@ -702,13 +1077,12 @@ mod tests {
         let written = b"written".to_vec();
         fs::write(&target, &written).expect("written target");
         let journal = rollback_journal(backup_root.path(), &original, &written);
+        let write = pending_write(&target, Some(&original), &written);
 
         let message = fail_and_roll_back(
             backup_root.path(),
             &journal,
-            &target,
-            &journal.expected_new_fingerprint,
-            Some(&original),
+            &[&write],
             FailureKind::Write("disk full"),
         );
 
@@ -732,14 +1106,13 @@ mod tests {
         let unexpected = b"unexpected".to_vec();
         fs::write(&target, &unexpected).expect("changed target");
         let journal = rollback_journal(backup_root.path(), &original, &written);
+        let write = pending_write(&target, Some(&original), &written);
 
         let message = fail_and_roll_back(
             backup_root.path(),
             &journal,
-            &target,
-            &journal.expected_new_fingerprint,
-            Some(&original),
-            FailureKind::Verification,
+            &[&write],
+            FailureKind::Verification("shortcuts file"),
         );
 
         assert_eq!(fs::read(&target).expect("unchanged"), unexpected);
@@ -770,14 +1143,13 @@ mod tests {
         let written = b"written".to_vec();
         fs::write(&target, &written).expect("written target");
         let journal = rollback_journal(backup_root.path(), &original, &written);
+        let write = pending_write(&target, Some(&original), &written);
         block_replace_target(&target);
 
         let message = fail_and_roll_back(
             backup_root.path(),
             &journal,
-            &target,
-            &journal.expected_new_fingerprint,
-            Some(&original),
+            &[&write],
             FailureKind::Write("disk full"),
         );
 
@@ -808,12 +1180,11 @@ mod tests {
         fs::remove_file(&journal_path).expect("remove journal");
         fs::create_dir(&journal_path).expect("block journal path");
 
+        let write = pending_write(&target, Some(&original), &written);
         let message = fail_and_roll_back(
             backup_root.path(),
             &journal,
-            &target,
-            &journal.expected_new_fingerprint,
-            Some(&original),
+            &[&write],
             FailureKind::Write("disk full"),
         );
 

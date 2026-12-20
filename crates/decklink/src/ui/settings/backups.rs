@@ -111,7 +111,7 @@ pub(super) fn view(s: &AppState, t: &Theme, first: bool) -> El {
     section(
         t,
         "Import backups",
-        "Offline imports create a recovery copy before writing Steam shortcuts.",
+        "Offline imports create recovery copies before writing Steam shortcuts or compatibility mappings.",
         first,
         vec![content],
     )
@@ -159,9 +159,13 @@ fn backup_row(s: &AppState, t: &Theme, backup: &ImportBackupSummary, busy: bool)
             .items_end()
             .gap(4.0)
             .child(
-                text("Replace current shortcuts?")
-                    .font(type_::METADATA)
-                    .color(t.warning),
+                text(if backup.includes_config {
+                    "Replace current shortcuts and compatibility mappings?"
+                } else {
+                    "Replace current shortcuts?"
+                })
+                .font(type_::METADATA)
+                .color(t.warning),
             )
             .child(row().gap(8.0).flex_wrap().child(cancel).child(restore))
     } else {
@@ -197,20 +201,30 @@ fn backup_row(s: &AppState, t: &Theme, backup: &ImportBackupSummary, busy: bool)
                 .color(t.fg_faint)
                 .wrap_anywhere(),
         )
-        .child(
-            row().gap(6.0).center_y().child(status_dot(color)).child(
+        .child({
+            let mut status_line = row().gap(6.0).center_y().child(status_dot(color)).child(
                 text(status)
                     .key(format!("settings-backup-status-{}", backup.id))
                     .font(type_::METADATA)
                     .color(color),
-            ),
-        );
+            );
+            if backup.includes_config {
+                status_line = status_line.child(
+                    text("· includes config.vdf")
+                        .font(type_::METADATA)
+                        .color(t.fg_faint),
+                );
+            }
+            status_line
+        });
     if !backup.has_original {
         details = details.child(
-            text("No earlier file existed. Restoring removes the imported shortcuts file.")
-                .font(type_::METADATA)
-                .color(t.fg_faint)
-                .wrap_anywhere(),
+            text(
+                "No earlier shortcuts file existed. Restoring removes the imported shortcuts file.",
+            )
+            .font(type_::METADATA)
+            .color(t.fg_faint)
+            .wrap_anywhere(),
         );
     }
 

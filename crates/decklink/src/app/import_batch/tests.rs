@@ -369,6 +369,9 @@ fn offline_plan_marks_ready_updates_and_skip_reasons() {
             reason: SkipReason::NameConflict,
         }],
         warnings: vec!["Offline warning".to_owned()],
+        config_path: String::new(),
+        expected_config_fingerprint: String::new(),
+        compatibility: Vec::new(),
     });
     assert_eq!(state.batch.rows[0].state, BatchRowState::Ready);
     assert_eq!(state.batch.rows[1].state, BatchRowState::Update);
