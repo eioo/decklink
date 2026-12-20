@@ -4,7 +4,7 @@
 //! matching, selections, live Steam writes and local paths. The key is
 //! persisted through the system keyring when available, with a disclosed
 //! owner-only file fallback. It is cached in process memory, never returned to
-//! the webview and never attached to image requests.
+//! the UI and never attached to image requests.
 
 mod clients;
 mod credentials;
@@ -148,7 +148,7 @@ pub async fn list_artwork(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "Tauri injects four arguments; keep the existing flat IPC payload"
+    reason = "keep the existing flat service payload"
 )]
 pub async fn apply_official_artwork(
     app: AppHandle,

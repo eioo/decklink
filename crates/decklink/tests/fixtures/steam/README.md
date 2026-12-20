@@ -17,7 +17,7 @@ comments and formatting.
 
 ## `shortcuts.vdf`
 
-Binary KeyValues document used by the Rust read-only parser tests.
+Binary KeyValues document used by the Rust parser, target and offline transaction tests.
 
 Contents:
 

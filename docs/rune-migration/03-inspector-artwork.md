@@ -1,28 +1,32 @@
 # Phase 3 — inspector and artwork
 
-Scope: `GameInspector`, its disclosure sections, the artwork picker, Steam match
-chooser, saved-artwork dialog and the bulk official-artwork pass.
+Status: completed. Scope covered the inspector, its disclosure sections, the
+artwork picker, Steam match chooser, saved-artwork dialog and bulk
+official-artwork pass. The inspector uses the portrait cover hero and identity
+editor described in `DESIGN.md`.
+
 
 ## Inspector shell
 
-- [ ] Port `GameInspector` as a right-hand overlay drawer:
+- [x] Port `GameInspector` as a right-hand overlay drawer:
       - 328px surface ground, single left border, below the 56px header;
-      - fixed header, independently scrolling body, fixed footer;
-      - opens without changing shelf geometry or scroll position;
-      - below 1100px it is an overlay with the documented shadow;
-      - use `rune-kit::Dialog` or `.modal_tx` with `placement(right)` semantics,
-        `.on_escape`, focus trap and focus return to the originating card.
-- [ ] Port `InspectorHero`: 112px hero from saved hero/landscape/portrait art,
-      fallback cover-tone ground with controller motif.
-- [ ] Port title block: full title, editable `Display name`, current status line.
-- [ ] Port primary action rules:
+      - fixed header, independently scrolling body, optional footer;
+      - opens above the shelf with a 45% scrim without changing shelf geometry
+        or scroll position;
+      - uses `.modal_tx`, `.modal_scope("main-content")`, Escape close and focus
+        return to the originating card.
+- [x] Port the inspector hero as a 96×144 portrait cover with saved portrait
+      art or the deterministic fallback.
+- [x] Port title block: full title, status line, platform kind line and editable
+      `Display name` field below the hero.
+- [x] Port primary action rules:
       - `Import to Steam` for a new game;
       - `Update in Steam library` for an existing shortcut (save pending edits
         first, then open update review);
       - `Review in Steam` for a name conflict;
       - disabled `Executable unavailable`;
       - never write to Steam on click.
-- [ ] Port existing-shortcut row with shortcut name and App ID.
+- [x] Port existing-shortcut row with shortcut name and App ID.
 
 ## Editing and disclosures
 
@@ -44,23 +48,18 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 - [x] Port launch-settings fields: executable, working directory, launch options
       and compatibility. Paths use the system mono stack at 11px; display name
       uses UI type. 40px fields, 11px muted labels.
-- [x] Port detection disclosure:
-      role/engine, independent selection/launch/identity confidence as dot +
-      text, discovery reasons, evidence, App ID source, SGDB identity, PICS
-      validation, launch-option count and excluded helper/ignored paths.
-      `Open detection report` closes the inspector and opens the report at top.
-- [x] Port the discovery report section above the shelf, opened from
-      the toolbar shield or detection link: installation and target rows,
-      confidence dots, identity summary, evidence and debug JSON disclosure,
-      close focus return and Escape close.
-- [x] Port installation decisions in the report: title, local App ID, SGDB
-      identity, preferred/alternative/ignore targets, `Save decisions` and
-      `Validate with PICS`. The PICS request path is wired to the existing
-      identity service; network verification remains a hardware check.
+- [x] Port the `Detection details` disclosure: engine, role, kind, selection,
+      identity and launch confidence labels, product, PICS validation and
+      launch-option count, reasons, evidence, excluded auxiliary/ignored
+      targets, and the installation identity editor for local App ID, SGDB game
+      ID and SGDB name saved with `Save changes`. `Validate with PICS` checks the
+      drafted App ID and reports status; PICS arguments are never applied. The
+      earlier discovery report was removed in favour of this inspector editor.
 - [x] Port manual removal:
-      only manual selections; `Remove from DeckLink`, copy `Game files are not
-      deleted.`; inline `Confirm removal` / `Keep selection`; then call the
-      existing removal service.
+      only manual selections; `Remove from DeckLink` disclosure with copy
+      `Removes this manual selection from DeckLink. Game files are not
+      deleted.`; `Remove manual selection`, then inline `Confirm removal` /
+      `Keep selection`; calls the existing removal service.
 - [x] Port the existing-shortcut row:
       `Existing shortcut: <name> · App ID <id>` from the snapshot's
       `shortcut_matches`.
@@ -68,7 +67,9 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
       `Import to Steam`, `Review in Steam` or `Update in Steam library`;
       unavailable and dirty states; an `InSteam` dirty draft saves first and then
       opens the import review.
-- [ ] Port footer: `Close` and `Save changes`, only while edits are pending.
+- [x] Port footer: `Discard edits` / `Cancel` and `Save changes` while edits,
+      save errors or discard confirmation are active, plus the dirty-close
+      `Keep editing` / `Discard and close` prompt.
 
 ## Artwork panel
 
@@ -86,18 +87,19 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
       - proportioned secondary row (portrait, wide, logo, icon);
       - portrait, logo and icon use their own aspect ratios;
       - images fit without cropping; unset slots are labelled;
-      - use `ImageCache` + `pixels_fit`; no browser `object-fit`;
+      - use Rune image cache + `pixels_fit`; no browser layout engine;
       - Escape closes and focus returns to `View saved artwork`.
 
 ## Artwork picker
 
 - [x] Port `ArtworkPicker` dialog:
-      - 672px maximum, raised ground, 8px radius, 1px border, dialog shadow;
+      - 672px maximum, surface ground, 8px radius, 1px border, dialog shadow;
       - fixed footer, scrolling body;
       - 40px search, confirmed-match row with accent tint and `Clear match`;
       - bounded result list of 40px rows; search never auto-selects a match.
-- [x] Port the five-category segmented control: 36px, selected category gets an
-      accent dot; `aria-pressed` equivalent via `.role`/`.checked`/`.selected`.
+- [x] Port the five-category segmented control: 36px, selected category gets
+      raised ground and accent text, chosen categories get an accent dot;
+      state is exposed through Rune roles and checked/selected state.
 - [x] Port the gallery:
       - sunken thumbnail buttons, 1px border, category aspect ratio;
       - chosen image gets accent border and 24px accent check;
@@ -124,7 +126,8 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
       - confirming saves the match and retries official artwork once.
 - [x] Port the reduced-motion name-change highlight: a brief accent border
       overlay, suppressed when the system requests reduced motion.
-- [ ] Wire `steamClearMatch` where a user clears a confirmed match.
+- [x] Choosing another candidate replaces the confirmed Steam match; the
+      chooser does not expose a separate clear action.
 - [x] Port `applyOfficialArtwork` and `steamConfirmMatch` calls with their error
       copy.
 
@@ -147,14 +150,17 @@ chooser, saved-artwork dialog and the bulk official-artwork pass.
 
 - [x] All inspector fields edit, dirty tracking is correct, save and discard work.
 - [x] Compatibility values survive save/reopen; missing saved tools stay visible.
-- [x] Detection details and report link open the report at top; decisions save\n      through `update_installation` and PICS validation is wired to the\n      identity service.
+- [x] Detection details and the identity editor save through the installation
+      update service and PICS validation is wired to the identity service.
 - [x] Manual removal needs a second confirmation and never deletes game files.
 - [x] Official Steam artwork, saved-artwork gallery and deletion work through
       the real service paths.
-- [ ] SteamGridDB picker flow works with a real provider key.
+- [ ] SteamGridDB picker flow verified with a real provider key (mock service
+      tests pass; live provider key check remains pending).
 - [x] Match chooser traps focus, closes with Escape and restores focus to
       `Use official artwork`.
 - [x] Bulk pass keeps row order and results until the dialog closes; match recovery moves the game into the inspector.
-- [ ] Headless scenes cover: new game, existing shortcut, conflict, unavailable
-      executable, dirty draft, discard prompt, official match needed, picker with
-      each category, saved-artwork dialog, bulk running/partial/failed.
+- [x] Headless scenes cover inspector, inspector identity editor, name
+      feedback, shortcut, artwork panel, Steam match, saved artwork, artwork
+      picker and bulk artwork running/results. Additional state tests cover
+      dirty drafts, conflicts, unavailable executables and discard prompts.

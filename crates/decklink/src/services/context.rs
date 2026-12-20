@@ -34,9 +34,9 @@ pub const APP_ID: &str = "com.eioo.decklink";
 
 pub type ArtworkBatch = Vec<(String, Result<Vec<u8>, String>)>;
 
-/// Filesystem roots the old desktop shell asked its host for. Resolving them once keeps
-/// existing user data: Tauri used `<config>/<identifier>`, `<data>/<identifier>` and
-/// `<cache>/<identifier>` on Linux.
+/// Filesystem roots resolved once at startup. Resolving them here keeps existing
+/// user data: the previous desktop shell used `<config>/<identifier>`,
+/// `<data>/<identifier>` and `<cache>/<identifier>` on Linux.
 #[derive(Clone, Debug)]
 pub struct AppPaths {
     pub config: PathBuf,

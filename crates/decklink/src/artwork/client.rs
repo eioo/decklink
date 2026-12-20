@@ -1,7 +1,7 @@
 //! Narrow HTTPS client for the SteamGridDB v2 API.
 //!
 //! Only the API host is contacted with the bearer token. Image URLs returned by
-//! the API are validated before they reach the webview, and no token is ever
+//! the API are validated before they reach the UI, and no token is ever
 //! attached to an image request.
 
 use std::collections::HashSet;

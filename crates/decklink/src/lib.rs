@@ -25,7 +25,7 @@ fn scene_library(s: &mut AppState) {
     s.scan_notice = None;
 }
 
-/// The library with the recommended Celeste target open in the drawer.
+/// The library with the recommended Aster target open in the drawer.
 fn scene_inspector(s: &mut AppState) {
     scene_library(s);
     let candidate_id = s
@@ -34,12 +34,12 @@ fn scene_inspector(s: &mut AppState) {
         .expect("sample library")
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .find(|candidate| candidate.title == "Aster" && candidate.recommended)
         .map(|candidate| candidate.id.clone())
         .expect("inspector scene candidate");
     s.open_inspector(&candidate_id);
     s.inspector.tools.replace(app::sample_compatibility_tools());
-    let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+    let artwork = app::sample_candidate_artwork(&candidate_id, "Aster");
     s.artwork_ui
         .selections
         .value_mut()
@@ -267,10 +267,10 @@ pub fn run() {
                     .as_mut()
                     .and_then(|library| library.installations.first_mut())
                 {
-                    installation.identity.app_id = Some(504_230);
+                    installation.identity.app_id = Some(2_900_000_101);
                     installation.identity.app_id_source = Some("Steam catalog".to_owned());
                     installation.identity.sgdb_game_id = Some(12_345);
-                    installation.identity.sgdb_name = Some("Celeste".to_owned());
+                    installation.identity.sgdb_name = Some("Aster".to_owned());
                 }
                 let candidate_id = s
                     .inspector
@@ -292,7 +292,7 @@ pub fn run() {
                 let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .find(|candidate| candidate.title == "Aster" && candidate.recommended)
                     .map(|candidate| candidate.id.clone())
                     .expect("name feedback scene candidate");
                 s.library = Some(library);
@@ -306,7 +306,7 @@ pub fn run() {
                 s.inspector.tools.replace(app::sample_compatibility_tools());
                 s.inspector.name_feedback_until = Some(999.0);
                 s.inspector.name_feedback_id = 1;
-                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Aster");
                 s.artwork_ui
                     .selections
                     .value_mut()
@@ -321,7 +321,7 @@ pub fn run() {
                 let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Hollow Knight")
+                    .find(|candidate| candidate.title == "Velvet Comet")
                     .map(|candidate| candidate.id.clone())
                     .expect("shortcut scene candidate");
                 s.library = Some(library);
@@ -455,7 +455,7 @@ pub fn run() {
                 let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .find(|candidate| candidate.title == "Aster" && candidate.recommended)
                     .map(|candidate| candidate.id.clone())
                     .expect("match scene candidate");
                 s.library = Some(library);
@@ -467,7 +467,7 @@ pub fn run() {
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
                 s.artwork_ui.match_dialog = Some(app::artwork_ui::SteamMatchDialog {
-                    query: rune::TextEdit::new("Celeste"),
+                    query: rune::TextEdit::new("Aster"),
                     candidates: app::sample_steam_matches(),
                     update_name: true,
                     error: None,
@@ -481,7 +481,7 @@ pub fn run() {
                 let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .find(|candidate| candidate.title == "Aster" && candidate.recommended)
                     .map(|candidate| candidate.id.clone())
                     .expect("saved artwork scene candidate");
                 s.library = Some(library);
@@ -492,7 +492,7 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
-                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Aster");
                 let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
                 let image =
                     cache.load(&include_bytes!("../../../assets/symbols/orbit-original.svg")[..]);
@@ -516,7 +516,7 @@ pub fn run() {
                 let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .find(|candidate| candidate.title == "Aster" && candidate.recommended)
                     .map(|candidate| candidate.id.clone())
                     .expect("import scene candidate");
                 s.library = Some(library);
@@ -528,7 +528,7 @@ pub fn run() {
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
                 s.inspector.tools.replace(app::sample_compatibility_tools());
-                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Aster");
                 s.artwork_ui
                     .selections
                     .value_mut()
@@ -544,7 +544,7 @@ pub fn run() {
                 let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .find(|candidate| candidate.title == "Aster" && candidate.recommended)
                     .map(|candidate| candidate.id.clone())
                     .expect("import close scene candidate");
                 s.library = Some(library);
@@ -556,7 +556,7 @@ pub fn run() {
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
                 s.inspector.tools.replace(app::sample_compatibility_tools());
-                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Aster");
                 s.artwork_ui
                     .selections
                     .value_mut()
@@ -690,7 +690,7 @@ pub fn run() {
                 let candidate_id = library
                     .candidates
                     .iter()
-                    .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+                    .find(|candidate| candidate.title == "Aster" && candidate.recommended)
                     .map(|candidate| candidate.id.clone())
                     .expect("artwork picker scene candidate");
                 s.library = Some(library);
@@ -702,13 +702,13 @@ pub fn run() {
                 s.selected.clear();
                 s.open_inspector(&candidate_id);
                 s.inspector.tools.replace(app::sample_compatibility_tools());
-                let artwork = app::sample_candidate_artwork(&candidate_id, "Celeste");
+                let artwork = app::sample_candidate_artwork(&candidate_id, "Aster");
                 s.artwork_ui
                     .selections
                     .value_mut()
                     .expect("scene selections")
                     .insert(candidate_id.clone(), artwork);
-                s.artwork_ui.picker = Some(app::sample_artwork_picker(&candidate_id, "Celeste"));
+                s.artwork_ui.picker = Some(app::sample_artwork_picker(&candidate_id, "Aster"));
                 s.scan = None;
                 s.scan_notice = None;
             }),
@@ -773,7 +773,11 @@ pub fn run() {
             s.handle_escape(tx)
         });
     let handle = app.handle();
-    crate::services::gamepad::spawn(handle.clone());
+    // Headless snapshots and tests must not pick up a controller attached to
+    // the build machine; gamepad scenes set their state explicitly.
+    if !rune::is_headless() {
+        crate::services::gamepad::spawn(handle.clone());
+    }
     app.on_ready(move |_| {
         let handle = handle.clone();
         handle.update(|state, _| state.begin_startup());

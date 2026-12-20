@@ -27,10 +27,10 @@ fn capabilities(add: bool, update: bool) -> SteamCapabilities {
 fn shortcut() -> LiveShortcut {
     LiveShortcut {
         app_id: 42,
-        app_name: "Celeste".to_owned(),
-        executable: "/games/celeste/celeste.exe".to_owned(),
-        stored_executable: "\"/games/celeste/celeste.exe\"".to_owned(),
-        start_dir: "/games/celeste".to_owned(),
+        app_name: "Aster".to_owned(),
+        executable: "/games/aster/aster.exe".to_owned(),
+        stored_executable: "\"/games/aster/aster.exe\"".to_owned(),
+        start_dir: "/games/aster".to_owned(),
         launch_options: String::new(),
         shortcut_path: "/steam/shortcuts.vdf".to_owned(),
     }
@@ -44,26 +44,26 @@ fn offline_plan(update: bool) -> OfflineImportPlan {
             Vec::new()
         } else {
             vec![PlannedShortcut {
-                name: "Celeste".to_owned(),
-                executable: "/games/celeste/celeste.exe".to_owned(),
-                start_dir: "/games/celeste".to_owned(),
+                name: "Aster".to_owned(),
+                executable: "/games/aster/aster.exe".to_owned(),
+                start_dir: "/games/aster".to_owned(),
                 launch_options: String::new(),
-                stored_executable: "\"/games/celeste/celeste.exe\"".to_owned(),
+                stored_executable: "\"/games/aster/aster.exe\"".to_owned(),
                 app_id: 100,
-                candidate_id: "celeste".to_owned(),
+                candidate_id: "aster".to_owned(),
             }]
         },
         updates: if update {
             vec![PlannedShortcutUpdate {
                 order: "0".to_owned(),
                 app_id: 100,
-                expected_name: "Celeste".to_owned(),
-                name: "Celeste".to_owned(),
-                executable: "/games/celeste/celeste.exe".to_owned(),
-                start_dir: "/games/celeste".to_owned(),
+                expected_name: "Aster".to_owned(),
+                name: "Aster".to_owned(),
+                executable: "/games/aster/aster.exe".to_owned(),
+                start_dir: "/games/aster".to_owned(),
                 launch_options: String::new(),
-                stored_executable: "\"/games/celeste/celeste.exe\"".to_owned(),
-                candidate_id: "celeste".to_owned(),
+                stored_executable: "\"/games/aster/aster.exe\"".to_owned(),
+                candidate_id: "aster".to_owned(),
             }]
         } else {
             Vec::new()
@@ -151,7 +151,7 @@ fn verified_import_marks_the_candidate_in_steam() {
     let candidate_id = library
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste")
+        .find(|candidate| candidate.title == "Aster")
         .unwrap()
         .id
         .clone();
@@ -227,7 +227,7 @@ fn update_review_uses_update_wording() {
     let candidate_id = library
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste")
+        .find(|candidate| candidate.title == "Aster")
         .unwrap()
         .id
         .clone();
@@ -293,7 +293,7 @@ fn close_steam_action_starts_without_an_inline_confirmation() {
     let candidate_id = library
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste")
+        .find(|candidate| candidate.title == "Aster")
         .unwrap()
         .id
         .clone();

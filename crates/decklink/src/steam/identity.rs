@@ -1,7 +1,7 @@
 //! One duplicate-identity policy for executables and display titles.
 //!
-//! Discovery matching, offline planning, live duplicate checks and the webview
-//! preview all compare the same way:
+//! Discovery matching, offline planning, live duplicate checks and UI previews
+//! all compare the same way:
 //!
 //! - surrounding whitespace is ignored;
 //! - one matching pair of surrounding double quotes is removed from paths;
@@ -9,7 +9,7 @@
 //! - comparison keys are Unicode lower-cased.
 //!
 //! No filesystem canonicalisation happens here. A key is a pure text fold, so
-//! the same input produces the same key on every platform and in the webview.
+//! the same input produces the same key on every platform.
 
 /// Removes one matching pair of surrounding double quotes.
 ///

@@ -125,7 +125,7 @@ fn library_scene_renders_groups_and_selection_footer() {
         },
     );
     runtime.frame(0.0);
-    assert!(runtime.find("/home/player/Library/celeste").is_some());
+    assert!(runtime.find("/home/player/Library/aster").is_some());
     assert!(runtime.find("selection-footer").is_some());
     let footer = runtime
         .elements()

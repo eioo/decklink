@@ -57,7 +57,7 @@ fn saved_artwork_and_match_dialog_return_focus() {
 
     runtime.update(|s: &mut AppState, _| {
         s.artwork_ui.match_dialog = Some(crate::app::artwork_ui::SteamMatchDialog {
-            query: TextEdit::new("Celeste"),
+            query: TextEdit::new("Aster"),
             candidates: sample_steam_matches(),
             update_name: true,
             error: None,

@@ -13,7 +13,7 @@ fn inspector_shows_existing_shortcuts_and_manual_removal() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Hollow Knight")
+        .find(|candidate| candidate.title == "Velvet Comet")
         .unwrap()
         .id
         .clone();
@@ -38,7 +38,7 @@ fn inspector_shows_existing_shortcuts_and_manual_removal() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Chants of Sennaar")
+        .find(|candidate| candidate.title == "Cinder Atlas")
         .unwrap()
         .id
         .clone();
@@ -72,7 +72,7 @@ fn inspector_primary_action_reports_missing_context() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .find(|candidate| candidate.title == "Aster" && candidate.recommended)
         .unwrap()
         .id
         .clone();
@@ -135,22 +135,22 @@ fn list_and_inspector_show_the_executable_kind_instead_of_repeating_the_title() 
 #[test]
 fn a_renamed_new_game_can_be_saved_and_imported_in_one_action() {
     let mut state = sample_state();
-    let celeste = state
+    let aster = state
         .library
         .as_ref()
         .unwrap()
         .candidates
         .iter()
         .find(|candidate| {
-            candidate.title == "Celeste"
+            candidate.title == "Aster"
                 && candidate.recommended
                 && candidate.status == crate::discovery::candidate::CandidateStatus::Discovered
         })
         .unwrap()
         .id
         .clone();
-    state.open_inspector(&celeste);
-    state.inspector.draft.title = TextEdit::new("Celeste Prime");
+    state.open_inspector(&aster);
+    state.inspector.draft.title = TextEdit::new("Aster Prime");
 
     let mut runtime = Runtime::new(
         state,
@@ -174,18 +174,18 @@ fn a_renamed_new_game_can_be_saved_and_imported_in_one_action() {
 #[test]
 fn inspector_footer_stacks_copy_above_its_actions() {
     let mut state = sample_state();
-    let celeste = state
+    let aster = state
         .library
         .as_ref()
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .find(|candidate| candidate.title == "Aster" && candidate.recommended)
         .unwrap()
         .id
         .clone();
-    state.open_inspector(&celeste);
-    state.inspector.draft.title = TextEdit::new("Celeste Prime");
+    state.open_inspector(&aster);
+    state.inspector.draft.title = TextEdit::new("Aster Prime");
 
     let mut runtime = Runtime::new(
         state,
@@ -227,7 +227,7 @@ fn inspector_opens_on_a_group_target_and_renders_details() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste")
+        .find(|candidate| candidate.title == "Aster")
         .unwrap()
         .id
         .clone();
@@ -261,7 +261,7 @@ fn compatibility_menu_opens_and_picks_a_tool_in_window() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .find(|candidate| candidate.title == "Aster" && candidate.recommended)
         .unwrap()
         .id
         .clone();
@@ -318,7 +318,7 @@ fn inspector_exposes_launch_target_settings_and_discard_prompt() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .find(|candidate| candidate.title == "Aster" && candidate.recommended)
         .unwrap()
         .id
         .clone();
@@ -377,7 +377,7 @@ fn inspector_scrim_closes_a_clean_drawer() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .find(|candidate| candidate.title == "Aster" && candidate.recommended)
         .unwrap()
         .id
         .clone();
@@ -408,13 +408,13 @@ fn inspector_title_edits_are_dirty_until_cancelled() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste")
+        .find(|candidate| candidate.title == "Aster")
         .unwrap()
         .id
         .clone();
     state.open_inspector(&id);
     assert!(!state.inspector_dirty());
-    state.inspector.draft.title = TextEdit::new("Celeste Prime");
+    state.inspector.draft.title = TextEdit::new("Aster Prime");
     assert!(state.inspector_dirty());
     state.cancel_inspector_edit();
     assert!(!state.inspector_dirty());
@@ -473,17 +473,17 @@ fn inspector_shows_needs_sync_only_for_changed_shortcut() {
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Hollow Knight")
+        .find(|candidate| candidate.title == "Velvet Comet")
         .unwrap()
         .id
         .clone();
-    let dredge = state
+    let copper_armada = state
         .library
         .as_ref()
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Dredge")
+        .find(|candidate| candidate.title == "Copper Armada")
         .unwrap()
         .id
         .clone();
@@ -527,12 +527,12 @@ fn inspector_shows_needs_sync_only_for_changed_shortcut() {
     runtime.update(|s: &mut AppState, _| {
         if let Some(library) = s.library.as_mut() {
             for matched in &mut library.shortcut_matches {
-                if matched.candidate_id.contains("/dredge/") {
+                if matched.candidate_id.contains("/copper-armada/") {
                     matched.needs_sync = true;
                 }
             }
         }
-        s.open_inspector(&dredge);
+        s.open_inspector(&copper_armada);
     });
     runtime.frame(1.0);
     let changed = inspector_texts(&runtime);
@@ -545,9 +545,9 @@ fn inspector_identity_draft_is_dirty_until_cancelled() {
     let mut state = TestApp::with_inspector();
     assert!(!state.inspector_dirty());
     assert!(!state.inspector_identity_dirty());
-    state.inspector.draft.app_id = TextEdit::new("504230");
+    state.inspector.draft.app_id = TextEdit::new("2900000101");
     state.inspector.draft.sgdb_id = TextEdit::new("12345");
-    state.inspector.draft.sgdb_name = TextEdit::new("Celeste");
+    state.inspector.draft.sgdb_name = TextEdit::new("Aster");
     assert!(state.inspector_dirty());
     assert!(state.inspector_identity_dirty());
 
@@ -563,7 +563,7 @@ fn inspector_identity_draft_is_dirty_until_cancelled() {
 fn inspector_identity_controls_render_in_advanced_detection() {
     let mut state = TestApp::with_inspector();
     state.inspector.detection_open = true;
-    state.inspector.draft.app_id = TextEdit::new("504230");
+    state.inspector.draft.app_id = TextEdit::new("2900000101");
     let mut runtime = Runtime::new(
         state,
         view,
@@ -617,7 +617,7 @@ fn inspector_identity_validation_and_save_report_errors() {
     assert!(!state.inspector.saving);
 
     state.inspector.error = None;
-    state.inspector.draft.app_id = TextEdit::new("504230");
+    state.inspector.draft.app_id = TextEdit::new("2900000101");
     state.inspector.draft.sgdb_id = TextEdit::new("0");
     state.save_inspector();
     assert!(
@@ -640,7 +640,7 @@ fn inspector_identity_validation_and_save_report_errors() {
     );
 
     state.inspector.error = None;
-    state.inspector.draft.app_id = TextEdit::new("504230");
+    state.inspector.draft.app_id = TextEdit::new("2900000101");
     state.validate_inspector_identity();
     assert!(
         state
@@ -656,9 +656,9 @@ fn inspector_identity_fields_fit_at_both_target_sizes() {
     for (width, height) in [(1280.0, 800.0), (960.0, 600.0)] {
         let mut state = TestApp::with_inspector();
         state.inspector.detection_open = true;
-        state.inspector.draft.app_id = TextEdit::new("504230");
+        state.inspector.draft.app_id = TextEdit::new("2900000101");
         state.inspector.draft.sgdb_id = TextEdit::new("12345");
-        state.inspector.draft.sgdb_name = TextEdit::new("Celeste");
+        state.inspector.draft.sgdb_name = TextEdit::new("Aster");
         let mut runtime = Runtime::new(
             state,
             view,

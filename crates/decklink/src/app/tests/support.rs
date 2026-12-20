@@ -53,7 +53,7 @@ impl TestApp {
         state
     }
 
-    /// The sample library with the recommended Celeste target inspected.
+    /// The sample library with the recommended Aster target inspected.
     pub(crate) fn with_inspector() -> AppState {
         let mut state = Self::library();
         let id = state
@@ -62,8 +62,8 @@ impl TestApp {
             .expect("sample library")
             .candidates
             .iter()
-            .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
-            .expect("sample Celeste")
+            .find(|candidate| candidate.title == "Aster" && candidate.recommended)
+            .expect("sample Aster")
             .id
             .clone();
         state.open_inspector(&id);
@@ -83,7 +83,7 @@ impl TestApp {
             .selections
             .value_mut()
             .expect("selections")
-            .insert(id.clone(), sample_candidate_artwork(&id, "Celeste"));
+            .insert(id.clone(), sample_candidate_artwork(&id, "Aster"));
         state
     }
 
@@ -95,7 +95,7 @@ impl TestApp {
             .candidate_id()
             .expect("inspected candidate")
             .to_owned();
-        state.artwork_ui.picker = Some(sample_artwork_picker(&id, "Celeste"));
+        state.artwork_ui.picker = Some(sample_artwork_picker(&id, "Aster"));
         state
     }
 

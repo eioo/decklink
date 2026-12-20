@@ -6,7 +6,7 @@ launching and compatibility. Launcher integrations, installers, automatic Proton
 setup and background synchronization are outside the current scope.
 
 DeckLink is one native Rust process built with Rune. There is no webview,
-JavaScript runtime or Tauri command boundary.
+JavaScript runtime or IPC bridge.
 
 ## Code map
 
@@ -22,8 +22,9 @@ JavaScript runtime or Tauri command boundary.
 ## Boundaries
 
 - Rune and Rust own presentation, workflow state, filesystem access, networking,
-  validation, credentials and Steam writes. UI code calls narrow service
-  methods, not shell, generic filesystem or debugger operations.
+  validation, credentials and Steam writes. UI code calls narrow typed service
+  methods directly; it never receives shell, generic filesystem or debugger
+  operations.
 - Treat UI data as untrusted. Rust resolves Steam paths from the selected
   installation and account, and revalidates input before writing. Steam account
   IDs stay strings.
@@ -49,9 +50,9 @@ field names rather than duplicating wire shapes here.
 - `app/overlays.rs` owns overlay precedence, Escape closing and the shared
   `can_open`/`can_close` gates. `app/menu.rs` owns the popup request and which
   feature menu is open.
-- `app/cover_store.rs`, `app/cover_cache.rs` (under `artwork/`) and
-  `app/group_index.rs` own cover demand/LRU state, the disposable disk cache and
-  grouping/status availability.
+- `app/cover_store.rs`, `artwork/cover_cache.rs` and `app/group_index.rs` own
+  cover demand/LRU state, the disposable disk cache and grouping/status
+  availability.
 - `app/app_view.rs` composes the shell and overlays; `app/scan.rs` owns scan
   polling and `app/selection.rs` owns selection mode. Inspector saves, menus and
   completion polling live in `app/inspector/actions.rs`.
@@ -59,7 +60,8 @@ field names rather than duplicating wire shapes here.
   roots, manual executables, artwork, catalog and backups. The top-level
   settings poll only delegates.
 - `ui/cover.rs`, `ui/game_status.rs` and `ui/library/item.rs` own cover fallback
-  policy, candidate status and the grid/list selection projection. Inspector
-  identity inputs use the shared controls in `ui/components.rs`.
+  policy, candidate status (including `Needs sync` beside `In Steam`) and the
+  grid/list selection projection. Inspector identity inputs use the shared
+  controls in `ui/components.rs`; there is no separate discovery report.
 - `services/artwork/` separates credential commands, client reuse, matching,
   saved selections, live Steam application and path resolution.

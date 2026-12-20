@@ -29,6 +29,7 @@ preferences:
 
 ```sh
 cargo run -p decklink -- --scene library
+cargo run -p decklink -- --scene library-gamepad
 cargo run -p decklink -- --scene skip-link
 cargo run -p decklink -- --scene catalog
 cargo run -p decklink -- --scene inspector-identity
@@ -43,6 +44,7 @@ cargo run -p decklink -- --scene library-scan-error
 cargo run -p decklink -- --scene catalog-error
 cargo run -p decklink -- --scene selection
 cargo run -p decklink -- --scene inspector
+cargo run -p decklink -- --scene inspector-gamepad
 cargo run -p decklink -- --scene name-feedback
 cargo run -p decklink -- --scene shortcut
 cargo run -p decklink -- --scene import
@@ -61,16 +63,16 @@ cargo run -p decklink -- --scene bulk-artwork
 cargo run -p decklink -- --scene bulk-artwork-running
 cargo run -p decklink -- --scene bulk-artwork-results
 cargo run -p decklink -- --scene settings
+cargo run -p decklink -- --scene settings-gamepad
 cargo run -p decklink -- --scene settings-backup-confirm
 ```
 
 Add `--prefer reduce-motion` to any snapshot run to exercise the reduced-motion
 commit path.
 
-Normal runs use the same locations as the previous Tauri build:
-`$XDG_CONFIG_HOME/com.eioo.decklink`, `$XDG_DATA_HOME/com.eioo.decklink` and
-`$XDG_CACHE_HOME/com.eioo.decklink`. To keep a check completely isolated,
-override all three home variables:
+Normal runs use `$XDG_CONFIG_HOME/com.eioo.decklink`,
+`$XDG_DATA_HOME/com.eioo.decklink` and `$XDG_CACHE_HOME/com.eioo.decklink`. To
+keep a check completely isolated, override all three home variables:
 
 ```sh
 XDG_CONFIG_HOME=/tmp/decklink-check/config \
@@ -79,12 +81,18 @@ XDG_CACHE_HOME=/tmp/decklink-check/cache \
 cargo run -p decklink
 ```
 
-Render a headless snapshot at either target size:
+Render a headless snapshot at either target size. Pass `--scale 1` so the
+output is 1280×800 or 960×600 logical pixels even when the desktop has a HiDPI
+scale factor (for example Wayland scale 2):
 
 ```sh
-cargo run -q -p decklink -- --scene library --size 1280x800 --snap /tmp/library-1280.png
-cargo run -q -p decklink -- --scene library --size 960x600 --snap /tmp/library-960.png
+cargo run -q -p decklink -- --scene library --size 1280x800 --scale 1 --snap /tmp/library-1280.png
+cargo run -q -p decklink -- --scene library --size 960x600 --scale 1 --snap /tmp/library-960.png
 ```
+
+Headless runs skip spawning the gamepad worker so an attached controller cannot
+change deterministic scenes. The `*-gamepad` scenes set the connected state
+explicitly.
 
 Follow the [repository instructions](../AGENTS.md). Use temp directories and
 sanitized fixtures for automated tests; never use real Steam userdata in the

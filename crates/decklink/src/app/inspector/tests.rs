@@ -10,9 +10,9 @@ fn state() -> AppState {
 fn draft_tracks_every_launch_setting_and_resets_them() {
     let mut state = state();
     assert!(!state.inspector_dirty());
-    state.inspector.draft.title = TextEdit::new("Celeste Prime");
-    state.inspector.draft.executable = TextEdit::new("/games/celeste/prime.exe");
-    state.inspector.draft.working_directory = TextEdit::new("/games/celeste/bin");
+    state.inspector.draft.title = TextEdit::new("Aster Prime");
+    state.inspector.draft.executable = TextEdit::new("/games/aster/prime.exe");
+    state.inspector.draft.working_directory = TextEdit::new("/games/aster/bin");
     state.inspector.draft.launch_options = TextEdit::new("-windowed");
     state.inspector.draft.compatibility_tool = "proton_9".to_owned();
     assert!(state.inspector_dirty());
@@ -36,19 +36,19 @@ fn display_name_uses_the_installation_title() {
         .iter_mut()
         .find(|installation| installation.id == group_id)
         .unwrap();
-    installation.title = "Celeste Prime".to_owned();
+    installation.title = "Aster Prime".to_owned();
 
     state.open_inspector(&id);
 
-    assert_eq!(state.inspector.draft.title.text, "Celeste Prime");
-    assert_eq!(state.inspected_group().unwrap().title, "Celeste Prime");
+    assert_eq!(state.inspector.draft.title.text, "Aster Prime");
+    assert_eq!(state.inspected_group().unwrap().title, "Aster Prime");
     assert!(!state.inspector_dirty());
 }
 
 #[test]
 fn dirty_close_asks_before_discarding() {
     let mut state = state();
-    state.inspector.draft.title = TextEdit::new("Celeste Prime");
+    state.inspector.draft.title = TextEdit::new("Aster Prime");
     state.request_close_inspector();
     assert!(state.inspector.is_open());
     assert!(state.inspector.confirm_discard);
@@ -82,7 +82,7 @@ fn installation_edit_keeps_identity_alternatives_and_ignored_targets() {
         .unwrap();
     installation.identity.app_id = Some(998_877);
     installation.identity.sgdb_game_id = Some(42);
-    installation.identity.sgdb_name = Some("Celeste".to_owned());
+    installation.identity.sgdb_name = Some("Aster".to_owned());
     installation.provisional = false;
 
     let alternative = group
@@ -100,7 +100,7 @@ fn installation_edit_keeps_identity_alternatives_and_ignored_targets() {
     assert!(edit.ignored_target_ids.is_empty());
     assert_eq!(edit.app_id, Some(998_877));
     assert_eq!(edit.sgdb_game_id, Some(42));
-    assert_eq!(edit.sgdb_name.as_deref(), Some("Celeste"));
+    assert_eq!(edit.sgdb_name.as_deref(), Some("Aster"));
     assert!(edit.confirmed);
 }
 
@@ -129,9 +129,9 @@ fn target_labels_include_the_executable_only_when_it_adds_information() {
     let candidate = library
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste")
+        .find(|candidate| candidate.title == "Aster")
         .unwrap();
-    assert_eq!(target_label(candidate), "Celeste — celeste.exe");
+    assert_eq!(target_label(candidate), "Aster — aster.exe");
 }
 
 #[test]

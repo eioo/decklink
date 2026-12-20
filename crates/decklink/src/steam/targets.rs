@@ -239,7 +239,7 @@ fn account_directory(installation: &Path, account_id: &str) -> Option<PathBuf> {
 
 /// Reads the selected account's `shortcuts.vdf` after re-checking that both
 /// identifiers still exist in the detected Steam layout. The path is never
-/// accepted directly from the webview.
+/// accepted directly from UI input.
 pub fn shortcuts_path_for_target(
     home: &Path,
     selection: &SteamTargetSelection,

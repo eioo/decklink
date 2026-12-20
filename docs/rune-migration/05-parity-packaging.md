@@ -1,99 +1,113 @@
 # Phase 5 — parity, tests, packaging and deletion
 
+Status: completed for automated parity, CI, packaging and legacy deletion.
+Steam Deck hardware verification of live/offline Steam writes, controller input
+and a clean AppImage remains pending.
+
 ## Test strategy
 
-The React tests are not ported one-for-one. Split them by what they prove.
+The legacy React tests were not ported one-for-one. They were split by what they
+prove.
 
 ### Pure Rust logic tests
 
-Port these TypeScript modules and their tests to Rust unit tests next to the
-implementation:
-
-- [ ] `libraryFilters`, `libraryGroups` (search, filters, sort, auxiliary).
-- [ ] `libraryViewPreferences` (tolerant parse, defaults, persistence).
-- [ ] `duplicates`, `draft`, `outcomes`, `batchSummary`.
-- [ ] `identity` / `executableKey` and identity-key fixture.
-- [ ] `libraryPresentation` (status label/tone/description, kind labels).
-- [ ] `coverFallback` (stable title hash, six tones).
-- [ ] `catalogFormat` (byte formatting, received/total text).
-- [ ] `artworkPickerState`, `artworkPresentation` (aspect, grid, fit, year).
-- [ ] `normalize` and wire-shape rules.
-- [ ] `errorMessage` equivalents.
-- [ ] Import review readiness and duplicate state derivation.
-- [ ] Artwork search cache/request fencing.
-- [ ] Any new `Layout` breakpoint helper.
+- [x] Library filtering, grouping, search and sorting, plus the cached group
+      index keyed by library revision, query, filter, sort and artwork state.
+- [x] Library view preferences (tolerant parse, defaults, persistence).
+- [x] Duplicates, installation identity editing, merge decisions, outcomes and
+      batch summaries.
+- [x] Identity / executable keys and discovery fixtures.
+- [x] Game status label/tone/description (`Needs sync` beside `In Steam`,
+      conflict, unavailable) and platform kind labels.
+- [x] Cover fallback tone hash and cover-store deduplication/eviction.
+- [x] Catalog formatting (byte formatting, phase labels, counts).
+- [x] Artwork picker state, category MIME filters, `.ico` dimensions and
+      year/presentation helpers.
+- [x] URL, query, name and asset normalization rules.
+- [x] Error-message equivalents and malformed-response handling.
+- [x] Import review readiness and duplicate-state derivation.
+- [x] Artwork search request fencing and client reuse.
+- [x] Discovery layout and responsive breakpoint helpers.
 
 ### Rune headless UI tests
 
-Use `Runtime::new(...)` / `App::headless_runtime` and the existing Rune testing
-surface. Prefer key-based queries.
-
-- [ ] `App` shell: header status labels, nav switching, mobile nav threshold.
-- [ ] Dialog/menu: focus trap, Escape, focus return, click outside.
-- [ ] Library browsing: load, scan, filter, sort, density, empty/error states.
-- [ ] Library editing: dirty form, discard prompt, save, compatibility, target.
-- [ ] Library import: review, duplicate states, progress, failure, retry.
-- [ ] Live scan: start/cancel/completed partial results.
-- [ ] Selection: selectable-only, hidden count, select shown, clear.
-- [ ] Artwork: picker categories, choice/save/clear, match chooser, saved dialog.
-- [ ] Bulk artwork: scope, row states, retry, nested picker return.
-- [ ] Settings: target confirmation, roots, catalog, credentials, backups.
-- [ ] Discovery report: layout, save, PICS validation, report link.
-- [ ] Accessibility: roles, names, checked/selected/expanded states, live
-      announcements.
-- [ ] Keyboard: Return on buttons, Escape, Tab order, focus return.
-- [ ] Reduced motion scenes.
+- [x] App shell: header, navigation switching, skip link and mobile nav threshold.
+- [x] Dialog/menu: modal trap, Escape, focus return and click-outside scrim.
+- [x] Library browsing: load, scan, search, filter, sort, density, empty,
+      no-result, error, loading and scanning states.
+- [x] Library editing: dirty draft, discard prompt, save, compatibility and
+      target updates.
+- [x] Library import: single and batch review, duplicate states, progress,
+      failure, `Check again`, close/reopen and close protection.
+- [x] Live scan: start/cancel/completed partial results.
+- [x] Selection: selectable-only, hidden count, select shown, clear and footer.
+- [x] Artwork: picker categories, choice/save/clear, match chooser, saved dialog
+      and name-change highlight.
+- [x] Bulk artwork: scope, row states, retry and nested picker return.
+- [x] Settings: target confirmation, roots, manual executable, catalog,
+      credentials and backup restore confirmation.
+- [x] Inspector identity editor: layout, save, PICS validation and draft edits.
+- [x] Accessibility: roles, names, checked/selected/expanded states, live
+      announcements and focus rings.
+- [x] Keyboard: Return on buttons, Escape, Tab order, directional focus and
+      focus return.
+- [x] Gamepad state and spatial-navigation tests, plus reduced-motion paths.
 
 ### Scenes and visual snapshots
 
-- [ ] Add named scenes for every dialog/state above and render:
-      - 1280×800;
-      - 960×600;
-      - reduced motion.
-- [ ] Keep snapshots as evidence, not pixel-perfect gates. Compare layout bounds
-      and key geometry: header 56px, rail 56px, card min widths, cover count,
-      inspector 328px, footer 64px, 40px controls.
-- [ ] Verify no offscreen/clipped controls at 960×600 and that the toolbar wraps.
-- [ ] Add a headless smoke test that runs with no display server.
+- [x] Named scenes for the library, inspector, artwork, import, settings and
+      backup states, including gamepad variants.
+- [x] Headless snapshots render at 1280×800 and 960×600 with `--scale 1` so
+      HiDPI desktops still produce logical-pixel output.
+- [x] Snapshots are evidence, not pixel-perfect gates. Layout checks cover the
+      56px header and rail, card widths, five/four cover counts, 328px inspector,
+      44px status rail, 64px selection footer and 40px controls.
+- [x] Verify no offscreen or clipped controls at 960×600 and that the toolbar
+      wraps.
+- [x] Headless runs work without a display server and skip spawning the gamepad
+      worker so an attached controller cannot alter deterministic scenes.
 
 ### Backend tests
 
-- [ ] Keep all existing Rust tests.
-- [ ] Update tests that referenced `AppHandle` to use `AppPaths` temp dirs.
-- [ ] Keep live/offline Steam write tests ignored and named. Never run write tests
-      without explicit approval and a disposable profile.
-- [ ] Add tests for the image service: URL validation, byte cap, LRU eviction,
-      coalescing, decode failure and stale result fencing.
+- [x] Keep all existing Rust tests.
+- [x] Tests use `AppPaths` temporary directories instead of Tauri `AppHandle`.
+- [x] Live/offline Steam write tests remain ignored and named. Never run write
+      tests without explicit approval and a disposable profile.
+- [x] Image service tests cover URL validation, byte caps, disk cache pruning
+      and stale-entry removal, request coalescing/eviction, decode failures and
+      stale-result fencing.
 
 ## CI
 
-- [ ] Replace the Bun frontend job with one Rust job on Ubuntu 24.04.
-- [ ] Install only what Rune needs: build-essential, pkg-config, libudev-dev,
-      libxkbcommon0, libwayland-client0, libxkbcommon-x11-0,
-      mesa-vulkan-drivers and the headers needed by the backend. Remove
-      WebKitGTK, libxdo and appindicator packages unless still required.
-- [ ] Run:
-      - `cargo fmt --all --check`
-      - `cargo clippy --workspace --all-targets -- -D warnings`
-      - `cargo test --workspace`
-      - `cargo check --workspace`
-- [ ] Cache Cargo registry/git and `target`.
-- [ ] Keep the catalog publish workflow; it does not use the app UI.
-- [ ] Add a headless snapshot job or run snapshots inside the test job.
+- [x] Replace the Bun frontend job with one Rust job on Ubuntu 24.04 in
+      `.github/workflows/ci.yml`.
+- [x] Install only what Rune and the backend need: build-essential, pkg-config,
+      libfontconfig1-dev, libudev-dev, libasound2-dev, libvulkan-dev,
+      libxkbcommon-dev, libwayland-dev and the X11/XCB development libraries.
+      WebKitGTK, libxdo and appindicator packages are not required.
+- [x] Run:
+      - `cargo fmt --all -- --check`
+      - `cargo clippy --locked --all-targets -- -D warnings`
+      - `cargo test --locked`
+      - `cargo build --locked`
+- [x] Cache Cargo registry/git and `target` with `Swatinem/rust-cache`.
+- [x] Keep the catalog publish workflow; it does not use the app UI.
+- [x] CI triggers on pull requests, `master`, `rune` and manual dispatch.
 
 ## Release and packaging
 
-- [ ] Replace `bun tauri build --bundles appimage` with a cargo release build.
-- [ ] Build `cargo build --release -p decklink`.
-- [ ] Assemble an AppImage:
-      - binary;
-      - `.desktop` entry with `com.eioo.decklink` app id and icon;
-      - 256/512px icon from the existing artwork;
-      - runtime libraries not guaranteed on SteamOS, via linuxdeploy or an
-        explicit AppDir recipe;
-      - `bundleMediaFramework: false` equivalent is irrelevant after removing
-        WebKit.
-- [ ] Verify the binary starts without a display for headless tests.
+- [x] Replace `bun tauri build --bundles appimage` with a cargo release build.
+- [x] Build `cargo build --locked --release -p decklink`.
+- [x] Assemble an explicit AppDir in `.github/workflows/release-appimage.yml`:
+      - `target/release/decklink` binary;
+      - `packaging/com.eioo.decklink.desktop` with the `com.eioo.decklink` app id;
+      - 256px transparent icon from `assets/app-icons/transparent/256.png` as
+        the hicolor icon, root icon and `.DirIcon`;
+      - `AppRun` symlink and an `APPIMAGE_EXTRACT_AND_RUN=1` appimagetool run;
+      - appimagetool downloaded to `~/.cache/decklink-appimagetool`, cached
+        between runs and retried on transient download failures.
+- [x] Keep the release tag/version source in the workspace manifest instead of
+      `tauri.conf.json`; manual dispatch can pass a tag.
 - [ ] Verify a clean AppImage on Steam Deck Desktop Mode:
       - Vulkan adapter present;
       - window transparency and 12px corners;
@@ -101,38 +115,41 @@ surface. Prefer key-based queries.
       - folder/executable pickers;
       - 1280×800 layout;
       - Steam live and offline import on a disposable profile.
-- [ ] Keep the release tag/version source in the workspace manifest instead of
-      `tauri.conf.json`.
+- [ ] Verify the binary starts without a display for headless tests on a clean
+      machine (local headless runs pass).
 
 ## Deletion checklist
 
-Only after parity is demonstrated:
-
-- [ ] Delete `src/` (React app, tests, assets copied to Rune assets).
-- [ ] Delete `package.json`, `bun.lock`, `node_modules/` references,
+- [x] Delete `src/` (React app, tests, assets copied to Rune assets).
+- [x] Delete `package.json`, `bun.lock`, `node_modules/` references,
       `vite.config.ts`, `index.html`, `tsconfig*.json`, `.oxlintrc.json`,
       `.oxfmtrc.json`, `dist/`.
-- [ ] Delete `tailwindcss` and `@tailwindcss/vite` from dependencies.
-- [ ] Delete `src-tauri/tauri.conf.json`, `capabilities/`, `gen/` and
+- [x] Delete `tailwindcss` and `@tailwindcss/vite` from dependencies.
+- [x] Delete `src-tauri/tauri.conf.json`, `capabilities/`, `gen/` and
       `build.rs`.
-- [ ] Remove `src-tauri` naming and docs references; update
+- [x] Remove `src-tauri` naming and docs references; update
       `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, `README.md`, `AGENTS.md`
       and `DESIGN.md` code paths.
-- [ ] Move the design token source of truth note in `DESIGN.md` from
+- [x] Move the design token source of truth note in `DESIGN.md` from
       `src/styles.css` to `crates/decklink/src/ui/theme.rs`.
-- [ ] Remove Bun from CI and release workflows.
-- [ ] Remove Tauri prerequisites from development docs.
-- [ ] Confirm no JS runtime, `node`, `bun` or webview dependency remains in the
+- [x] Remove Bun from CI and release workflows.
+- [x] Remove Tauri prerequisites from development docs.
+- [x] Confirm no JS runtime, `node`, `bun` or webview dependency remains in the
       dependency graph (`cargo tree`).
 
 ## Final acceptance
 
-- [ ] `cargo tree -p decklink | grep -E 'tauri|wry|webkit'` is empty.
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-      `cargo test --workspace` pass.
+- [x] `cargo tree -p decklink | grep -E 'tauri|wry|webkit'` is empty.
+- [x] `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D warnings`,
+      `cargo test --locked` and `cargo build --locked` pass.
 - [ ] The app opens, browses, edits, imports and restores on a clean profile.
+      Local scenes and automated tests pass; clean-profile Steam Deck verification
+      is pending.
 - [ ] Live Steam import and offline import still require confirmation.
-- [ ] Unknown shortcut fields and unrelated artwork are preserved.
-- [ ] 1280×800 and 960×600 layouts, keyboard, mouse, touch and reduced motion
-      checks are recorded.
-- [ ] Documentation distinguishes automated, mock and hardware verification.
+      Confirmation paths are implemented and state-tested; live hardware
+      verification is pending.
+- [x] Unknown shortcut fields and unrelated artwork are preserved by backend
+      tests and unchanged write paths.
+- [x] 1280×800 and 960×600 layouts, keyboard, mouse, touch and reduced-motion
+      checks are recorded in automated tests and headless scenes.
+- [x] Documentation distinguishes automated, mock and hardware verification.

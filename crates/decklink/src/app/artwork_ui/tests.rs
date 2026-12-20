@@ -42,7 +42,7 @@ fn artwork_panel_renders_saved_actions_and_opens_the_gallery() {
 fn match_dialog_toggles_rename_and_closes_without_closing_the_inspector() {
     let mut state = state_with_inspector();
     state.artwork_ui.match_dialog = Some(SteamMatchDialog {
-        query: TextEdit::new("Celeste"),
+        query: TextEdit::new("Aster"),
         candidates: sample_steam_matches(),
         update_name: true,
         error: None,
@@ -50,7 +50,7 @@ fn match_dialog_toggles_rename_and_closes_without_closing_the_inspector() {
     let mut runtime = runtime(state);
     runtime.frame(0.0);
     assert!(runtime.find("steam-match-dialog").is_some());
-    assert!(runtime.find("steam-match-504230").is_some());
+    assert!(runtime.find("steam-match-2900000101").is_some());
 
     runtime.click("steam-match-update-name");
     runtime.frame(1.0);

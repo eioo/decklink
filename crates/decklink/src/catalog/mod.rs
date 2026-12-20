@@ -2,7 +2,7 @@
 //!
 //! The catalog is published by `.github/workflows/publish-catalog.yml` to
 //! GitHub Pages. The app reads only the manifest and snapshot from that fixed
-//! origin; the webview never receives the full catalog.
+//! origin; the UI receives only resolved match metadata, never the full catalog.
 
 pub mod cache;
 pub mod download;

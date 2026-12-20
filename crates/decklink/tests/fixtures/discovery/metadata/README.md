@@ -13,6 +13,6 @@ lld-link /entry:main /subsystem:console /nodefaultlib \
   /out:versioned.exe versioned.obj versioned.res
 ```
 
-The test in `src/discovery/metadata.rs` reads bounded metadata from this file
+The test in `crates/decklink/src/discovery/metadata.rs` reads bounded metadata from this file
 and checks the product and description strings. It is not a game binary and is
 not used by the scanner outside the test.

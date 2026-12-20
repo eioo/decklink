@@ -26,22 +26,22 @@ pub fn sample_library() -> LibrarySnapshot {
     use crate::services::discovery::library::{LibrarySnapshot, LibraryTarget};
 
     const TITLES: [(&str, CandidateStatus, Engine); 12] = [
-        ("Hollow Knight", CandidateStatus::InSteam, Engine::Unity),
-        ("Celeste", CandidateStatus::Discovered, Engine::Native),
-        ("Hades", CandidateStatus::InSteam, Engine::Unity),
-        ("Outer Wilds", CandidateStatus::Discovered, Engine::Unreal),
-        ("Signalis", CandidateStatus::Conflict, Engine::Unity),
-        ("Tunic", CandidateStatus::Discovered, Engine::Unity),
-        ("Animal Well", CandidateStatus::Discovered, Engine::Native),
-        ("Dredge", CandidateStatus::InSteam, Engine::Unity),
-        ("Cocoon", CandidateStatus::Discovered, Engine::Unreal),
-        ("Inscryption", CandidateStatus::Unavailable, Engine::Unity),
-        ("Pentiment", CandidateStatus::Discovered, Engine::Unity),
+        ("Velvet Comet", CandidateStatus::InSteam, Engine::Unity),
+        ("Aster", CandidateStatus::Discovered, Engine::Native),
+        ("Lanternfall", CandidateStatus::InSteam, Engine::Unity),
         (
-            "Chants of Sennaar",
+            "Juniper Harbor",
             CandidateStatus::Discovered,
-            Engine::Unity,
+            Engine::Unreal,
         ),
+        ("Orbital Orchard", CandidateStatus::Conflict, Engine::Unity),
+        ("Signal Atelier", CandidateStatus::Discovered, Engine::Unity),
+        ("Moss.Circuit", CandidateStatus::Discovered, Engine::Native),
+        ("Copper Armada", CandidateStatus::InSteam, Engine::Unity),
+        ("Quartz Relay", CandidateStatus::Discovered, Engine::Unreal),
+        ("Ünïcode Quest", CandidateStatus::Unavailable, Engine::Unity),
+        ("Drift Lantern", CandidateStatus::Discovered, Engine::Unity),
+        ("Cinder Atlas", CandidateStatus::Discovered, Engine::Unity),
     ];
 
     let mut candidates: Vec<ScanCandidate> = TITLES
@@ -83,37 +83,37 @@ pub fn sample_library() -> LibrarySnapshot {
                 status,
                 launch_options: String::new(),
                 compatibility_tool: None,
-                manual: title == "Chants of Sennaar",
+                manual: title == "Cinder Atlas",
             }
         })
         .collect();
 
-    let celeste = candidates
+    let aster = candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste")
+        .find(|candidate| candidate.title == "Aster")
         .cloned()
-        .expect("sample Celeste target");
-    let mut alternate = celeste.clone();
-    alternate.id = format!("{}/celeste-gl.exe", celeste.installation_id);
+        .expect("sample Aster target");
+    let mut alternate = aster.clone();
+    alternate.id = format!("{}/aster-gl.exe", aster.installation_id);
     alternate.executable = alternate.id.clone();
-    alternate.relative_path = "celeste/celeste-gl.exe".to_owned();
-    alternate.title = "Celeste (OpenGL)".to_owned();
+    alternate.relative_path = "aster/aster-gl.exe".to_owned();
+    alternate.title = "Aster (OpenGL)".to_owned();
     alternate.recommended = false;
     alternate.selection_confidence = Confidence::Low;
     candidates.push(alternate.clone());
 
     let installations = vec![crate::discovery::model::Installation {
-        id: celeste.installation_id.clone(),
-        root_id: celeste.root_id.clone(),
-        root: celeste.installation_root.clone(),
-        title: "Celeste".to_owned(),
-        engine: celeste.engine,
-        root_confidence: celeste.root_confidence,
-        identity_confidence: celeste.identity_confidence,
+        id: aster.installation_id.clone(),
+        root_id: aster.root_id.clone(),
+        root: aster.installation_root.clone(),
+        title: "Aster".to_owned(),
+        engine: aster.engine,
+        root_confidence: aster.root_confidence,
+        identity_confidence: aster.identity_confidence,
         identity: Default::default(),
-        launch_confidence: celeste.launch_confidence,
-        recommended_target: Some(celeste.id.clone()),
-        targets: vec![celeste.id.clone(), alternate.id.clone()],
+        launch_confidence: aster.launch_confidence,
+        recommended_target: Some(aster.id.clone()),
+        targets: vec![aster.id.clone(), alternate.id.clone()],
         evidence: vec!["Sample installation with two launch targets".to_owned()],
         provisional: false,
     }];
@@ -130,23 +130,23 @@ pub fn sample_library() -> LibrarySnapshot {
         shortcuts: Vec::new(),
         shortcut_matches: vec![
             crate::discovery::duplicates::ShortcutMatch {
-                candidate_id: "/home/player/Games/hollow-knight/hollow-knight.exe".to_owned(),
+                candidate_id: "/home/player/Games/velvet-comet/velvet-comet.exe".to_owned(),
                 kind: crate::discovery::duplicates::ShortcutMatchKind::Executable,
-                app_id: 2_410_520,
-                app_name: "Hollow Knight".to_owned(),
-                executable: "/home/player/Games/hollow-knight/hollow-knight.exe".to_owned(),
-                start_dir: "/home/player/Games/hollow-knight".to_owned(),
+                app_id: 2_900_000_001,
+                app_name: "Velvet Comet".to_owned(),
+                executable: "/home/player/Games/velvet-comet/velvet-comet.exe".to_owned(),
+                start_dir: "/home/player/Games/velvet-comet".to_owned(),
                 launch_options: String::new(),
                 compatibility_tool: None,
                 needs_sync: false,
             },
             crate::discovery::duplicates::ShortcutMatch {
-                candidate_id: "/home/player/Library/dredge/dredge.exe".to_owned(),
+                candidate_id: "/home/player/Library/copper-armada/copper-armada.exe".to_owned(),
                 kind: crate::discovery::duplicates::ShortcutMatchKind::Executable,
-                app_id: 1_562_430,
-                app_name: "Dredge".to_owned(),
-                executable: "/home/player/Library/dredge/dredge.exe".to_owned(),
-                start_dir: "/home/player/Library/dredge".to_owned(),
+                app_id: 2_900_000_002,
+                app_name: "Copper Armada".to_owned(),
+                executable: "/home/player/Library/copper-armada/copper-armada.exe".to_owned(),
+                start_dir: "/home/player/Library/copper-armada".to_owned(),
                 launch_options: "--legacy".to_owned(),
                 compatibility_tool: None,
                 needs_sync: true,
@@ -298,20 +298,20 @@ pub fn sample_candidate_artwork(
 pub fn sample_steam_matches() -> Vec<crate::catalog::matcher::SteamCandidate> {
     vec![
         crate::catalog::matcher::SteamCandidate {
-            app_id: 504_230,
-            name: "Celeste".to_owned(),
+            app_id: 2_900_000_101,
+            name: "Aster".to_owned(),
             score: 1.0,
             reason: "Exact title match".to_owned(),
         },
         crate::catalog::matcher::SteamCandidate {
-            app_id: 2_794_960,
-            name: "Celeste Classic".to_owned(),
+            app_id: 2_900_000_102,
+            name: "Aster Classic".to_owned(),
             score: 0.74,
             reason: "Title starts with the query".to_owned(),
         },
         crate::catalog::matcher::SteamCandidate {
-            app_id: 813_530,
-            name: "Celeste Soundtrack".to_owned(),
+            app_id: 2_900_000_103,
+            name: "Aster Soundtrack".to_owned(),
             score: 0.51,
             reason: "Related title".to_owned(),
         },
@@ -324,21 +324,21 @@ pub fn sample_artwork_games() -> Vec<crate::artwork::model::ArtworkGame> {
     vec![
         ArtworkGame {
             id: 1234,
-            name: "Celeste".to_owned(),
+            name: "Aster".to_owned(),
             release_date: Some(1_517_000_000),
             types: vec!["steam".to_owned()],
             verified: true,
         },
         ArtworkGame {
             id: 5678,
-            name: "Celeste Classic".to_owned(),
+            name: "Aster Classic".to_owned(),
             release_date: Some(1_399_000_000),
             types: vec!["steam".to_owned()],
             verified: false,
         },
         ArtworkGame {
             id: 9012,
-            name: "Celeste Soundtrack".to_owned(),
+            name: "Aster Soundtrack".to_owned(),
             release_date: Some(1_517_000_000),
             types: vec!["steam".to_owned()],
             verified: false,
@@ -417,7 +417,7 @@ pub fn sample_artwork_picker(
     crate::app::artwork_ui::ArtworkPicker {
         candidate_id: candidate_id.to_owned(),
         title: title.to_owned(),
-        query: rune::TextEdit::new("Celeste"),
+        query: rune::TextEdit::new("Aster"),
         query_dirty: false,
         auto_search: false,
         search_due: None,
@@ -540,7 +540,7 @@ pub fn sample_batch_import() -> crate::app::import_batch::BatchImportState {
     if let Some(row) = batch.rows.get_mut(1) {
         row.state = BatchRowState::Update;
         row.duplicate = Some(LiveShortcut {
-            app_id: 2_921_060,
+            app_id: 2_900_000_003,
             app_name: row.candidate.title.clone(),
             executable: row.candidate.executable.clone(),
             stored_executable: format!("\"{}\"", row.candidate.executable),
@@ -644,7 +644,7 @@ pub fn sample_batch_import_results() -> crate::app::import_batch::BatchImportSta
         updated: 1,
         failed: 1,
         skipped: 1,
-        warnings: vec!["Outer Wilds: Steam did not confirm the portrait.".to_owned()],
+        warnings: vec!["Juniper Harbor: Steam did not confirm the portrait.".to_owned()],
     });
     batch
 }

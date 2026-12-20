@@ -1,4 +1,4 @@
-//! Tauri boundary for the closed-Steam import fallback.
+//! Service layer for the closed-Steam import fallback.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

@@ -1,6 +1,6 @@
 //! SteamGridDB credential cache, validation and key commands.
 //!
-//! The key is cached in process memory, never returned to the webview and never
+//! The key is cached in process memory, never returned to the UI and never
 //! attached to image requests. File and keyring I/O happen under
 //! `credentials_init`, never under the `credentials` cache lock.
 

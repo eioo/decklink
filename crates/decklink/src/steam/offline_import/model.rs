@@ -1,7 +1,7 @@
 //! Wire types, persisted types and shared constants for offline import.
 //!
-//! These shapes are serialized to the webview or to the recovery journal, so
-//! field names and serde attributes must stay stable.
+//! These shapes are serialized to the UI or to the recovery journal, so field
+//! names and serde attributes must stay stable.
 
 use std::fmt;
 
@@ -14,8 +14,8 @@ pub(super) const MAX_CONFIG_BYTES: u64 = 16_777_216;
 pub(super) const ABSENT_FINGERPRINT: &str = "absent";
 pub(super) const BACKUP_VERSION: u32 = 1;
 
-/// Why a planned shortcut was not written. Serialized as the snake_case
-/// strings the webview already consumes.
+/// Why a planned shortcut was not written. Serialized as stable snake_case
+/// strings consumed by the UI and recovery journal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SkipReason {

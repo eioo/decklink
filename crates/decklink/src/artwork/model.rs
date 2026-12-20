@@ -1,6 +1,6 @@
 //! SteamGridDB wire types and validation shared by commands and persistence.
 //!
-//! The webview never supplies a token or an arbitrary image URL. The backend
+//! The UI never supplies a token or an arbitrary image URL. The backend
 //! validates every URL again before it is returned or stored.
 
 use std::collections::HashSet;

@@ -2,7 +2,7 @@
 //!
 //! The system credential store is preferred. When it is unavailable, the key
 //! is kept in an owner-only file under the app config directory. The key is
-//! never logged, returned to the webview or written into the artwork-selection
+//! never logged, returned to the UI or written into the artwork-selection
 //! document.
 
 use std::fs;

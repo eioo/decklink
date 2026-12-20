@@ -2,7 +2,7 @@
 //!
 //! Only Steam Store search and store-browse hosts are contacted. Image URLs are
 //! built from a validated numeric App ID and asset paths returned by Steam; the
-//! webview never supplies an arbitrary URL or App ID.
+//! UI never supplies an arbitrary URL or App ID.
 
 use std::time::Duration;
 

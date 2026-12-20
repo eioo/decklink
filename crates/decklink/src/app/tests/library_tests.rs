@@ -45,39 +45,24 @@ fn conflict_filter_hides_and_resets_when_no_game_conflicts() {
 #[test]
 fn missing_artwork_filters_groups_and_recomputes_after_a_save() {
     let mut state = sample_state();
-    let celeste = state
+    let aster = state
         .library
         .as_ref()
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Celeste" && candidate.recommended)
+        .find(|candidate| candidate.title == "Aster" && candidate.recommended)
         .unwrap()
         .id
         .clone();
     state.toggle_missing_artwork();
-    assert!(
-        state
-            .groups()
-            .iter()
-            .any(|group| group.target.id == celeste)
-    );
+    assert!(state.groups().iter().any(|group| group.target.id == aster));
 
-    state.set_artwork_selected(vec![sample_candidate_artwork(&celeste, "Celeste")]);
-    assert!(
-        state
-            .groups()
-            .iter()
-            .all(|group| group.target.id != celeste)
-    );
+    state.set_artwork_selected(vec![sample_candidate_artwork(&aster, "Aster")]);
+    assert!(state.groups().iter().all(|group| group.target.id != aster));
 
     state.toggle_missing_artwork();
-    assert!(
-        state
-            .groups()
-            .iter()
-            .any(|group| group.target.id == celeste)
-    );
+    assert!(state.groups().iter().any(|group| group.target.id == aster));
 
     let mut runtime = Runtime::new(
         state,
@@ -98,20 +83,20 @@ fn missing_artwork_filters_groups_and_recomputes_after_a_save() {
 #[test]
 fn needs_sync_filter_shows_only_changed_imported_games_and_sits_after_missing_artwork() {
     let mut state = sample_state();
-    let dredge = state
+    let copper_armada = state
         .library
         .as_ref()
         .unwrap()
         .candidates
         .iter()
-        .find(|candidate| candidate.title == "Dredge")
+        .find(|candidate| candidate.title == "Copper Armada")
         .unwrap()
         .id
         .clone();
     state.toggle_needs_sync();
     let groups = state.groups();
     assert_eq!(groups.len(), 1);
-    assert_eq!(groups[0].target.id, dredge);
+    assert_eq!(groups[0].target.id, copper_armada);
 
     state.set_filter(LibraryFilter::New);
     assert!(state.groups().is_empty());
