@@ -39,6 +39,7 @@ pub fn view(
     let mut sections = col()
         .w_full()
         .gap(4.0)
+        .pb(16.0)
         .child(artwork::panel(s, t, &target.id));
     if !s.inspector_dirty()
         && let Some(notice) = &s.inspector.saved_notice

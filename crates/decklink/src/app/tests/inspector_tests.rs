@@ -749,3 +749,54 @@ fn inspector_disclosures_use_compact_spacing_with_expanded_padding() {
         "collapsed disclosures keep a 4px gap: {launch:?}, {detection:?}"
     );
 }
+
+#[test]
+fn inspector_scroll_bottom_keeps_space_after_the_last_disclosure() {
+    for (width, height) in [(1280.0, 800.0), (960.0, 600.0)] {
+        let mut runtime = Runtime::new(
+            TestApp::inspector_artwork(),
+            view,
+            (width, height),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        for el in runtime.elements() {
+            if el.key.as_deref().is_some_and(|k| {
+                k == "inspector-detection-section"
+                    || k == "inspector-body"
+                    || k == "inspector-bottom-space"
+            }) {
+                eprintln!("BEFORE {} {:?}", el.key.unwrap(), el.rect);
+            }
+        }
+        runtime.update(|_, tx| tx.scroll_to_instant("inspector-body", 0.0, 2000.0));
+        runtime.frame(1.0);
+        for el in runtime.elements() {
+            if el.key.as_deref().is_some_and(|k| {
+                k == "inspector-detection-section"
+                    || k == "inspector-body"
+                    || k == "inspector-bottom-space"
+            }) {
+                eprintln!("AFTER {} {:?}", el.key.unwrap(), el.rect);
+            }
+        }
+        let elements = runtime.elements();
+        let rect = |key: &str| {
+            elements
+                .iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key}"))
+                .rect
+        };
+        let body = rect("inspector-body");
+        let detection = rect("inspector-detection-section");
+        let bottom_gap = body[1] + body[3] - (detection[1] + detection[3]);
+        assert!(
+            (bottom_gap - 16.0).abs() < 0.01,
+            "last disclosure keeps 16px space at the scroll bottom at {width}x{height}: body {body:?}, detection {detection:?}"
+        );
+    }
+}

@@ -433,8 +433,9 @@ name is always editable. The footer stacks its notice above the action row so
 the copy never wraps into a narrow column. Artwork is the first disclosure and
 starts open;
 launch settings and detection details start closed. Disclosures sit in a
-compact 4px stack without dividers, and expanded content gets 20px bottom
-padding so it stays clear of the next section. The save footer appears only for
+compact 4px stack without dividers, expanded content gets 20px bottom padding
+so it stays clear of the next section, and the scroll content keeps 16px
+breathing room after the last disclosure. The save footer appears only for
 pending edits.
 
 The library grid uses `repeat(auto-fill, minmax(...))` with 16px column gaps and
