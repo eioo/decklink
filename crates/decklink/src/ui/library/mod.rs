@@ -5,7 +5,7 @@ use rune::{El, ScrollSpec, col, row, text};
 use self::card::{grid, grid_plain, list, list_plain};
 use crate::app::AppState;
 use crate::discovery::candidate::CandidateStatus;
-use crate::ui::components::{Variant, button, status_dot};
+use crate::ui::components::{Variant, button, button_with_label, status_dot};
 use crate::ui::theme::{Theme, type_};
 
 mod card;
@@ -108,8 +108,14 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
     }
     actions = actions.child(artwork);
 
+    let selected_count = s.selected_count();
+    let review_label = match selected_count {
+        0 => "Import all".to_owned(),
+        1 => "Import 1 game".to_owned(),
+        count => format!("Import {count} games"),
+    };
     let review_count = s.review_import_count();
-    let mut review = button("review-import", "Review import", Variant::Primary, t);
+    let mut review = button_with_label("review-import", review_label, Variant::Primary, t);
     if review_count == 0 || s.report.open || s.batch.open {
         review = review.disabled(true).opacity(0.6);
     } else {

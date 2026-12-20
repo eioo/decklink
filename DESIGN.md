@@ -605,7 +605,7 @@ borders, add inner frames or stack a border on a border to create emphasis.
   and Maximize/Restore.
 - **Steam connection:** a 8px status dot plus a short label on the right:
   `Steam connected` with `Live integration`, `Steam running` with `Offline only`,
-  `Steam not open`, `Steam unsupported`, `Checking Steam` or
+  `Steam is closed`, `Steam unsupported`, `Checking Steam` or
   `Steam status unavailable`. The dot is green whenever Steam is running. The dot
   and label share the semantic tone; warnings and the status message appear in
   the title. It reports real status and does not pretend writes are available.
@@ -648,7 +648,7 @@ secondary actions.
   compact size is 36px high with 12px text.
 - **Primary:** Orbit blue fill, accent-ink text, 16px horizontal padding. One per
   region: `Open Settings` in an empty state, `Import to Steam`, `Update in
-  Steam library`, `Review in Steam` or `Review import`.
+  Steam library`, `Review in Steam`, `Import all` or `Import N games`.
 - **Secondary:** transparent with a 1px hairline border and muted text; hover
   raises the surface. Used for `Select games`, the icon-only `Rescan`, `Select
   all shown`, `Deselect shown`, `Apply official artwork` and `Choose artwork`.
@@ -663,8 +663,8 @@ secondary actions.
   secondary, ghost and danger gain a surface or semantic tint.
 - **Focus:** the global 2px `focus` outline with a 2px offset.
 - **Disabled:** 60% opacity with faint text; a disabled primary also swaps its
-  fill to raised. `Review import` keeps a title explaining that a game must be
-  selected or saved artwork is still loading.
+  fill to raised. `Import all` / `Import N games` keeps a title explaining that
+  a game must be selected or saved artwork is still loading.
 - **Copy:** sentence case; no uppercase transforms.
 
 ### Search, Inputs and Selects
@@ -816,9 +816,9 @@ secondary actions.
 
 ### Selection Footer
 
-`Review import` and `Apply official artwork` stay in the Library header across
-filters and selection mode. Review uses selected games in selection mode and
-eligible shown games in browse mode. Artwork opens a scope confirmation with
+`Import all` (or `Import N games` while games are selected) and `Apply official
+artwork` stay in the Library header across filters and selection mode. Import
+uses selected games in selection mode and eligible shown games in browse mode. Artwork opens a scope confirmation with
 radio options and game counts: selected games (default if available), games
 with no artwork saved (default otherwise), and all games (may replace saved
 artwork). Global options ignore search and filters. No changes are made in Steam.
@@ -834,8 +834,8 @@ artwork). Global options ignore search and filters. No changes are made in Steam
 - **Hidden warning:** when selected games are filtered out, a warning icon and
   amber text state `N selected games are hidden by filters`, with a `Show all`
   action that resets search and filters without discarding selection.
-- **Header actions:** Review import opens the batch preview, never writes on
-  click, and is disabled in selection mode until a game is selected. Apply
+- **Header actions:** Import all / Import N games opens the batch preview, never
+  writes on click, and is disabled in selection mode until a game is selected. Apply
   official artwork opens the scope confirmation.
 
 ### Bulk Official Artwork Dialog

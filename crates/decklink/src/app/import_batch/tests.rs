@@ -184,10 +184,58 @@ fn header_review_import_opens_the_batch_dialog() {
     );
     runtime.frame(0.0);
     assert!(runtime.find("review-import").is_some());
+    assert_eq!(
+        runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some("review-import"))
+            .and_then(|element| element.label)
+            .as_deref(),
+        Some("Import all")
+    );
     runtime.click("review-import");
     runtime.frame(1.0);
     runtime.update(|s: &mut AppState, _| assert!(s.batch.open));
     assert!(runtime.find("batch-import-dialog").is_some());
+}
+
+#[test]
+fn header_import_button_counts_selected_games() {
+    let mut state = sample_state();
+    state.selection_mode = true;
+    let ids: Vec<String> = state.visible_selectable_ids().into_iter().take(2).collect();
+    assert!(
+        ids.len() >= 2,
+        "sample library has at least two selectable games"
+    );
+    state.toggle_selection(&ids[0]);
+
+    let mut runtime = rune::Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let label = |runtime: &rune::Runtime<AppState>| {
+        runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some("review-import"))
+            .and_then(|element| element.label)
+    };
+    assert_eq!(label(&runtime).as_deref(), Some("Import 1 game"));
+
+    runtime.update(|s: &mut AppState, _| s.toggle_selection(&ids[1]));
+    runtime.frame(1.0);
+    assert_eq!(label(&runtime).as_deref(), Some("Import 2 games"));
+
+    runtime.update(|s: &mut AppState, _| s.clear_selection());
+    runtime.frame(2.0);
+    assert_eq!(label(&runtime).as_deref(), Some("Import all"));
 }
 
 #[test]

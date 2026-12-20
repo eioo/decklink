@@ -47,7 +47,7 @@ On Steam Deck, switch to **Desktop Mode**. Download the Linux x86_64 AppImage fr
 1. In **Settings → Steam target**, confirm the account that should receive the shortcuts.
 2. In **Settings → Scan roots**, choose **Add folder** to scan a folder or **Add executable** to pick one game.
 3. Check each game's launch target and optionally choose artwork. Official Steam artwork needs no key; for SteamGridDB, add an [API key](https://www.steamgriddb.com/profile/preferences/api) under **Settings → Artwork**.
-4. Select your games and open **Review import**. Use **Review update** for existing shortcuts. If live Steam isn't available, exit it before applying, or let DeckLink close and reopen it after you confirm.
+4. Select your games and choose **Import N games**, or choose **Import all** to import every eligible game. Use **Review update** for existing shortcuts. If live Steam isn't available, exit it before applying, or let DeckLink close and reopen it after you confirm.
 
 ### Import without restarting Steam
 
@@ -56,7 +56,7 @@ Enable Steam's **CEF remote debugger** to add or update shortcuts and apply artw
 - **Steam Deck:** In Gaming Mode, enable **Developer Mode** under **Settings → System**. Then turn on **Settings → Developer → CEF Remote Debugging**. Restart Steam and open DeckLink in Desktop Mode.
 - **Desktop Linux:** Fully quit Steam, then launch it from a terminal with `steam -cef-enable-debugging`. Use the same flag whenever you start Steam for a live session.
 
-Sign in to the account you selected in DeckLink. Open **Review import** or **Review update** and look for **Live Steam** before confirming. If it doesn't appear, make sure Steam was fully restarted, or use the closed-Steam workflow. Decky Loader is not required.
+Sign in to the account you selected in DeckLink. Open **Import all** / **Import N games** or **Review update** and look for **Live Steam** before confirming. If it doesn't appear, make sure Steam was fully restarted, or use the closed-Steam workflow. Decky Loader is not required.
 
 > [!IMPORTANT]
 > CEF debugging gives local software access to Steam's UI session. Never expose the debugger to the network. To turn it off, disable the toggle or start Steam again without the flag.

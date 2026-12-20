@@ -25,7 +25,7 @@ fn steam_status(s: &AppState, t: &Theme) -> (rune::Color, &'static str, Option<&
             if status.steam_running {
                 "Steam running"
             } else {
-                "Steam not open"
+                "Steam is closed"
             },
             status.steam_running.then_some("Offline only"),
         ),

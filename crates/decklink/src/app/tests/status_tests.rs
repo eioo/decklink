@@ -200,7 +200,7 @@ fn header_steam_closed_shows_no_secondary_availability_label() {
         .into_iter()
         .filter_map(|element| element.text)
         .collect();
-    assert!(texts.iter().any(|text| text == "Steam not open"));
+    assert!(texts.iter().any(|text| text == "Steam is closed"));
     assert!(
         !texts.iter().any(|text| text == "Offline imports available"),
         "the header does not advertise offline imports"
