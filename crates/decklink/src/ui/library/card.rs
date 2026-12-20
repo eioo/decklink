@@ -90,6 +90,7 @@ pub fn list(t: &Theme, groups: Rc<Vec<LibraryGroup>>) -> El {
 fn card(s: &AppState, t: &Theme, group: &LibraryGroup, index: usize) -> El {
     let item = project(s, t, group);
     let target_id = item.target.id.clone();
+    let card_key = format!("game-{}", group.id);
     let mut art = cover(
         s,
         t,
@@ -122,16 +123,19 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup, index: usize) -> El {
                 } else {
                     t.line_subtle
                 },
-            ),
+            )
+            .focus_ring(3.0, -3.0, t.focus)
+            .focus_ring_radius(RADIUS_CARD),
     );
 
     let mount_id = target_id.clone();
     let mut card = col()
-        .key(format!("game-{}", group.id))
+        .key(card_key)
         .role(if item.active { "checkbox" } else { "group" })
         .label(group.title.clone())
         .focusable(item.active)
         .press_on_return()
+        .no_focus_ring()
         .w_full()
         .h_fit()
         .gap(8.0)
@@ -189,6 +193,8 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup, index: usize) -> El {
         .label(group.title.clone())
         .focusable(item.active)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
+        .focus_ring_radius(RADIUS)
         .w_full()
         .h(64.0)
         .px(8.0)

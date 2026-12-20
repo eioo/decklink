@@ -47,6 +47,7 @@ pub fn mobile(s: &AppState, t: &Theme) -> El {
                 .label(label)
                 .focusable(true)
                 .press_on_return()
+                .focus_ring(2.0, -2.0, t.focus)
                 .h(40.0)
                 .px(12.0)
                 .gap(8.0)

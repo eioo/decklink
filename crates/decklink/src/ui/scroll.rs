@@ -10,11 +10,11 @@ use rune::{Cursor, Drag, El, Live, Phase, ScrollPos, Tx, col, el};
 
 use crate::ui::theme::Theme;
 
-/// The thumb's width, the room it keeps from the gutter's edges, and the gutter between the
-/// viewport and the bar.
+/// The thumb's width and the room it keeps from the gutter's edges.
 const WIDTH: f32 = 10.0;
 const INSET: f32 = 2.0;
-const GUTTER: f32 = 14.0;
+/// The gutter reserved beside the viewport so content never sits under the bar.
+pub const GUTTER: f32 = 14.0;
 /// The shortest thumb, however long the content.
 const MIN_THUMB: f32 = 24.0;
 /// A track press pages this much of the viewport toward it.

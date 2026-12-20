@@ -48,6 +48,46 @@ fn library_shelf_shows_a_scroll_thumb_that_follows_the_scroll() {
 }
 
 #[test]
+fn library_grid_cards_stay_clear_of_the_scrollbar() {
+    for (width, height) in [(1280.0, 800.0), (960.0, 600.0)] {
+        let mut runtime = Runtime::new(
+            sample_state(),
+            view,
+            (width, height),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+
+        let content =
+            element_rect(&runtime, "library-shelf-scroll-content").expect("shelf scroll content");
+        let thumb =
+            element_rect(&runtime, "library-shelf-scroll-thumb").expect("shelf scroll thumb");
+        let content_right = content[0] + content[2];
+        let mut cards = 0;
+        for card in runtime.elements() {
+            if card.role != "button" || !card.path.contains("/library-grid/") {
+                continue;
+            }
+            cards += 1;
+            let right = card.rect[0] + card.rect[2];
+            assert!(
+                right <= content_right + 0.01,
+                "card {right} stays inside the scroll viewport {content_right} at {width}x{height}"
+            );
+            assert!(
+                right <= thumb[0] + 0.01,
+                "card {right} stays clear of the scrollbar {} at {width}x{height}",
+                thumb[0]
+            );
+        }
+        assert!(cards > 0, "library grid rendered cards at {width}x{height}");
+    }
+}
+
+#[test]
 fn dragging_the_shelf_scroll_thumb_scrolls_the_shelf() {
     let mut runtime = Runtime::new(
         sample_state(),

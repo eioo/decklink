@@ -82,6 +82,7 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
         COMPACT_CONTROL,
         if s.report.open { t.fg } else { t.fg_muted },
         t.raised,
+        t.focus,
     )
     .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.toggle_report(tx));
     if s.report.open {
@@ -99,6 +100,7 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
             .label(label)
             .focusable(true)
             .press_on_return()
+            .focus_ring(2.0, -2.0, t.focus)
             .size(COMPACT_CONTROL, COMPACT_CONTROL)
             .center()
             .radius(RADIUS)
@@ -124,6 +126,9 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
         .center_y()
         .flex_wrap()
         .justify_between()
+        // Keep Left/Right inside the toolbar so moving from Missing artwork lands
+        // on the aligned right-hand controls instead of a diagonal header or card.
+        .directional_focus()
         .child(left)
         .child(right)
 }
@@ -141,6 +146,7 @@ fn filter_choice(filter: LibraryFilter, active: bool, t: &Theme) -> El {
         .label(accessible)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .h(COMPACT_CONTROL)
         .px(10.0)
         .center()
@@ -175,6 +181,7 @@ fn compact_button(key: &'static str, label: &'static str, active: bool, t: &Them
         .label(label)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .h(COMPACT_CONTROL)
         .px(10.0)
         .center()

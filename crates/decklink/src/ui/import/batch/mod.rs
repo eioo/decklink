@@ -29,6 +29,7 @@ pub fn dialog(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .label("Close review")
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .size(CONTROL, CONTROL)
         .center()
         .radius(RADIUS)

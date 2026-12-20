@@ -6,6 +6,7 @@ See the [brand guidelines](brand/GUIDELINES.md) for logo selection, clear space 
 
 - `logos/`: horizontal and stacked lockups; dark-background, light-background, white and black variants, SVG and PNG.
 - `symbols/`: standalone Orbit Refined marks, including the unchanged original SVG.
+- `button-icons/`: Steam Deck controller button glyphs used by the controller hint band.
 - `app-icons/`: transparent and rounded-tile icons, PNG sizes 16–1024, plus ICO and ICNS.
 - `social/`: avatar, GitHub social preview, Open Graph card and banner, SVG and PNG.
 - `brand/`: usage guidance and design tokens.

@@ -67,6 +67,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>, t: &Theme, compact: bool) -> El
                 CONTROL,
                 t.fg_faint,
                 t.raised,
+                t.focus,
             )
             .on_press(|_: &mut AppState, tx: &mut Tx| tx.minimize()),
         );
@@ -78,6 +79,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>, t: &Theme, compact: bool) -> El
                 CONTROL,
                 t.fg_faint,
                 t.raised,
+                t.focus,
             )
             .on_press(|_: &mut AppState, tx: &mut Tx| tx.toggle_maximized()),
         );
@@ -90,6 +92,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>, t: &Theme, compact: bool) -> El
                 CONTROL,
                 t.fg_faint,
                 t.raised,
+                t.focus,
             )
             .on_press(|_: &mut AppState, tx: &mut Tx| tx.toggle_maximized()),
         );
@@ -101,6 +104,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>, t: &Theme, compact: bool) -> El
                 CONTROL,
                 t.fg_faint,
                 t.raised,
+                t.focus,
             )
             .on_press(|_: &mut AppState, tx: &mut Tx| tx.minimize()),
         );
@@ -113,6 +117,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>, t: &Theme, compact: bool) -> El
             CONTROL,
             t.fg_faint,
             t.danger.alpha(0.16),
+            t.focus,
         )
         .on_press(|_: &mut AppState, tx: &mut Tx| tx.close_window()),
     );

@@ -44,6 +44,7 @@ pub fn skip_link(s: &crate::app::AppState, t: &Theme) -> El {
         .clip_rounded(RADIUS)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .fill(if visible {
             t.accent
         } else {

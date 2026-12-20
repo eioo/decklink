@@ -143,7 +143,9 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
 fn shelf_width(width: f32, narrow: bool) -> f32 {
     let rail = if width < 768.0 { 0.0 } else { 56.0 };
     let padding = if narrow { 16.0 } else { 24.0 };
-    (width - rail - padding * 2.0).max(1.0)
+    // The shelf's scroll area reserves its bar gutter from the viewport, so the
+    // virtual grid must size its columns to that reduced width.
+    (width - rail - padding * 2.0 - crate::ui::scroll::GUTTER).max(1.0)
 }
 
 fn body(

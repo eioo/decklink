@@ -77,6 +77,7 @@ fn scope_option(
         .checked(active)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .w_full()
         .gap(10.0)
         .items_start()

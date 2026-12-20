@@ -166,11 +166,13 @@ impl Mapper {
                 self.update_stick_lock();
             }
             Axis::LeftStickY => {
-                self.stick_y = value;
+                // gilrs normalises vertical axes so +1 is up; the focus
+                // direction helpers use screen coordinates (+1 is down).
+                self.stick_y = -value;
                 self.update_stick_lock();
             }
             Axis::DPadX => self.dpad_axis_x = value,
-            Axis::DPadY => self.dpad_axis_y = value,
+            Axis::DPadY => self.dpad_axis_y = -value,
             _ => return,
         }
         self.refresh(now, out);
@@ -248,9 +250,11 @@ fn action_for_button(button: Button) -> Option<GamepadAction> {
         Button::South => Some(GamepadAction::Confirm),
         Button::East => Some(GamepadAction::Back),
         Button::West => Some(GamepadAction::Selection),
-        // L1/R1 are the bumpers (the analog L2/R2 are `LeftTrigger`/`RightTrigger`).
-        Button::LeftTrigger2 => Some(GamepadAction::FilterPrev),
-        Button::RightTrigger2 => Some(GamepadAction::FilterNext),
+        // In gilrs, `LeftTrigger`/`RightTrigger` are the physical L1/R1 shoulder
+        // buttons (`BTN_TL`/`BTN_RT`); `LeftTrigger2`/`RightTrigger2` are the
+        // analog L2/R2 triggers.
+        Button::LeftTrigger => Some(GamepadAction::FilterPrev),
+        Button::RightTrigger => Some(GamepadAction::FilterNext),
         Button::Start => Some(GamepadAction::FocusRail),
         _ => None,
     }
@@ -278,19 +282,19 @@ mod tests {
             Some(GamepadAction::Selection)
         );
         assert_eq!(
-            action_for_button(Button::LeftTrigger2),
+            action_for_button(Button::LeftTrigger),
             Some(GamepadAction::FilterPrev)
         );
         assert_eq!(
-            action_for_button(Button::RightTrigger2),
+            action_for_button(Button::RightTrigger),
             Some(GamepadAction::FilterNext)
         );
         assert_eq!(
             action_for_button(Button::Start),
             Some(GamepadAction::FocusRail)
         );
-        assert_eq!(action_for_button(Button::LeftTrigger), None);
-        assert_eq!(action_for_button(Button::RightTrigger), None);
+        assert_eq!(action_for_button(Button::LeftTrigger2), None);
+        assert_eq!(action_for_button(Button::RightTrigger2), None);
     }
 
     #[test]
@@ -367,9 +371,23 @@ mod tests {
         mapper.axis_changed(Axis::LeftStickX, 0.1, start, &mut out);
         assert_eq!(
             out,
-            vec![GamepadAction::Down],
+            vec![GamepadAction::Up],
             "returning the locked axis hands over deliberately"
         );
+    }
+
+    #[test]
+    fn stick_up_is_up_and_stick_down_is_down() {
+        let start = Instant::now();
+        let mut up = Mapper::default();
+        let mut out = Vec::new();
+        up.axis_changed(Axis::LeftStickY, 0.9, start, &mut out);
+        assert_eq!(out, vec![GamepadAction::Up], "gilrs +Y points up");
+
+        let mut down = Mapper::default();
+        out.clear();
+        down.axis_changed(Axis::LeftStickY, -0.9, start, &mut out);
+        assert_eq!(out, vec![GamepadAction::Down], "gilrs -Y points down");
     }
 
     #[test]

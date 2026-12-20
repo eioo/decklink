@@ -227,11 +227,13 @@ fn evidence(
         .label("Evidence and debug report")
         .min_h(40.0)
         .w_full()
+        .px(4.0)
         .gap(8.0)
         .center_y()
         .radius(crate::ui::theme::RADIUS)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .cursor(Cursor::Pointer)
         .hover_fill(t.raised)
         .on_press({

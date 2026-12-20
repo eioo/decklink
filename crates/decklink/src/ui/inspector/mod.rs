@@ -99,6 +99,7 @@ fn header(s: &AppState, t: &Theme) -> El {
         .label("Close game details")
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .size(CONTROL, CONTROL)
         .center()
         .radius(RADIUS)

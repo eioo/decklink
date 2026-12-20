@@ -323,7 +323,7 @@ red only describe state.
 | Needs review           | `warning` | Amber dot plus `Needs review`                                                   |
 | Executable unavailable | `danger`  | Red warning icon plus `Executable unavailable`                                  |
 | Selected               | `accent`  | 2px card outline, checked box, list tint, active filter text, selected nav icon |
-| Focus                  | `focus`   | 2px outline with 2px offset                                                     |
+| Focus                  | `focus`   | 2px inset outline (3px on library card covers)                                  |
 | Protected writes       | `fgFaint` | Shield icon plus `Protected writes`                                             |
 | Disabled               | `fgFaint` | Buttons at 60% opacity, checkboxes at 40%, `not-allowed` cursor                 |
 | Error                  | `danger`  | Danger border and tint, warning icon, explicit recovery action                  |
@@ -435,8 +435,10 @@ The library grid uses `repeat(auto-fill, minmax(...))` with 16px column gaps and
 and 220px large. Normal density is tuned to show five covers at the primary
 1280×800 composition and four at the 960×600 window minimum, with the inspector
 closed. The drawer does not change the cover count. Covers keep a
-2:3 aspect ratio. Titles cap at two lines and the status follows the title
-directly; one-line titles therefore keep the status close to the art. List mode uses 64px rows
+2:3 aspect ratio. The grid sizes its columns inside the shelf's scrollbar
+gutter so no card sits under the bar. Titles cap at two lines and the status
+follows the title directly; one-line titles therefore keep the status close to
+the art. List mode uses 64px rows
 with a 36px thumbnail, title, executable platform line and status. The platform
 line reads `Windows executable`, `Linux executable`, `Linux AppImage` or
 `Linux script`; it does not repeat the title or show the root path.
@@ -493,27 +495,31 @@ scrolls independently so action bands remain reachable.
 
 A connected controller adds a 44px hint band at the bottom of the shell. It
 appears only while gilrs reports a gamepad, disappears on disconnect, and does
-not change the layout otherwise. The band uses key caps rather than button
-glyphs: D-pad moves, A confirms, B closes the top overlay, X toggles selection
-mode, L1/R1 cycle the shelf filter, and Start focuses the sidebar so the D-pad
-can choose Library or Settings. Hints follow the current context: overlay
-dialogs show Select/Back, selection mode shows Toggle/Exit/Filter/Sidebar,
-browsing shows Select/Select games/Filter/Sidebar, and Settings shows
-Select/Sidebar. Start does nothing while an overlay is open, so it can never
-dismiss a review or discard drawer edits. Filter cycling wraps and skips
-`Conflict` when no names clash.
+not change the layout otherwise. The band uses 28px Steam Deck button glyphs,
+with the first glyph centered on the navigation rail's icon axis: D-pad
+moves, A confirms, B closes the top overlay, X toggles selection mode, L1/R1
+cycle the shelf filter, and Start focuses the sidebar so the D-pad can choose
+Library or Settings. Hints follow the current context: overlay dialogs show
+Select/Back, selection mode shows Toggle/Exit/Filter/Sidebar, browsing shows
+Select/Select games/Filter/Sidebar, and Settings shows Select/Sidebar. Start
+does nothing while an overlay is open, so it can never dismiss a review or
+discard drawer edits. Filter cycling wraps and skips `Conflict` when no names
+clash.
 
 D-pad and left stick move focus geometrically between controls, entering the
 first library card on a cold start. Start moves focus to the sidebar, whose two
 screen buttons then rove with the D-pad; Right or B returns to the active
 pane's first control. Focus reveals its target in the
-scrolling shelf or Settings body. Arrows stay with text fields, sliders and open
-popups; popup pickers trap direction and focus their current value;
-dialogs trap direction inside their own panel. Up/Down leave a focused text
-field through Tab so the controller cannot trap focus in search or a rename.
-Holding a direction repeats after a short delay. Controller input is optional
-and never replaces mouse, touch or keyboard. Hardware verification on a Steam
-Deck is still required before claiming controller-first parity.
+scrolling shelf or Settings body. Left and Right stay inside the Library
+toolbar, so Missing artwork reaches the aligned Sort button instead of a
+diagonal header control or card. Arrows stay with sliders and open popups;
+popup pickers trap direction and focus their current value; dialogs trap
+direction inside their own panel. The D-pad leaves a focused text field through
+Tab in every direction so the controller cannot trap focus in search or a
+rename, while the keyboard keeps arrow keys for the caret. Holding a direction
+repeats after a short delay. Controller input is optional and never replaces
+mouse, touch or keyboard. Hardware verification on a Steam Deck is still
+required before claiming controller-first parity.
 
 ### Named Rules
 
@@ -609,9 +615,9 @@ borders, add inner frames or stack a border on a border to create emphasis.
   bottom. Below 768px a 48px top bar shows the same two items with visible
   labels and 40px-minimum targets.
 - **Controller footer:** a 44px sunken band below the rail and content, shown
-  only while a gamepad is connected. A 16px gamepad icon leads the 20px key caps
-  and their 11px labels. Hints are contextual and never hover-only; the band
-  stays outside dialogs so the scrim dims it with the rest of the shell.
+  only while a gamepad is detected. The 22px Steam Deck button glyphs and their
+  11px labels lead directly; hints are contextual and never hover-only, and the
+  band stays outside dialogs so the scrim dims it with the rest of the shell.
 
 ### Library Header and Toolbar
 
@@ -690,8 +696,10 @@ secondary actions.
 ### Library Card
 
 - **Shape:** a 2:3 cover in an 8px-radius container with a single 1px border.
-  The border is `line` at rest, `lineHover` on hover, and the whole card gains a
-  2px accent outline at a 2px offset when active or selected.
+  The border is `line` at rest, `lineHover` on hover, and the cover gains a 2px
+  accent border when selected. Focus draws a 3px `focus` outline inset 3px with
+  the cover's 8px radius, so it wraps the artwork only, stays inside the shelf
+  edge and never crosses the title or status line.
 - **Browse activation:** the card is one full-width button labelled `Open
   details for <title>`. Clicking opens the inspector. It never selects the game
   and never writes to Steam.
@@ -1045,8 +1053,10 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   or semantic tint; cards, inputs and selects shift their border to `lineHover`;
   list rows and rail items gain a raised or surface fill. Hover never reveals an
   otherwise hidden action.
-- **Focus:** every focusable control uses the 2px `focus` outline with a 2px
-  offset. Inputs and selects additionally shift their border to accent. The skip
+- **Focus:** every focusable control uses the 2px `focus` outline inset 2px so
+  it stays inside scroll and shelf bounds; library cards ring the cover art with
+  a 3px inset outline. Inputs and selects additionally shift their border to
+  accent. The skip
   link becomes visible on focus. Dialogs and menus trap focus and restore it on
   close; the inspector returns focus to the originating card.
 - **Selection:** selected cards get a 2px accent outline at a 2px offset and a

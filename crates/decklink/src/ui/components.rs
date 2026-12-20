@@ -54,6 +54,7 @@ fn button_sized(
         .label(label.clone())
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .h(height)
         .px(14.0)
         .center()
@@ -71,12 +72,14 @@ pub fn icon_button(
     size: f32,
     color: Color,
     hover: Color,
+    focus: Color,
 ) -> El {
     el().key(key)
         .role("button")
         .label(label)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, focus)
         .size(size, size)
         .center()
         .radius(RADIUS)
@@ -120,6 +123,7 @@ pub fn nav_button(
         .label(label)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .size(CONTROL + 4.0, CONTROL + 4.0)
         .center()
         .radius(RADIUS)
@@ -173,6 +177,7 @@ pub fn select_trigger(
         .radius(RADIUS)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .expanded(expanded)
         .has_popup(HasPopup::Listbox)
         .fill(t.window)
@@ -245,7 +250,9 @@ pub fn checkbox(
         .checked(checked)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .h(COMPACT_CONTROL)
+        .px(4.0)
         .gap(8.0)
         .center_y()
         .radius(RADIUS)
@@ -293,6 +300,7 @@ pub fn radio(
         .checked(checked)
         .focusable(true)
         .press_on_return()
+        .focus_ring(2.0, -2.0, t.focus)
         .size(CONTROL, CONTROL)
         .center()
         .radius(RADIUS)

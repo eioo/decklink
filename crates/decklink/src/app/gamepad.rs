@@ -56,12 +56,12 @@ impl AppState {
         match action {
             GamepadAction::Up => send_vertical_move(tx, -1),
             GamepadAction::Down => send_vertical_move(tx, 1),
-            GamepadAction::Left => tx.send_key(KeyEvent::from(Key::Left)),
+            GamepadAction::Left => send_horizontal_move(tx, -1),
             GamepadAction::Right => {
                 if on_rail(tx) {
                     leave_rail(tx);
                 } else {
-                    tx.send_key(KeyEvent::from(Key::Right));
+                    send_horizontal_move(tx, 1);
                 }
             }
             GamepadAction::Confirm => {
@@ -134,20 +134,38 @@ fn leave_rail(tx: &mut Tx) {
 }
 
 fn send_vertical_move(tx: &mut Tx, direction: i8) {
-    if tx
-        .focused()
-        .is_some_and(|key| TEXT_ENTRY_KEYS.contains(&key))
-    {
-        tx.send_key(KeyEvent {
-            key: Key::Tab,
-            mods: Mods {
-                shift: direction < 0,
-                ..Mods::default()
-            },
-        });
+    if on_text_entry(tx) {
+        send_tab(tx, direction < 0);
     } else if direction < 0 {
         tx.send_key(KeyEvent::from(Key::Up));
     } else {
         tx.send_key(KeyEvent::from(Key::Down));
     }
+}
+
+/// Text fields keep Left/Right for the caret on the keyboard, but the
+/// controller uses every D-pad direction to leave them through Tab.
+fn send_horizontal_move(tx: &mut Tx, direction: i8) {
+    if on_text_entry(tx) {
+        send_tab(tx, direction < 0);
+    } else if direction < 0 {
+        tx.send_key(KeyEvent::from(Key::Left));
+    } else {
+        tx.send_key(KeyEvent::from(Key::Right));
+    }
+}
+
+fn on_text_entry(tx: &Tx) -> bool {
+    tx.focused()
+        .is_some_and(|key| TEXT_ENTRY_KEYS.contains(&key))
+}
+
+fn send_tab(tx: &mut Tx, shift: bool) {
+    tx.send_key(KeyEvent {
+        key: Key::Tab,
+        mods: Mods {
+            shift,
+            ..Mods::default()
+        },
+    });
 }

@@ -59,6 +59,38 @@ fn confirm_opens_the_focused_card_and_back_closes_it() {
 }
 
 #[test]
+fn right_from_missing_artwork_focuses_the_sort_button_to_its_right() {
+    let mut state = TestApp::library();
+    state.view.sort = LibrarySort::Status;
+    state
+        .gamepad
+        .set(true, Some("Steam Deck Controller".to_owned()));
+    let mut runtime = Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    runtime.update(|_, tx: &mut rune::Tx| tx.focus("missing-artwork", true));
+    runtime.frame(1.0);
+    assert_eq!(focused(&runtime).as_deref(), Some("missing-artwork"));
+
+    press(&mut runtime, GamepadAction::Right, 2.0);
+    assert_eq!(focused(&runtime).as_deref(), Some("sort"));
+
+    press(&mut runtime, GamepadAction::Left, 3.0);
+    assert_eq!(focused(&runtime).as_deref(), Some("missing-artwork"));
+
+    press(&mut runtime, GamepadAction::Down, 4.0);
+    let card = focused(&runtime).expect("Down leaves the toolbar for the shelf");
+    assert!(card.starts_with('/'), "focused a library card: {card}");
+}
+
+#[test]
 fn selection_toggles_on_the_controller() {
     let mut runtime = runtime_with_gamepad();
     press(&mut runtime, GamepadAction::Selection, 1.0);

@@ -79,6 +79,22 @@ fn dpad_down_leaves_the_search_field() {
 }
 
 #[test]
+fn dpad_left_and_right_leave_the_search_field() {
+    let mut runtime = runtime_with_gamepad();
+    for (action, frame) in [(GamepadAction::Right, 1.0), (GamepadAction::Left, 3.0)] {
+        runtime.update(|_s: &mut AppState, tx: &mut rune::Tx| tx.focus("library-search", true));
+        runtime.frame(frame - 0.5);
+        assert_eq!(runtime.presented_focus_key(), Some("library-search"));
+        press(&mut runtime, action, frame);
+        assert_ne!(
+            runtime.presented_focus_key(),
+            Some("library-search"),
+            "{action:?} must leave the search field"
+        );
+    }
+}
+
+#[test]
 fn settings_dpad_reaches_every_section_and_returns() {
     let mut state = TestApp::settings();
     state
