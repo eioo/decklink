@@ -17,11 +17,17 @@ pub(super) fn project<'a>(s: &AppState, t: &Theme, group: &'a LibraryGroup) -> G
     let target = &group.target;
     let selected = s.selected.contains(&target.id);
     let selectable = target.status == CandidateStatus::Discovered;
+    let matched = s.library.as_ref().and_then(|library| {
+        library
+            .shortcut_matches
+            .iter()
+            .find(|matched| matched.candidate_id == target.id)
+    });
     GameItem {
         target,
         selected,
         selectable,
         active: s.selection_mode && selectable,
-        status: game_status::candidate(target, t),
+        status: game_status::candidate(target, matched, t),
     }
 }

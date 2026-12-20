@@ -92,6 +92,14 @@ pub fn status_dot(color: Color) -> El {
     el().size(8.0, 8.0).radius(4.0).fill(color)
 }
 
+pub fn status_badge(color: Color, label: &str) -> El {
+    row()
+        .gap(6.0)
+        .center_y()
+        .child(status_dot(color))
+        .child(text(label).font(type_::METADATA).color(color).max_lines(1))
+}
+
 pub fn status_line(t: &Theme, color: Color, label: &str, detail: Option<&str>) -> El {
     let mut line = row()
         .gap(10.0)

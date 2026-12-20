@@ -233,6 +233,8 @@ This document is the usage contract; it does not introduce a second palette.
 - A 56px global header and a 56px icon rail instead of a wide sidebar.
 - Artwork-first 2:3 covers with a two-line title cap and one quiet status line;
   the status sits directly under the title rather than in a fixed empty slot.
+  An imported game whose saved DeckLink changes differ from Steam shows a
+  yellow `Needs sync` label beside `In Steam`.
 - Explicit selection mode with a contextual footer; no permanent checkboxes or
   edit controls on browsing cards.
 - A 328px inspector for launch target, compatibility, artwork, properties,
@@ -299,8 +301,9 @@ red only describe state.
 ### Status
 
 - **In Steam Green** (`success`, `#58C995`): An existing Steam shortcut.
-- **Review Amber** (`warning`, `#F2BD66`): Needs review, detection warnings,
-  unavailable write status and hidden selected games.
+- **Review Amber** (`warning`, `#F2BD66`): Needs review, `Needs sync` beside
+  `In Steam`, detection warnings, unavailable write status and hidden selected
+  games.
 - **Unavailable Red** (`danger`, `#F27D82`): Unreadable or unavailable items,
   destructive actions and errors.
 
@@ -320,6 +323,7 @@ red only describe state.
 | ---------------------- | --------- | ------------------------------------------------------------------------------- |
 | Not imported           | `fgMuted` | Neutral dot plus `Not imported`                                                 |
 | In Steam               | `success` | Green check plus `In Steam`                                                     |
+| Needs sync             | `warning` | Amber dot plus `Needs sync` beside `In Steam`                                    |
 | Needs review           | `warning` | Amber dot plus `Needs review`                                                   |
 | Executable unavailable | `danger`  | Red warning icon plus `Executable unavailable`                                  |
 | Selected               | `accent`  | 2px card outline, checked box, list tint, active filter text, selected nav icon |
@@ -341,8 +345,10 @@ neutral deterministic surface rather than a colourful placeholder or fake
 official art.
 
 **The Status Is Never Color-Only Rule.** Every state pairs its dot or icon with
-a label: `Not imported`, `In Steam`, `Needs review` or `Executable unavailable`.
-Selection and focus use shape and outline as well as the accent.
+a label: `Not imported`, `In Steam`, `Needs sync`, `Needs review` or
+`Executable unavailable`. `Needs sync` sits beside `In Steam` with its own
+amber dot and label; it never replaces the green shortcut state. Selection and
+focus use shape and outline as well as the accent.
 
 ## Typography
 
@@ -706,8 +712,10 @@ secondary actions.
 - **Content:** the cover, a 14px semibold title capped at two lines and one
   quiet 11px status line directly beneath it. `Not imported` is a neutral dot plus text; `In Steam`
   is a green check plus text; `Needs review` is an amber dot plus text;
-  `Executable unavailable` is a red warning icon plus text. A status tooltip
-  carries the longer description.
+  `Executable unavailable` is a red warning icon plus text. A matched `In Steam`
+  shortcut whose saved DeckLink title, executable, working directory, launch
+  arguments or compatibility tool differs from Steam adds an amber dot plus
+  `Needs sync` beside it. A status tooltip carries the longer description.
 - **Forbidden on the card:** permanent checkbox, pencil, platform banner,
   engine name, Recommended label, score, executable picker, full path,
   confidence or discovery reasons. Those belong in selection mode or the
@@ -753,7 +761,8 @@ secondary actions.
   40% tint. Active rows also carry an accent outline.
 - **Content:** optional 40px selection target in selection mode, a 36px cover
   thumbnail, 13px title, 11px status line with kind and `Manual` where
-  applicable, and the relative path at wide widths.
+  applicable, and the relative path at wide widths. A changed imported game
+  shows the same `Needs sync` label beside `In Steam`.
 - **Activation:** the row is a full-width button that opens the inspector, or
   toggles selection in selection mode.
 
@@ -769,8 +778,10 @@ secondary actions.
 - **Hero and title:** a 112px hero from saved hero, landscape or portrait art,
   falling back to a cover-tone ground with a controller motif. The full title is
   shown as an editable Display name field, followed by the card's status line and
-  the executable platform line. The display name comes from the installation
-  title, so the field, hero and library card always agree.
+  the executable platform line. The status line includes `Needs sync` beside
+  `In Steam` when the saved shortcut fields differ from Steam. The display name
+  comes from the installation title, so the field, hero and library card always
+  agree.
 - **Primary action:** `Import to Steam` for a new game, `Update in Steam
   library` for an existing one, `Review in Steam` for a name conflict. Both a
   renamed new game and an existing shortcut save pending DeckLink edits first,
@@ -1097,7 +1108,8 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   the shelf.
 - **Do** keep scan and catalog state in the Library header.
 - **Do** use sentence case, a two-line title cap and one quiet status line per
-  card, with the status directly under the title.
+  card, with the status directly under the title and `Needs sync` beside
+  `In Steam` when the saved shortcut fields differ.
 - **Do** use explicit selection mode with checkboxes and the contextual footer
   only while it is active.
 - **Do** keep selection and edit targets at 40×40px, buttons and inputs at 40px,

@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::discovery::MANUAL_INSTALLATION_ID;
 use crate::discovery::candidate::ScanCandidate;
-use crate::discovery::duplicates::{ShortcutMatch, match_shortcuts};
+use crate::discovery::duplicates::{
+    ShortcutMatch, ShortcutMatchKind, apply_compatibility_tools, match_shortcuts,
+};
 use crate::discovery::executable::ExecutableKind;
 use crate::discovery::installation_edit::{
     InstallationEditContext, InstallationEditRequest, apply_installation_edit,
@@ -21,7 +23,10 @@ use crate::discovery::manual::{
 use crate::discovery::model::Installation;
 use crate::discovery::scanner::DiscoverySnapshot;
 use crate::steam::compatibility::validate_compatibility_tool;
-use crate::steam::targets::{SteamShortcut, read_shortcuts_for_target};
+use crate::steam::files::read_bounded;
+use crate::steam::targets::{
+    SteamShortcut, SteamTargetSelection, config_path_for_target, read_shortcuts_for_target,
+};
 use crate::storage::candidate_overrides::{
     CandidateOverride, remove_candidate_override, upsert_candidate_override,
 };
@@ -41,6 +46,8 @@ pub struct LibraryTarget {
     pub label: String,
     pub confirmed: bool,
 }
+
+const MAX_CONFIG_BYTES: u64 = 16_777_216;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -388,6 +395,24 @@ pub(crate) fn build_library(
                 Ok(found) => {
                     shortcuts = found;
                     shortcut_matches = match_shortcuts(&mut candidates, &shortcuts);
+                    let needs_compatibility = shortcut_matches.iter().any(|matched| {
+                        matched.kind == ShortcutMatchKind::Executable
+                            && candidates.iter().any(|candidate| {
+                                candidate.id == matched.candidate_id
+                                    && candidate
+                                        .compatibility_tool
+                                        .as_deref()
+                                        .is_some_and(|tool| !tool.trim().is_empty())
+                            })
+                    });
+                    if needs_compatibility {
+                        let config = read_target_config(&home, selection);
+                        apply_compatibility_tools(
+                            &mut shortcut_matches,
+                            &candidates,
+                            config.as_deref(),
+                        );
+                    }
                 }
                 Err(error) => warnings.push(error),
             },
@@ -418,6 +443,12 @@ pub(crate) fn build_library(
         scanned_at: latest.map(|snapshot| snapshot.scanned_at),
         warnings,
     })
+}
+
+fn read_target_config(home: &Path, selection: &SteamTargetSelection) -> Option<String> {
+    let path = config_path_for_target(home, selection).ok()?;
+    let bytes = read_bounded(&path, MAX_CONFIG_BYTES).ok()?;
+    String::from_utf8(bytes).ok()
 }
 
 /// Resolves whether one candidate id exists in the merged library.

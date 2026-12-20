@@ -125,3 +125,28 @@ fn list_and_report_rows_request_covers_for_visible_games() {
         });
     }
 }
+
+#[test]
+fn library_shows_needs_sync_beside_in_steam_for_changed_saved_games() {
+    for view_mode in [LibraryView::Grid, LibraryView::List] {
+        let mut state = sample_state();
+        state.view.view = view_mode;
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        let texts: Vec<String> = runtime
+            .elements()
+            .into_iter()
+            .filter_map(|element| element.text)
+            .collect();
+        assert!(texts.iter().any(|text| text == "In Steam"));
+        assert!(texts.iter().any(|text| text == "Needs sync"));
+    }
+}

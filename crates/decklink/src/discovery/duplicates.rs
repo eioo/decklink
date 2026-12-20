@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 
+use crate::steam::compat_config::read_compat_tool;
 use crate::steam::identity::{executable_key, title_key};
 use crate::steam::targets::SteamShortcut;
 
@@ -27,6 +28,9 @@ pub struct ShortcutMatch {
     pub app_name: String,
     pub executable: String,
     pub start_dir: String,
+    pub launch_options: String,
+    pub compatibility_tool: Option<String>,
+    pub needs_sync: bool,
 }
 
 pub fn match_shortcuts(
@@ -95,6 +99,8 @@ fn match_for(
     shortcut: &SteamShortcut,
     kind: ShortcutMatchKind,
 ) -> ShortcutMatch {
+    let needs_sync =
+        kind == ShortcutMatchKind::Executable && shortcut_fields_need_sync(candidate, shortcut);
     ShortcutMatch {
         candidate_id: candidate.id.clone(),
         kind,
@@ -102,7 +108,52 @@ fn match_for(
         app_name: shortcut.app_name.clone(),
         executable: shortcut.executable.clone(),
         start_dir: shortcut.start_dir.clone(),
+        launch_options: shortcut.launch_options.clone(),
+        compatibility_tool: None,
+        needs_sync,
     }
+}
+
+fn shortcut_fields_need_sync(candidate: &ScanCandidate, shortcut: &SteamShortcut) -> bool {
+    title_key(&shortcut.app_name) != title_key(&candidate.title)
+        || executable_key(&shortcut.executable) != executable_key(&candidate.executable)
+        || shortcut.start_dir.trim() != candidate.working_directory.trim()
+        || shortcut.launch_options.trim() != candidate.launch_options.trim()
+}
+
+/// Adds the Steam compatibility mapping to matched shortcuts and flags a sync
+/// when the saved DeckLink choice differs from the mapping in `config.vdf`.
+pub fn apply_compatibility_tools(
+    matches: &mut [ShortcutMatch],
+    candidates: &[ScanCandidate],
+    config: Option<&str>,
+) {
+    for matched in matches
+        .iter_mut()
+        .filter(|matched| matched.kind == ShortcutMatchKind::Executable)
+    {
+        let Some(candidate) = candidates
+            .iter()
+            .find(|candidate| candidate.id == matched.candidate_id)
+        else {
+            continue;
+        };
+        matched.compatibility_tool = config
+            .and_then(|text| read_compat_tool(text, matched.app_id).ok())
+            .flatten();
+        if compatibility_needs_sync(candidate, matched.compatibility_tool.as_deref()) {
+            matched.needs_sync = true;
+        }
+    }
+}
+
+pub fn compatibility_needs_sync(candidate: &ScanCandidate, actual: Option<&str>) -> bool {
+    let desired = candidate
+        .compatibility_tool
+        .as_deref()
+        .map(str::trim)
+        .filter(|tool| !tool.is_empty());
+    desired.is_some_and(|desired| actual.map(str::trim) != Some(desired))
 }
 
 fn push_reason(candidate: &mut ScanCandidate, reason: String) {
@@ -201,6 +252,7 @@ mod tests {
 
         assert_eq!(candidates[0].status, CandidateStatus::Conflict);
         assert_eq!(matches[0].kind, ShortcutMatchKind::Name);
+        assert!(!matches[0].needs_sync);
         assert!(
             candidates[0]
                 .reasons
@@ -295,6 +347,97 @@ mod tests {
             ),
             Some(SkipReason::NameConflict)
         );
+    }
+
+    #[test]
+    fn flags_changed_saved_fields_as_needing_sync() {
+        let base = candidate("/games/Aster/Aster.exe", "Aster", "/games/Aster/Aster.exe");
+        let shortcut = shortcut(7, "Aster", "/games/Aster/Aster.exe");
+
+        let mut candidates = vec![base.clone()];
+        let matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        assert!(!matches[0].needs_sync);
+
+        let mut launch = base.clone();
+        launch.launch_options = "-windowed".to_owned();
+        let mut candidates = vec![launch];
+        let matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        assert!(matches[0].needs_sync);
+
+        let mut renamed = base.clone();
+        renamed.title = "Aster Prime".to_owned();
+        let mut candidates = vec![renamed];
+        let matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        assert!(matches[0].needs_sync);
+
+        let mut moved = base.clone();
+        moved.working_directory = "/games/Elsewhere".to_owned();
+        let mut candidates = vec![moved];
+        let matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        assert!(matches[0].needs_sync);
+
+        let mut replaced = base;
+        replaced.executable = "/games/Aster/Aster2.exe".to_owned();
+        let mut candidates = vec![replaced];
+        let matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        assert_eq!(candidates[0].status, CandidateStatus::InSteam);
+        assert!(matches[0].needs_sync);
+    }
+
+    #[test]
+    fn compatibility_mapping_changes_mark_shortcut_for_sync() {
+        const CONFIG: &str = r#""InstallConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"CompatToolMapping"
+				{
+					"7"
+					{
+						"name"		"proton_9"
+					}
+				}
+			}
+		}
+	}
+}
+"#;
+        let shortcut = shortcut(7, "Aster", "/games/Aster/Aster.exe");
+
+        let mut matching = candidate("/games/Aster/Aster.exe", "Aster", "/games/Aster/Aster.exe");
+        matching.compatibility_tool = Some("proton_9".to_owned());
+        let mut candidates = vec![matching];
+        let mut matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        apply_compatibility_tools(&mut matches, &candidates, Some(CONFIG));
+        assert_eq!(matches[0].compatibility_tool.as_deref(), Some("proton_9"));
+        assert!(!matches[0].needs_sync);
+
+        let mut changed = candidate("/games/Aster/Aster.exe", "Aster", "/games/Aster/Aster.exe");
+        changed.compatibility_tool = Some("proton_hotfix".to_owned());
+        let mut candidates = vec![changed];
+        let mut matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        apply_compatibility_tools(&mut matches, &candidates, Some(CONFIG));
+        assert_eq!(matches[0].compatibility_tool.as_deref(), Some("proton_9"));
+        assert!(matches[0].needs_sync);
+
+        let mut default_tool =
+            candidate("/games/Aster/Aster.exe", "Aster", "/games/Aster/Aster.exe");
+        default_tool.compatibility_tool = None;
+        let mut candidates = vec![default_tool];
+        let mut matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        apply_compatibility_tools(&mut matches, &candidates, Some(CONFIG));
+        assert!(!matches[0].needs_sync);
+
+        let mut missing = candidate("/games/Aster/Aster.exe", "Aster", "/games/Aster/Aster.exe");
+        missing.compatibility_tool = Some("proton_9".to_owned());
+        let mut candidates = vec![missing];
+        let mut matches = match_shortcuts(&mut candidates, std::slice::from_ref(&shortcut));
+        apply_compatibility_tools(&mut matches, &candidates, None);
+        assert!(matches[0].needs_sync);
     }
 
     #[test]

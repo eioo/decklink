@@ -5,8 +5,8 @@ use rune::{Color, Cursor, El, GrowthSpec, col, el, icon, row, text};
 
 use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
-use crate::ui::components::status_dot;
 use crate::ui::cover::{CoverSpec, cover};
+use crate::ui::game_status;
 use crate::ui::icons::CHECK;
 use crate::ui::library::item::project;
 use crate::ui::theme::{RADIUS, RADIUS_CARD, Theme, type_};
@@ -150,17 +150,7 @@ fn card(s: &AppState, t: &Theme, group: &LibraryGroup, index: usize) -> El {
                     .wrap_anywhere(),
             ),
         )
-        .child(
-            row()
-                .gap(6.0)
-                .center_y()
-                .child(status_dot(item.status.color))
-                .child(
-                    text(item.status.label)
-                        .font(type_::METADATA)
-                        .color(item.status.color),
-                ),
-        );
+        .child(game_status::view(&item.status));
 
     if index == 0 {
         card = card.autofocus();
@@ -234,17 +224,7 @@ fn row_item(s: &AppState, t: &Theme, group: &LibraryGroup, index: usize) -> El {
                         .max_lines(1),
                 ),
         )
-        .child(
-            row()
-                .gap(6.0)
-                .center_y()
-                .child(status_dot(item.status.color))
-                .child(
-                    text(item.status.label)
-                        .font(type_::METADATA)
-                        .color(item.status.color),
-                ),
-        );
+        .child(game_status::view(&item.status));
 
     if s.selection_mode {
         row_item = row_item.child(selection_box(item.selected, item.selectable, t));

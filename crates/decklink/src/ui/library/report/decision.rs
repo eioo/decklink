@@ -5,7 +5,7 @@ use crate::discovery::candidate::{CandidateStatus, ScanCandidate};
 use crate::discovery::duplicates::{ShortcutMatch, ShortcutMatchKind};
 use crate::discovery::model::Installation;
 use crate::ui::components::{
-    Variant, button_with_label, checkbox, labeled_input, radio, status_dot,
+    Variant, button_with_label, checkbox, labeled_input, radio, status_badge,
 };
 use crate::ui::theme::{Theme, type_};
 
@@ -249,14 +249,15 @@ pub(super) fn target_row(
             ShortcutMatchKind::Executable => ("In Steam", t.success),
             ShortcutMatchKind::Name => ("Name already in Steam", t.warning),
         };
-        badges = badges
-            .child(status_dot(color))
-            .child(text(label).font(type_::METADATA).color(color))
-            .child(
-                text(format!("{} · {}", shortcut.app_name, shortcut.app_id))
-                    .font(type_::METADATA)
-                    .color(t.fg_faint),
-            );
+        badges = badges.child(status_badge(color, label));
+        if shortcut.kind == ShortcutMatchKind::Executable && shortcut.needs_sync {
+            badges = badges.child(status_badge(t.warning, "Needs sync"));
+        }
+        badges = badges.child(
+            text(format!("{} · {}", shortcut.app_name, shortcut.app_id))
+                .font(type_::METADATA)
+                .color(t.fg_faint),
+        );
     }
 
     let toggles = row()

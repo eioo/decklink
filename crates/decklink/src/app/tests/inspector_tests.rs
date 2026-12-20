@@ -461,3 +461,67 @@ fn escape_closes_the_popup_menu_before_the_inspector() {
     runtime.frame(4.0);
     assert!(runtime.find("inspector").is_none());
 }
+
+#[test]
+fn inspector_shows_needs_sync_only_for_changed_shortcut() {
+    let mut state = sample_state();
+    let hollow = state
+        .library
+        .as_ref()
+        .unwrap()
+        .candidates
+        .iter()
+        .find(|candidate| candidate.title == "Hollow Knight")
+        .unwrap()
+        .id
+        .clone();
+    let dredge = state
+        .library
+        .as_ref()
+        .unwrap()
+        .candidates
+        .iter()
+        .find(|candidate| candidate.title == "Dredge")
+        .unwrap()
+        .id
+        .clone();
+    for matched in &mut state.library.as_mut().unwrap().shortcut_matches {
+        matched.needs_sync = false;
+    }
+    state.open_inspector(&hollow);
+    let mut runtime = Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let texts = |runtime: &Runtime<AppState>| -> Vec<String> {
+        runtime
+            .elements()
+            .into_iter()
+            .filter_map(|element| element.text)
+            .collect()
+    };
+    let synced = texts(&runtime);
+    assert!(synced.iter().any(|text| text == "In Steam"));
+    assert!(!synced.iter().any(|text| text == "Needs sync"));
+
+    runtime.update(|s: &mut AppState, _| {
+        if let Some(library) = s.library.as_mut() {
+            for matched in &mut library.shortcut_matches {
+                if matched.candidate_id.contains("/dredge/") {
+                    matched.needs_sync = true;
+                }
+            }
+        }
+        s.open_inspector(&dredge);
+    });
+    runtime.frame(1.0);
+    let changed = texts(&runtime);
+    assert!(changed.iter().any(|text| text == "In Steam"));
+    assert!(changed.iter().any(|text| text == "Needs sync"));
+}

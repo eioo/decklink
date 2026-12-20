@@ -5,7 +5,6 @@ use rune::{Cursor, El, ScrollSpec, col, el, icon, row, text};
 
 use crate::app::AppState;
 use crate::app::library_view::LibraryGroup;
-use crate::ui::components::status_dot;
 use crate::ui::cover::{CoverSpec, cover};
 use crate::ui::game_status;
 use crate::ui::icons::CLOSE;
@@ -130,7 +129,13 @@ fn header(s: &AppState, t: &Theme) -> El {
 
 fn hero(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
     let target = &group.target;
-    let status = game_status::candidate(target, t);
+    let matched = s.library.as_ref().and_then(|library| {
+        library
+            .shortcut_matches
+            .iter()
+            .find(|matched| matched.candidate_id == target.id)
+    });
+    let status = game_status::candidate(target, matched, t);
 
     row()
         .w_full()
@@ -148,13 +153,7 @@ fn hero(s: &AppState, t: &Theme, group: &LibraryGroup) -> El {
                         .wrap()
                         .max_lines(4),
                 )
-                .child(
-                    row()
-                        .gap(6.0)
-                        .center_y()
-                        .child(status_dot(status.color))
-                        .child(text(status.label).font(type_::METADATA).color(status.color)),
-                )
+                .child(game_status::view(&status))
                 .child(
                     text(target.kind.label())
                         .key("inspector-kind")
