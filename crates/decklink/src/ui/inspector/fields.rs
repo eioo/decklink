@@ -375,13 +375,16 @@ pub(super) fn disclosure(
                 .grow(1.0),
         )
         .child(icon(if open { &CHEVRON_DOWN } else { &CHEVRON_RIGHT }, 16.0).color(t.fg_faint));
-    let mut section = col()
-        .key(format!("{key}-section"))
-        .w_full()
-        .py(2.0)
-        .child(header);
+    let mut section = col().key(format!("{key}-section")).w_full().child(header);
     if open {
-        section = section.child(col().w_full().pt(4.0).pb(12.0).child(content));
+        section = section.child(
+            col()
+                .key(format!("{key}-content"))
+                .w_full()
+                .pt(4.0)
+                .pb(20.0)
+                .child(content),
+        );
     }
     section
 }

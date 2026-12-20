@@ -113,6 +113,7 @@ pub fn panel(s: &AppState, t: &Theme, candidate_id: &str) -> El {
 
     let content = content.child(
         text("Official artwork uses the configured source; Steam matches are confirmed first.")
+            .key("inspector-artwork-note")
             .font(type_::METADATA)
             .color(t.fg_faint)
             .wrap(),

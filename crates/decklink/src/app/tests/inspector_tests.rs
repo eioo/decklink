@@ -282,7 +282,7 @@ fn compatibility_menu_opens_and_picks_a_tool_in_window() {
         s.menu.request = Some(request);
     }));
     runtime.frame(0.0);
-    runtime.update(|_, tx| tx.scroll_to_instant("inspector-body", 0.0, 900.0));
+    runtime.update(|_, tx| tx.scroll_to_instant("inspector-body", 0.0, 2000.0));
     runtime.frame(1.0);
     runtime.click("inspector-compatibility-select");
     runtime.frame(2.0);
@@ -294,6 +294,8 @@ fn compatibility_menu_opens_and_picks_a_tool_in_window() {
     runtime.update(|s: &mut AppState, _| {
         assert_eq!(s.inspector.draft.compatibility_tool, "proton_9");
     });
+    runtime.update(|_, tx| tx.scroll_to_instant("inspector-body", 0.0, 2000.0));
+    runtime.frame(3.5);
 
     runtime.click("inspector-compatibility-select");
     runtime.frame(4.0);
@@ -693,4 +695,57 @@ fn inspector_identity_fields_fit_at_both_target_sizes() {
             );
         }
     }
+}
+
+#[test]
+fn inspector_disclosures_use_compact_spacing_with_expanded_padding() {
+    let mut runtime = Runtime::new(
+        TestApp::inspector_artwork(),
+        view,
+        (1280.0, 1400.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let elements = runtime.elements();
+    let rect = |key: &str| {
+        elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect
+    };
+    let artwork = rect("inspector-artwork-section");
+    let content = rect("inspector-artwork-content");
+    let note = rect("inspector-artwork-note");
+    let launch_target = rect("inspector-launch-target");
+    let launch = rect("inspector-launch-settings");
+    let detection = rect("inspector-detection");
+
+    let artwork_bottom = artwork[1] + artwork[3];
+    let content_bottom = content[1] + content[3];
+    let note_bottom = note[1] + note[3];
+    let launch_target_bottom = launch_target[1] + launch_target[3];
+    assert!(
+        (content_bottom - note_bottom - 20.0).abs() < 0.01,
+        "expanded content keeps 20px bottom padding: content {content:?}, note {note:?}"
+    );
+    assert!(
+        (artwork_bottom - content_bottom).abs() < 0.01,
+        "content fills its disclosure section: section {artwork:?}, content {content:?}"
+    );
+    assert!(
+        (launch_target[1] - artwork_bottom - 4.0).abs() < 0.01,
+        "artwork and launch target keep a 4px gap: {artwork:?}, {launch_target:?}"
+    );
+    assert!(
+        (launch[1] - launch_target_bottom - 4.0).abs() < 0.01,
+        "launch target and launch settings keep a 4px gap: {launch_target:?}, {launch:?}"
+    );
+    assert!(
+        (detection[1] - launch[1] - launch[3] - 4.0).abs() < 0.01,
+        "collapsed disclosures keep a 4px gap: {launch:?}, {detection:?}"
+    );
 }

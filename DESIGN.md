@@ -432,9 +432,10 @@ with a close button and its own scroll region. The display
 name is always editable. The footer stacks its notice above the action row so
 the copy never wraps into a narrow column. Artwork is the first disclosure and
 starts open;
-launch settings and detection details start closed. Disclosures use whitespace
-instead of dividers, so their hover surface has even breathing room. The save
-footer appears only for pending edits.
+launch settings and detection details start closed. Disclosures sit in a
+compact 4px stack without dividers, and expanded content gets 20px bottom
+padding so it stays clear of the next section. The save footer appears only for
+pending edits.
 
 The library grid uses `repeat(auto-fill, minmax(...))` with 16px column gaps and
 20px row gaps. Density sets the minimum card width: 144px compact, 196px normal

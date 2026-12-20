@@ -34,13 +34,16 @@ pub fn view(
     if let Some(shortcut) = fields::existing_shortcut(s, t, &target.id) {
         body = body.child(shortcut);
     }
-    body = body
-        .child(fields::primary_action(s, t, target))
+    body = body.child(fields::primary_action(s, t, target));
+
+    let mut sections = col()
+        .w_full()
+        .gap(4.0)
         .child(artwork::panel(s, t, &target.id));
     if !s.inspector_dirty()
         && let Some(notice) = &s.inspector.saved_notice
     {
-        body = body.child(
+        sections = sections.child(
             text(notice.clone())
                 .key("inspector-saved-notice")
                 .font(type_::METADATA)
@@ -48,14 +51,15 @@ pub fn view(
         );
     }
     if group.targets.len() > 1 {
-        body = body.child(fields::launch_target(s, t, group));
+        sections = sections.child(fields::launch_target(s, t, group));
     }
-    body = body
+    sections = sections
         .child(fields::launch_settings(s, t, target))
         .child(fields::detection(s, t, target));
     if target.manual {
-        body = body.child(fields::remove_manual(s, t));
+        sections = sections.child(fields::remove_manual(s, t));
     }
+    body = body.child(sections);
 
     let body = crate::ui::scroll::scroll_area(body, "inspector-body", t)
         .w_full()
