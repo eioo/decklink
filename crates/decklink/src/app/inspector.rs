@@ -8,7 +8,9 @@ use super::AppState;
 use super::library_view::LibraryGroup;
 use crate::app::load::Load;
 use crate::discovery::candidate::ScanCandidate;
+use crate::discovery::model::LocalIdentity;
 use crate::services::context::AppContext;
+use crate::services::discovery::identity::SteamIdentityValidation;
 use crate::services::discovery::library::LibrarySnapshot;
 use crate::steam::compatibility::CompatibilityTool;
 
@@ -20,16 +22,40 @@ pub struct InspectorDraft {
     pub working_directory: TextEdit,
     pub launch_options: TextEdit,
     pub compatibility_tool: String,
+    pub app_id: TextEdit,
+    pub sgdb_id: TextEdit,
+    pub sgdb_name: TextEdit,
 }
 
 impl InspectorDraft {
-    fn from_candidate(candidate: &ScanCandidate, title: &str) -> Self {
+    fn from_candidate(
+        candidate: &ScanCandidate,
+        title: &str,
+        identity: Option<&LocalIdentity>,
+    ) -> Self {
         Self {
             title: TextEdit::new(title.to_owned()),
             executable: TextEdit::new(candidate.executable.clone()),
             working_directory: TextEdit::new(candidate.working_directory.clone()),
             launch_options: TextEdit::new(candidate.launch_options.clone()),
             compatibility_tool: candidate.compatibility_tool.clone().unwrap_or_default(),
+            app_id: TextEdit::new(
+                identity
+                    .and_then(|identity| identity.app_id)
+                    .map(|id| id.to_string())
+                    .unwrap_or_default(),
+            ),
+            sgdb_id: TextEdit::new(
+                identity
+                    .and_then(|identity| identity.sgdb_game_id)
+                    .map(|id| id.to_string())
+                    .unwrap_or_default(),
+            ),
+            sgdb_name: TextEdit::new(
+                identity
+                    .and_then(|identity| identity.sgdb_name.clone())
+                    .unwrap_or_default(),
+            ),
         }
     }
 }
@@ -51,6 +77,9 @@ pub struct InspectorState {
     pub confirm_discard: bool,
     pub launch_open: bool,
     pub detection_open: bool,
+    pub validating: bool,
+    pub identity_notice: Option<String>,
+    pub identity_error: Option<String>,
     pub remove_open: bool,
     pub tools: Load<Vec<CompatibilityTool>>,
     pub confirm_remove_manual: bool,
@@ -60,6 +89,7 @@ pub struct InspectorState {
     pub name_feedback_id: u64,
     pending: PendingSave,
     save: Latest<Result<LibrarySnapshot, String>>,
+    validate: Latest<Result<Vec<SteamIdentityValidation>, String>>,
     remove_manual: Latest<Result<LibrarySnapshot, String>>,
 }
 
@@ -74,6 +104,7 @@ impl InspectorState {
 
     pub fn set_waker(&mut self, waker: rune::Waker) {
         self.save.set_waker(waker.clone());
+        self.validate.set_waker(waker.clone());
         self.tools.set_waker(waker.clone());
         self.remove_manual.set_waker(waker);
     }
@@ -86,6 +117,9 @@ impl InspectorState {
         self.confirm_discard = false;
         self.launch_open = false;
         self.detection_open = false;
+        self.validating = false;
+        self.identity_notice = None;
+        self.identity_error = None;
         self.remove_open = false;
         self.confirm_remove_manual = false;
         self.removing_manual = false;
@@ -104,6 +138,9 @@ impl InspectorState {
         self.confirm_discard = false;
         self.launch_open = false;
         self.detection_open = false;
+        self.validating = false;
+        self.identity_notice = None;
+        self.identity_error = None;
         self.remove_open = false;
         self.confirm_remove_manual = false;
         self.removing_manual = false;
@@ -178,11 +215,33 @@ impl AppState {
         };
         let draft = &self.inspector.draft;
         let target = &group.target;
+        let identity = self
+            .inspected_installation()
+            .map(|installation| &installation.identity);
         draft.title.text.trim() != group.title.trim()
             || draft.executable.text.trim() != target.executable.trim()
             || draft.working_directory.text.trim() != target.working_directory.trim()
             || draft.launch_options.text.trim() != target.launch_options.trim()
             || draft.compatibility_tool != target.compatibility_tool.clone().unwrap_or_default()
+            || draft.app_id.text.trim()
+                != identity_text(identity.and_then(|identity| identity.app_id))
+            || draft.sgdb_id.text.trim()
+                != identity_text(identity.and_then(|identity| identity.sgdb_game_id))
+            || draft.sgdb_name.text.trim()
+                != identity
+                    .and_then(|identity| identity.sgdb_name.as_deref())
+                    .unwrap_or("")
+    }
+
+    pub fn inspector_identity_dirty(&self) -> bool {
+        let Some(installation) = self.inspected_installation() else {
+            return false;
+        };
+        let draft = &self.inspector.draft;
+        let identity = &installation.identity;
+        draft.app_id.text.trim() != identity_text(identity.app_id)
+            || draft.sgdb_id.text.trim() != identity_text(identity.sgdb_game_id)
+            || draft.sgdb_name.text.trim() != identity.sgdb_name.as_deref().unwrap_or("")
     }
 
     pub fn cancel_inspector_edit(&mut self) {
@@ -190,11 +249,17 @@ impl AppState {
         self.inspector.error = None;
         self.inspector.confirm_discard = false;
         self.inspector.saved_notice = None;
+        self.inspector.identity_notice = None;
+        self.inspector.identity_error = None;
         self.inspector.confirm_remove_manual = false;
     }
 
     pub fn request_remove_manual_selection(&mut self) {
-        if self.inspector.saving || self.inspector.removing_manual || self.inspector_dirty() {
+        if self.inspector.saving
+            || self.inspector.validating
+            || self.inspector.removing_manual
+            || self.inspector_dirty()
+        {
             return;
         }
         let Some(group) = self.inspected_group() else {
@@ -239,7 +304,11 @@ impl AppState {
     }
 
     pub fn request_import_review(&mut self) {
-        if self.inspector.saving || self.inspector.removing_manual || self.artwork_ui.busy() {
+        if self.inspector.saving
+            || self.inspector.validating
+            || self.inspector.removing_manual
+            || self.artwork_ui.busy()
+        {
             return;
         }
         let Some(group) = self.inspected_group() else {
@@ -272,9 +341,13 @@ impl AppState {
             self.inspector.draft = InspectorDraft::default();
             return;
         };
+        let identity = self
+            .inspected_installation()
+            .map(|installation| installation.identity.clone());
         // The display name belongs to the installation, matching the library
         // card and the inspector title even when one target has its own title.
-        self.inspector.draft = InspectorDraft::from_candidate(&group.target, &group.title);
+        self.inspector.draft =
+            InspectorDraft::from_candidate(&group.target, &group.title, identity.as_ref());
         let windows = group.target.kind == crate::discovery::executable::ExecutableKind::WindowsPe;
         self.inspector.ensure_tools(self.context.as_ref(), windows);
     }
@@ -284,6 +357,19 @@ impl AppState {
         let candidate_id = self.inspector.candidate_id()?;
         group_for_candidate(library, candidate_id)
     }
+
+    fn inspected_installation(&self) -> Option<&crate::discovery::model::Installation> {
+        let library = self.library.as_ref()?;
+        let group = self.inspected_group()?;
+        library
+            .installations
+            .iter()
+            .find(|installation| installation.id == group.id)
+    }
+}
+
+fn identity_text(value: Option<u64>) -> String {
+    value.map(|id| id.to_string()).unwrap_or_default()
 }
 
 pub fn group_for_candidate(library: &LibrarySnapshot, candidate_id: &str) -> Option<LibraryGroup> {

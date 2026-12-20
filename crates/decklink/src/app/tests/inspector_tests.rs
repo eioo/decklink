@@ -537,3 +537,160 @@ fn inspector_shows_needs_sync_only_for_changed_shortcut() {
     assert!(changed.iter().any(|text| text == "In Steam"));
     assert!(changed.iter().any(|text| text == "Needs sync"));
 }
+
+#[test]
+fn inspector_identity_draft_is_dirty_until_cancelled() {
+    let mut state = TestApp::with_inspector();
+    assert!(!state.inspector_dirty());
+    assert!(!state.inspector_identity_dirty());
+    state.inspector.draft.app_id = TextEdit::new("504230");
+    state.inspector.draft.sgdb_id = TextEdit::new("12345");
+    state.inspector.draft.sgdb_name = TextEdit::new("Celeste");
+    assert!(state.inspector_dirty());
+    assert!(state.inspector_identity_dirty());
+
+    state.cancel_inspector_edit();
+    assert!(!state.inspector_dirty());
+    assert!(!state.inspector_identity_dirty());
+    assert_eq!(state.inspector.draft.app_id.text, "");
+    assert_eq!(state.inspector.draft.sgdb_id.text, "");
+    assert_eq!(state.inspector.draft.sgdb_name.text, "");
+}
+
+#[test]
+fn inspector_identity_controls_render_in_advanced_detection() {
+    let mut state = TestApp::with_inspector();
+    state.inspector.detection_open = true;
+    state.inspector.draft.app_id = TextEdit::new("504230");
+    let mut runtime = Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    runtime.update(|_, tx| tx.scroll_to_instant("inspector-body", 0.0, 600.0));
+    runtime.frame(1.0);
+    assert!(runtime.find("inspector-identity").is_some());
+    assert!(runtime.find("inspector-app-id").is_some());
+    assert!(runtime.find("inspector-sgdb-id").is_some());
+    assert!(runtime.find("inspector-sgdb-name").is_some());
+    assert!(runtime.find("inspector-validate-pics").is_some());
+
+    runtime.click("inspector-validate-pics");
+    runtime.frame(2.0);
+    runtime.update(|s: &mut AppState, _| {
+        assert!(
+            s.inspector
+                .identity_error
+                .as_deref()
+                .is_some_and(|error| error.contains("app context"))
+        );
+    });
+    assert!(runtime.find("inspector-identity-error").is_some());
+}
+
+#[test]
+fn inspector_identity_validation_and_save_report_errors() {
+    let mut state = TestApp::with_inspector();
+    state.validate_inspector_identity();
+    assert_eq!(
+        state.inspector.identity_error.as_deref(),
+        Some("Enter a local App ID before PICS validation.")
+    );
+
+    state.inspector.identity_error = None;
+    state.inspector.draft.app_id = TextEdit::new("not-a-number");
+    state.save_inspector();
+    assert!(
+        state
+            .inspector
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("numeric local App ID"))
+    );
+    assert!(!state.inspector.saving);
+
+    state.inspector.error = None;
+    state.inspector.draft.app_id = TextEdit::new("504230");
+    state.inspector.draft.sgdb_id = TextEdit::new("0");
+    state.save_inspector();
+    assert!(
+        state
+            .inspector
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("numeric SteamGridDB game ID"))
+    );
+
+    state.inspector.error = None;
+    state.inspector.draft.sgdb_id = TextEdit::new("12345");
+    state.save_inspector();
+    assert!(
+        state
+            .inspector
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("app context"))
+    );
+
+    state.inspector.error = None;
+    state.inspector.draft.app_id = TextEdit::new("504230");
+    state.validate_inspector_identity();
+    assert!(
+        state
+            .inspector
+            .identity_error
+            .as_deref()
+            .is_some_and(|error| error.contains("app context"))
+    );
+}
+
+#[test]
+fn inspector_identity_fields_fit_at_both_target_sizes() {
+    for (width, height) in [(1280.0, 800.0), (960.0, 600.0)] {
+        let mut state = TestApp::with_inspector();
+        state.inspector.detection_open = true;
+        state.inspector.draft.app_id = TextEdit::new("504230");
+        state.inspector.draft.sgdb_id = TextEdit::new("12345");
+        state.inspector.draft.sgdb_name = TextEdit::new("Celeste");
+        let mut runtime = Runtime::new(
+            state,
+            view,
+            (width, height),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        runtime.frame(0.0);
+        runtime.update(|_, tx| tx.scroll_to_instant("inspector-body", 0.0, 2000.0));
+        runtime.frame(1.0);
+        let elements = runtime.elements();
+        let panel = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some("inspector"))
+            .expect("inspector panel")
+            .rect;
+        let right = panel[0] + panel[2];
+        for key in [
+            "inspector-app-id",
+            "inspector-sgdb-id",
+            "inspector-sgdb-name",
+            "inspector-validate-pics",
+        ] {
+            let rect = elements
+                .iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key} at {width}x{height}"))
+                .rect;
+            assert!(
+                rect[0] >= panel[0] && rect[0] + rect[2] <= right + 0.01,
+                "{key} stays inside the inspector at {width}x{height}: {rect:?} vs {panel:?}"
+            );
+        }
+    }
+}

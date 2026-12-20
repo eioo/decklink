@@ -11,7 +11,6 @@ pub(crate) mod library_view;
 pub mod load;
 pub mod menu;
 pub mod overlays;
-mod report;
 mod sample;
 mod scan;
 mod selection;
@@ -77,7 +76,6 @@ pub struct AppState {
     pub view: LibraryViewPreferences,
     pub selection_mode: bool,
     pub selected: HashSet<String>,
-    pub report: report::ReportState,
     pub inspector: inspector::InspectorState,
     pub artwork_ui: artwork_ui::ArtworkUi,
     pub bulk_artwork: artwork_bulk::BulkArtworkState,
@@ -121,7 +119,6 @@ impl Default for AppState {
             view,
             selection_mode: false,
             selected: HashSet::new(),
-            report: report::ReportState::default(),
             inspector: inspector::InspectorState::default(),
             artwork_ui: artwork_ui::ArtworkUi::default(),
             bulk_artwork: artwork_bulk::BulkArtworkState::default(),
@@ -150,7 +147,6 @@ impl AppState {
         self.bulk_artwork.set_waker(waker.clone());
         self.import.set_waker(waker.clone());
         self.batch.set_waker(waker.clone());
-        self.report.attach_waker(waker.clone());
         self.settings.attach_waker(waker);
     }
 
@@ -203,7 +199,6 @@ impl AppState {
         changed |= self.poll_bulk_artwork();
         changed |= self.poll_import();
         changed |= self.poll_batch_import();
-        changed |= self.poll_report();
         changed |= self.poll_name_feedback(now);
 
         changed |= self.roots.poll();
@@ -352,11 +347,6 @@ impl AppState {
         self.library = Some(library);
         self.group_index.library_changed();
         self.reset_unavailable_filter();
-        if self.report.open
-            && let Some(library) = &self.library
-        {
-            self.report.sync(library);
-        }
     }
 
     pub fn set_filter(&mut self, filter: LibraryFilter) {

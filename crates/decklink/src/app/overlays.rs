@@ -17,7 +17,6 @@ pub enum Overlay {
     SteamMatch,
     SavedArtwork,
     Inspector,
-    Report,
 }
 
 pub fn top(state: &AppState) -> Option<Overlay> {
@@ -35,8 +34,6 @@ pub fn top(state: &AppState) -> Option<Overlay> {
         Some(Overlay::SavedArtwork)
     } else if state.inspector.is_open() {
         Some(Overlay::Inspector)
-    } else if state.report.open {
-        Some(Overlay::Report)
     } else {
         None
     }
@@ -51,14 +48,12 @@ impl Overlay {
                 !(state.bulk_artwork.open
                     || state.batch.open
                     || state.import.open
-                    || state.report.open
                     || state.inspector.saving
                     || state.artwork_ui.busy())
             }
             Self::BatchImport => {
                 !(state.batch.open
                     || state.import.open
-                    || state.report.open
                     || state.inspector.saving
                     || state.inspector_dirty())
             }
@@ -68,7 +63,7 @@ impl Overlay {
             Self::ArtworkPicker => {
                 !(state.artwork_ui.picker.is_some() || state.artwork_ui.official_busy)
             }
-            Self::Inspector | Self::Report | Self::SteamMatch | Self::SavedArtwork => true,
+            Self::Inspector | Self::SteamMatch | Self::SavedArtwork => true,
         }
     }
 
@@ -88,7 +83,7 @@ impl Overlay {
                     && !state.artwork_ui.delete_busy
             }
             Self::SteamMatch => !state.artwork_ui.match_busy,
-            Self::SavedArtwork | Self::Report => true,
+            Self::SavedArtwork => true,
             Self::Inspector => {
                 !(state.inspector.saving
                     || state.inspector.removing_manual
@@ -145,7 +140,6 @@ impl AppState {
             Overlay::SteamMatch => self.close_steam_match_dialog(tx),
             Overlay::SavedArtwork => self.close_saved_artwork(tx),
             Overlay::Inspector => self.request_close_inspector(),
-            Overlay::Report => self.close_report(tx),
         }
         true
     }
@@ -159,8 +153,6 @@ mod tests {
     fn overlay_precedence_puts_blocking_work_above_the_inspector() {
         let mut state = AppState::default();
         assert_eq!(state.top_overlay(), None);
-        state.report.open = true;
-        assert_eq!(state.top_overlay(), Some(Overlay::Report));
         state.inspector.candidate_id = Some("/games/Aster/Aster.exe".to_owned());
         assert_eq!(state.top_overlay(), Some(Overlay::Inspector));
         state.bulk_artwork.open = true;

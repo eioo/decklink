@@ -124,7 +124,6 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report.open = false;
                 s.scan = None;
                 s.scan_notice = Some("Scan finished · 12 games found".to_owned());
                 let mut catalog = app::sample_catalog_status();
@@ -151,7 +150,6 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report.open = false;
                 s.skip_link_visible = false;
             }),
             ("library-selection-hidden", |s: &mut AppState| {
@@ -178,7 +176,6 @@ pub fn run() {
                 s.selection_mode = true;
                 s.set_filter(crate::app::library_view::LibraryFilter::New);
                 s.close_inspector();
-                s.report.open = false;
                 s.skip_link_visible = false;
             }),
             ("library-error", |s: &mut AppState| {
@@ -196,7 +193,6 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report.open = false;
                 s.skip_link_visible = false;
             }),
             ("library-loading", |s: &mut AppState| {
@@ -213,7 +209,6 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report.open = false;
                 s.skip_link_visible = false;
             }),
             ("library-empty", |s: &mut AppState| {
@@ -230,7 +225,6 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report.open = false;
                 s.skip_link_visible = false;
             }),
             ("library-scanning", |s: &mut AppState| {
@@ -247,7 +241,6 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report.open = false;
                 s.skip_link_visible = false;
             }),
             ("library-scan-error", |s: &mut AppState| {
@@ -265,53 +258,28 @@ pub fn run() {
                 s.selection_mode = false;
                 s.selected.clear();
                 s.close_inspector();
-                s.report.open = false;
                 s.skip_link_visible = false;
             }),
-            ("report", |s: &mut AppState| {
-                s.context = None;
-                s.library = Some(app::sample_library());
-                s.roots.replace(app::sample_roots());
-                s.steam.replace(app::sample_steam_status());
-                s.library_loading = false;
-                s.view = Default::default();
-                s.selection_mode = false;
-                s.selected.clear();
-                s.close_inspector();
-                s.report.open = true;
-                s.report.evidence.clear();
-                s.report.drafts.clear();
-                if let Some(library) = &s.library {
-                    s.report.sync(library);
-                }
-                s.scan = None;
-                s.scan_notice = None;
-            }),
-            ("report-evidence", |s: &mut AppState| {
-                s.context = None;
-                s.library = Some(app::sample_library());
-                s.roots.replace(app::sample_roots());
-                s.steam.replace(app::sample_steam_status());
-                s.library_loading = false;
-                s.view = Default::default();
-                s.selection_mode = false;
-                s.selected.clear();
-                s.close_inspector();
-                s.report.open = true;
-                s.report.evidence.clear();
-                s.report.drafts.clear();
-                if let Some(library) = &s.library {
-                    s.report.sync(library);
-                }
+            ("inspector-identity", |s: &mut AppState| {
+                scene_inspector(s);
                 if let Some(installation) = s
                     .library
-                    .as_ref()
-                    .and_then(|library| library.installations.first())
+                    .as_mut()
+                    .and_then(|library| library.installations.first_mut())
                 {
-                    s.report.evidence.insert(installation.id.clone());
+                    installation.identity.app_id = Some(504_230);
+                    installation.identity.app_id_source = Some("Steam catalog".to_owned());
+                    installation.identity.sgdb_game_id = Some(12_345);
+                    installation.identity.sgdb_name = Some("Celeste".to_owned());
                 }
-                s.scan = None;
-                s.scan_notice = None;
+                let candidate_id = s
+                    .inspector
+                    .candidate_id()
+                    .expect("inspector scene candidate")
+                    .to_owned();
+                s.open_inspector(&candidate_id);
+                s.inspector.tools.replace(app::sample_compatibility_tools());
+                s.inspector.detection_open = true;
             }),
             ("inspector", scene_inspector),
             ("inspector-gamepad", |s: &mut AppState| {

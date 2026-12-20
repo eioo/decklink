@@ -303,3 +303,61 @@ fn a_launch_option_only_save_keeps_the_installation_title() {
         "-windowed"
     );
 }
+
+#[test]
+fn candidate_save_with_identity_updates_identity_and_preserves_target_decisions() {
+    let fixture = edit_fixture();
+    fixture
+        .context
+        .update_installation(InstallationEdit {
+            id: fixture.game.clone(),
+            title: Some("Aster".to_owned()),
+            preferred_target: Some(TargetAnchor {
+                id: fixture.other.clone(),
+                executable: fixture.other.clone(),
+                working_directory: fixture.game.clone(),
+                kind: ExecutableKind::WindowsPe,
+                title: Some("Other".to_owned()),
+            }),
+            alternative_target_ids: vec![fixture.aster.clone()],
+            ignored_target_ids: Vec::new(),
+            app_id: None,
+            sgdb_game_id: None,
+            sgdb_name: None,
+            confirmed: true,
+        })
+        .expect("installation decision");
+
+    let updated = fixture
+        .context
+        .update_candidate_with_identity(
+            edit(&fixture.aster, "Aster", "", &fixture),
+            Some(IdentityEdit {
+                app_id: Some(504_230),
+                sgdb_game_id: Some(12_345),
+                sgdb_name: Some("  Aster SGDB  ".to_owned()),
+            }),
+        )
+        .expect("identity update");
+
+    let installation = updated
+        .installations
+        .iter()
+        .find(|installation| installation.id == fixture.game)
+        .expect("installation");
+    assert_eq!(installation.identity.app_id, Some(504_230));
+    assert_eq!(
+        installation.identity.app_id_source.as_deref(),
+        Some("user-confirmed")
+    );
+    assert_eq!(installation.identity.sgdb_game_id, Some(12_345));
+    assert_eq!(
+        installation.identity.sgdb_name.as_deref(),
+        Some("Aster SGDB")
+    );
+    assert_eq!(
+        installation.recommended_target.as_deref(),
+        Some(fixture.other.as_str())
+    );
+    assert!(!installation.provisional);
+}

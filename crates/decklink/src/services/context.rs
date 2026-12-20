@@ -11,7 +11,9 @@ use crate::artwork::model::{
 use crate::catalog::CatalogState;
 use crate::services::artwork::{ArtworkKeyStatus, ArtworkState};
 use crate::services::discovery::DiscoveryState;
-use crate::services::discovery::library::{CandidateEdit, InstallationEdit, LibrarySnapshot};
+use crate::services::discovery::library::{
+    CandidateEdit, IdentityEdit, InstallationEdit, LibrarySnapshot,
+};
 use crate::services::discovery::scan::ScanJobView;
 use crate::services::offline_import::OfflineImportState;
 use crate::services::steam::SteamTargetRequest;
@@ -125,6 +127,19 @@ impl AppContext {
         edit: CandidateEdit,
     ) -> Result<LibrarySnapshot, String> {
         crate::services::discovery::library::update_candidate(self.clone(), self.state(), edit)
+    }
+
+    pub fn update_candidate_with_identity(
+        self: &Arc<Self>,
+        edit: CandidateEdit,
+        identity: Option<IdentityEdit>,
+    ) -> Result<LibrarySnapshot, String> {
+        crate::services::discovery::library::update_candidate_with_identity(
+            self.clone(),
+            self.state(),
+            edit,
+            identity,
+        )
     }
 
     pub fn update_installation(

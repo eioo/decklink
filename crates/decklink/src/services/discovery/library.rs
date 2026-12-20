@@ -75,6 +75,14 @@ pub struct CandidateEdit {
     pub compatibility_tool: String,
 }
 
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IdentityEdit {
+    pub app_id: Option<u64>,
+    pub sgdb_game_id: Option<u64>,
+    pub sgdb_name: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallationEdit {
@@ -145,6 +153,15 @@ pub fn update_candidate(
     app: AppHandle,
     state: State<'_, DiscoveryState>,
     edit: CandidateEdit,
+) -> Result<LibrarySnapshot, String> {
+    update_candidate_with_identity(app, state, edit, None)
+}
+
+pub fn update_candidate_with_identity(
+    app: AppHandle,
+    state: State<'_, DiscoveryState>,
+    edit: CandidateEdit,
+    identity: Option<IdentityEdit>,
 ) -> Result<LibrarySnapshot, String> {
     let _guard = state
         .overrides_lock
@@ -225,25 +242,49 @@ pub fn update_candidate(
 
     // The installation title is the display name. Write it only when the user
     // actually changed the title; a launch-option-only save must not retitle an
-    // installation through the legacy candidate-title promotion.
+    // installation through the legacy candidate-title promotion. Identity edits
+    // carry the existing target decisions forward and never confirm an install.
+    let identity_changed = identity.is_some();
+    if identity_changed
+        && (installation_id == MANUAL_INSTALLATION_ID
+            || (installation.is_none() && existing.is_none()))
+    {
+        return Err("The installation is no longer in the library.".to_owned());
+    }
     let mut installation_changed = false;
     if installation_id != MANUAL_INSTALLATION_ID
-        && title_changed
+        && (title_changed || identity_changed)
         && (installation.is_some() || existing.is_some())
     {
         let mut preferred_target = existing
             .as_ref()
             .and_then(|decision| decision.preferred_target.clone());
-        if let Some(target) = preferred_target.as_mut() {
+        if title_changed && let Some(target) = preferred_target.as_mut() {
             target.title = Some(title.clone());
         }
+        let decision_title = if title_changed {
+            Some(title.clone())
+        } else {
+            existing
+                .as_ref()
+                .and_then(|decision| decision.title.clone())
+        };
+        let mut request = InstallationEditRequest::preserving_existing(
+            installation_id,
+            decision_title,
+            preferred_target,
+            existing.as_ref(),
+        );
+        if let Some(identity) = identity {
+            request.app_id = identity.app_id;
+            request.sgdb_game_id = identity.sgdb_game_id;
+            request.sgdb_name = identity
+                .sgdb_name
+                .map(|name| name.trim().to_owned())
+                .filter(|name| !name.is_empty());
+        }
         apply_installation_edit(
-            InstallationEditRequest::preserving_existing(
-                installation_id,
-                Some(title),
-                preferred_target,
-                existing.as_ref(),
-            ),
+            request,
             InstallationEditContext {
                 installation,
                 existing_decision: existing.as_ref(),

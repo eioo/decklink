@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use rune::{El, ScrollSpec, col, row, text};
 
-use self::card::{grid, grid_plain, list, list_plain};
+use self::card::{grid, list};
 use crate::app::AppState;
 use crate::discovery::candidate::CandidateStatus;
 use crate::ui::components::{Variant, button, button_with_label, status_dot};
@@ -12,7 +12,6 @@ mod card;
 mod errors;
 mod footer;
 mod item;
-mod report;
 mod status;
 mod toolbar;
 
@@ -96,7 +95,6 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
         t,
     );
     if artwork_count == 0
-        || s.report.open
         || s.batch.open
         || s.bulk_artwork.open
         || s.artwork_ui.busy()
@@ -116,7 +114,7 @@ fn header(s: &AppState, t: &Theme, total: usize, roots: usize, scanning: bool) -
     };
     let review_count = s.review_import_count();
     let mut review = button_with_label("review-import", review_label, Variant::Primary, t);
-    if review_count == 0 || s.report.open || s.batch.open {
+    if review_count == 0 || s.batch.open {
         review = review.disabled(true).opacity(0.6);
     } else {
         review = review.on_press(|s: &mut AppState| s.open_batch_import_review());
@@ -198,19 +196,14 @@ fn body(
     }
 
     let content = match s.view_mode() {
-        crate::app::library_view::LibraryView::Grid if s.report.open => grid_plain(s, t, &groups),
         crate::app::library_view::LibraryView::Grid => grid(s, t, groups, shelf_width),
-        crate::app::library_view::LibraryView::List if s.report.open => list_plain(s, t, &groups),
         crate::app::library_view::LibraryView::List => list(t, groups),
     };
-    let mut shelf = col()
+    let shelf = col()
         .key("library-shelf")
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default());
-    if s.report.open {
-        shelf = shelf.child(report::view(s, t));
-    }
     crate::ui::scroll::scroll_area(shelf.child(content), "library-shelf", t)
         .w_full()
         .min_w(0.0)

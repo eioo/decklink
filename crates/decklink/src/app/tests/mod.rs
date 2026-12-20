@@ -11,7 +11,6 @@ mod inspector_tests;
 mod library_tests;
 mod navigation_tests;
 mod overlay_tests;
-mod report_tests;
 mod scroll_tests;
 mod selection_tests;
 mod settings_tests;

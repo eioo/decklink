@@ -151,34 +151,31 @@ fn needs_sync_filter_shows_only_changed_imported_games_and_sits_after_missing_ar
 }
 
 #[test]
-fn list_and_report_rows_request_covers_for_visible_games() {
-    for report_open in [false, true] {
-        let mut state = TestApp::library();
-        state.view.view = LibraryView::List;
-        state.report.open = report_open;
-        let group = state.groups()[0].clone();
-        state.covers.set_url(
-            &group.target.id,
-            Some("https://example.test/cover.png".to_owned()),
-        );
+fn list_rows_request_covers_for_visible_games() {
+    let mut state = TestApp::library();
+    state.view.view = LibraryView::List;
+    let group = state.groups()[0].clone();
+    state.covers.set_url(
+        &group.target.id,
+        Some("https://example.test/cover.png".to_owned()),
+    );
 
-        let mut runtime = Runtime::new(
-            state,
-            view,
-            (1280.0, 800.0),
-            Env {
-                system_dark: true,
-                scale: 1.0,
-            },
+    let mut runtime = Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    runtime.update(|s: &mut AppState, _| {
+        assert!(
+            s.covers.queued_count() > 0,
+            "visible list rows must request their cover"
         );
-        runtime.frame(0.0);
-        runtime.update(|s: &mut AppState, _| {
-            assert!(
-                s.covers.queued_count() > 0,
-                "visible list rows must request their cover (report open: {report_open})"
-            );
-        });
-    }
+    });
 }
 
 #[test]

@@ -59,7 +59,7 @@ field names rather than duplicating wire shapes here.
   roots, manual executables, artwork, catalog and backups. The top-level
   settings poll only delegates.
 - `ui/cover.rs`, `ui/game_status.rs` and `ui/library/item.rs` own cover fallback
-  policy, candidate status and the grid/list selection projection. Report
-  inputs, radios and checkboxes use the shared controls in `ui/components.rs`.
+  policy, candidate status and the grid/list selection projection. Inspector
+  identity inputs use the shared controls in `ui/components.rs`.
 - `services/artwork/` separates credential commands, client reuse, matching,
   saved selections, live Steam application and path resolution.

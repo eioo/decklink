@@ -2,8 +2,7 @@ use rune::{Align, Color, Cursor, El, el, icon, row, text, text_input};
 
 use crate::app::AppState;
 use crate::app::library_view::{LibraryFilter, LibraryView};
-use crate::ui::components::icon_button;
-use crate::ui::icons::{GRID, LIST, SEARCH, SHIELD};
+use crate::ui::icons::{GRID, LIST, SEARCH};
 use crate::ui::theme::{COMPACT_CONTROL, RADIUS, Theme, type_};
 
 pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool) -> El {
@@ -80,25 +79,6 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
                 .on_press(|s: &mut AppState| s.cycle_density()),
         );
     }
-
-    let mut report = icon_button(
-        "library-report",
-        if s.report.open {
-            "Hide discovery report"
-        } else {
-            "Discovery report"
-        },
-        &SHIELD,
-        COMPACT_CONTROL,
-        if s.report.open { t.fg } else { t.fg_muted },
-        t.raised,
-        t.focus,
-    )
-    .on_press(|s: &mut AppState, tx: &mut rune::Tx| s.toggle_report(tx));
-    if s.report.open {
-        report = report.fill(t.raised).border(1.0, t.line_hover);
-    }
-    right = right.child(report);
 
     let (glyph, label) = match s.view_mode() {
         LibraryView::Grid => (&LIST, "Switch to list view"),

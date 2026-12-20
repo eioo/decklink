@@ -633,7 +633,7 @@ borders, add inner frames or stack a border on a border to create emphasis.
   `Exit selection` or Escape clears the selection and returns to browsing. A 40×40 icon-only `Rescan` starts a scan and is
   replaced by Cancel scan while scanning and disabled without an approved folder.
   The toolbar overflow menu
-  holds `Discovery report` and `Show helpers`. The scan button becomes
+  holds `Show helpers`. The scan button becomes
   `Cancel scan` in place while scanning, with progress in the Library header.
 - **Toolbar:** 40px search, status filters (`All`, `Not imported`, `In Steam`,
   `Steam name conflict`), a 1px hairline divider, then `Missing artwork` and
@@ -820,9 +820,12 @@ secondary actions.
   as already applied.
 - **Advanced detection:** a disclosure contains role and engine, independent
   selection/launch/identity confidence as a dot plus text, discovery reasons,
-  evidence, installation identity (App ID source, SGDB), PICS validation and
-  launch-option count, and excluded helper/ignored executable paths. `Open
-  detection report` links to the full report.
+  evidence, excluded helper/ignored executable paths, PICS validation and
+  launch-option count, and the installation identity editor. Local App ID,
+  SGDB game ID and SGDB name are 40px inputs saved with `Save changes` in
+  DeckLink only; `Validate with PICS` checks the drafted App ID and reports
+  status beside the fields. PICS arguments are never applied. Identity editing
+  is shown only when the target belongs to an installation.
 - **Manual removal:** only manual selections show `Remove from DeckLink`, with
   the copy `Game files are not deleted.` The first activation exposes
   `Confirm removal` and `Keep selection`; confirmation reuses the existing
@@ -978,27 +981,6 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   is closing or reopening. Updating an existing shortcut never creates a second
   entry.
 
-### Discovery Report
-
-- **When:** the user opens `Discovery report` from the library header or toolbar
-  overflow, or from `Open detection report` in the inspector. It is a flat,
-  full-width section above the grid, separated by a 1px hairline. It is not a
-  dialog and does not block the library.
-- **Content:** one row per installation with its title, root path, engine,
-  independent root/identity/launch confidence, recommended target, alternatives,
-  auxiliary and ignored targets, identity source, PICS launch evidence and a
-  disclosure containing the debug JSON.
-- **Controls:** 40px inputs for title, local App ID and SteamGridDB identity;
-  a preferred-target radio, `Alternative` and `Ignore` checkboxes; `Save
-  decisions` and `Validate with PICS`. PICS arguments are never applied.
-- **Role:** this remains the full PICS and identity editor; the inspector shows
-  a summary and links here rather than duplicating every decision control.
-- **Geometry:** two columns at `lg` with a 300px decision column; one column
-  below `lg`. Inputs are `min-w-0` and full width. Confidence is a status dot
-  plus text, never colour-only.
-- **Forbidden:** nested cards, fake scores, calibrated-probability wording and
-  hover-only actions. Evidence is text, not decoration.
-
 ### Catalog Status
 
 - **When:** while the cached catalog opens, updates, downloads, prepares or
@@ -1123,7 +1105,7 @@ the shelf's vertical position. Keep the prior notice until the scan starts.
   artwork is selected or an image fails to load; selected portrait artwork
   replaces it.
 - **Do** move paths, confidence, PICS, engine and discovery reasons into the
-  inspector and the discovery report.
+  inspector.
 - **Do** pair every status with text and a dot or icon.
 - **Do** keep click-to-inspect separate from selection and from Steam writes.
 

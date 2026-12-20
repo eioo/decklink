@@ -102,12 +102,7 @@ fn library_tab_traversal_moves_through_browsing_controls() {
             keys.push(key.to_owned());
         }
     }
-    for expected in [
-        "selection-toggle",
-        "rescan",
-        "library-search",
-        "library-report",
-    ] {
+    for expected in ["selection-toggle", "rescan", "library-search"] {
         assert!(
             keys.iter().any(|key| key == expected),
             "missing {expected}: {keys:?}"
