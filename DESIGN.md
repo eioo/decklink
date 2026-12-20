@@ -477,7 +477,8 @@ Scrollbars are thin (10px), with a transparent track, a `line` thumb with an 8px
 radius and a `lineHover` thumb on hover. The library shelf, inspector body,
 Settings and scrolling dialog bodies show one whenever their content overflows;
 it sits on the right edge clear of the content, follows the scroll, drags to
-scroll, and clicking the track pages toward the press. The caret and
+scroll, and clicking the track pages toward the press. The saved artwork dialog
+fits its fixed preview set to the window instead of scrolling. The caret and
 text-selection tint use the accent; text selection is accent at 32% with primary
 text.
 
@@ -807,8 +808,9 @@ secondary actions.
   opens the match chooser when using Steam. `Use SteamGridDB` opens the picker. `View saved
   artwork` opens a read-only dialog with a full-width hero and a proportioned
   grid: the wide cover gets the most width in the second row, while portrait,
-  logo and icon use their own aspect ratios. Images fit without cropping; unset
-  slots are labeled. The icon preview uses nearest-neighbour sampling so a
+  logo and icon use their own aspect ratios. The dialog scales its previews to
+  fit the window without scrolling. Images fit without cropping; unset slots
+  are labeled. The icon preview uses nearest-neighbour sampling so a
   32×32 source stays crisp instead of turning into a blur. `Delete artwork`
   removes the local selection only.
 - **Launch settings:** executable, working directory, launch arguments and

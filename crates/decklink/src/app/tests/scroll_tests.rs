@@ -143,38 +143,48 @@ fn settings_screen_shows_a_scroll_thumb() {
 }
 
 #[test]
-fn saved_artwork_dialog_keeps_previews_clear_of_the_scrollbar() {
+fn saved_artwork_dialog_has_no_scrollbar_and_fits_at_both_sizes() {
     for (width, height) in [(1280.0, 800.0), (960.0, 600.0)] {
-        let mut state = inspector_artwork_state();
-        state.open_saved_artwork();
-        let mut runtime = Runtime::new(
-            state,
-            view,
-            (width, height),
-            Env {
-                system_dark: true,
-                scale: 1.0,
-            },
-        );
-        runtime.frame(0.0);
-
-        let body = element_rect(&runtime, "saved-artwork-body").expect("saved artwork body");
-        let body_right = body[0] + body[2];
-        let thumb = element_rect(&runtime, "saved-artwork-body-scroll-thumb")
-            .expect("saved artwork scroll thumb");
-        for category in ["hero", "portrait", "wide", "logo", "icon"] {
-            let preview = element_rect(&runtime, &format!("saved-artwork-{category}"))
-                .unwrap_or_else(|| panic!("missing saved artwork preview {category}"));
-            let right = preview[0] + preview[2];
-            assert!(
-                right <= body_right + 0.01,
-                "{category} preview {right} stays inside the body {body_right} at {width}x{height}"
+        for (loading, error) in [
+            (false, None),
+            (true, None),
+            (
+                false,
+                Some("DeckLink cannot load artwork images without its app context."),
+            ),
+        ] {
+            let mut state = inspector_artwork_state();
+            state.open_saved_artwork();
+            state.artwork_ui.images_loading = loading;
+            state.artwork_ui.images_error = error.map(str::to_owned);
+            let mut runtime = Runtime::new(
+                state,
+                view,
+                (width, height),
+                Env {
+                    system_dark: true,
+                    scale: 1.0,
+                },
             );
-            if thumb[2] > 0.0 {
+            runtime.frame(0.0);
+
+            assert!(runtime.find("saved-artwork-body-scroll-thumb").is_none());
+            assert!(runtime.find("saved-artwork-body-scroll-area").is_none());
+            let dialog =
+                element_rect(&runtime, "saved-artwork-dialog").expect("saved artwork dialog");
+            assert!(
+                dialog[1] >= 0.0 && dialog[1] + dialog[3] <= height + 0.01,
+                "dialog {dialog:?} fits inside {width}x{height} (loading: {loading})"
+            );
+            let body = element_rect(&runtime, "saved-artwork-body").expect("saved artwork body");
+            let body_right = body[0] + body[2];
+            for category in ["hero", "portrait", "wide", "logo", "icon"] {
+                let preview = element_rect(&runtime, &format!("saved-artwork-{category}"))
+                    .unwrap_or_else(|| panic!("missing saved artwork preview {category}"));
+                let right = preview[0] + preview[2];
                 assert!(
-                    right <= thumb[0] + 0.01,
-                    "{category} preview {right} stays clear of the scrollbar {} at {width}x{height}",
-                    thumb[0]
+                    right <= body_right + 0.1,
+                    "{category} preview {right} stays inside the body {body_right} at {width}x{height}"
                 );
             }
         }

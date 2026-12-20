@@ -1,4 +1,4 @@
-use rune::{Color, Cursor, El, ImageFilter, ScrollSpec, SurfaceFit, col, el, icon, row, text};
+use rune::{Color, Cursor, El, ImageFilter, SurfaceFit, col, el, icon, row, text};
 
 use crate::app::AppState;
 use crate::app::artwork_ui::provider_label;
@@ -6,8 +6,8 @@ use crate::artwork::model::{ArtworkAsset, ArtworkCategory, CandidateArtwork};
 use crate::ui::icons::{CLOSE, IMAGE};
 use crate::ui::theme::{CONTROL, RADIUS, RADIUS_CARD, Theme, type_};
 
-const WIDTH: f32 = 760.0;
-const CONTENT: f32 = WIDTH - 40.0 - crate::ui::scroll::GUTTER;
+const MAX_WIDTH: f32 = 760.0;
+const PADDING: f32 = 20.0;
 const GAP: f32 = 16.0;
 
 pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
@@ -56,7 +56,10 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         )
         .child(close);
 
-    let hero_width = CONTENT;
+    let scale = ((window_height - 120.0) / 600.0).clamp(0.83, 1.0);
+    let width = MAX_WIDTH * scale;
+    let content = width - PADDING * 2.0;
+    let hero_width = content;
     let hero = preview(
         s,
         t,
@@ -67,7 +70,7 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
     );
 
     let fixed = [1.0_f32, 2.0, 1.35, 0.65];
-    let available = CONTENT - GAP * 3.0;
+    let available = content - GAP * 3.0;
     let ratio_total: f32 = fixed.iter().sum();
     let widths = fixed.map(|ratio| available * ratio / ratio_total);
     let categories = [
@@ -105,8 +108,6 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         .key("saved-artwork-body")
         .w_full()
         .gap(GAP)
-        .max_h((window_height - 280.0).clamp(260.0, 560.0))
-        .scroll(ScrollSpec::default())
         .child(hero)
         .child(secondary);
     if s.artwork_ui.images_loading {
@@ -124,16 +125,14 @@ pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
         );
     }
 
-    let body = crate::ui::scroll::scroll_area(body, "saved-artwork-body", t).w_full();
-
     let panel = col()
         .key("saved-artwork-dialog")
         .role("dialog")
         .label("Saved artwork")
         .directional_focus()
         .modal_tx(true, |s: &mut AppState, tx| s.close_saved_artwork(tx))
-        .w(WIDTH)
-        .padding(20.0)
+        .w(width)
+        .padding(PADDING)
         .gap(16.0)
         .radius(RADIUS_CARD)
         .fill(t.surface)
