@@ -7,7 +7,7 @@ use crate::ui::icons::{CLOSE, IMAGE};
 use crate::ui::theme::{CONTROL, RADIUS, RADIUS_CARD, Theme, type_};
 
 const WIDTH: f32 = 760.0;
-const CONTENT: f32 = WIDTH - 40.0;
+const CONTENT: f32 = WIDTH - 40.0 - crate::ui::scroll::GUTTER;
 const GAP: f32 = 16.0;
 
 pub fn view(s: &AppState, t: &Theme, window_height: f32) -> Option<El> {
@@ -226,6 +226,7 @@ fn preview(
         );
     }
     col()
+        .key(format!("saved-artwork-{}", category.label().to_lowercase()))
         .w(width)
         .gap(6.0)
         .shrink_by(0.0)
