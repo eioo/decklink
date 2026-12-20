@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DeckLink
+Comment=Discover local games and add them to Steam
+Exec=decklink
+Icon=com.eioo.decklink
+Terminal=false
+Categories=Game;Utility;
+StartupWMClass=com.eioo.decklink

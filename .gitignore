@@ -1,7 +1,6 @@
-node_modules/
-dist/
-coverage/
-*.tsbuildinfo
+/target/
+/rune/
+/dist/
 .DS_Store
 
 catalog-dist/

@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["crates/decklink"]
+exclude = ["rune", "boilr-reference"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["DeckLink contributors"]
+
+[workspace.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "2c6764ffb503a59d28bcd64191d766c27aa29cee", features = ["native-file-dialog"] }
+
+# Rune pins patched forks of winit, sctk-adwaita, parley_engine, wgpu-hal and naga.
+# Cargo does not inherit a dependency's [patch.crates-io], so the app repeats them here.
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "2c6764ffb503a59d28bcd64191d766c27aa29cee" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "2c6764ffb503a59d28bcd64191d766c27aa29cee" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "2c6764ffb503a59d28bcd64191d766c27aa29cee" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "2c6764ffb503a59d28bcd64191d766c27aa29cee" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "2c6764ffb503a59d28bcd64191d766c27aa29cee" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "abort"
+strip = true

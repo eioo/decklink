@@ -1,0 +1,44 @@
+[package]
+name = "decklink"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Discover local games and add them to Steam with optional SteamGridDB artwork"
+
+[lib]
+name = "decklink"
+path = "src/lib.rs"
+
+[[bin]]
+name = "decklink"
+path = "src/main.rs"
+
+[dependencies]
+rune.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+crc32fast = "1"
+time = { version = "0.3", features = ["formatting", "parsing", "local-offset"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "stream", "query"] }
+url = "2.5.9"
+keyring = "4.2.0"
+brotli = "9.1.5"
+sha2 = "0.11.3"
+hex = "0.4.3"
+unicode-normalization = "0.1.26"
+strsim = "0.11.1"
+tokio = { version = "1.54.1", features = ["sync", "time", "rt-multi-thread", "macros"] }
+tokio-tungstenite = "0.30.0"
+futures-util = "0.3.34"
+base64 = "0.22"
+goblin = { version = "0.10.6", default-features = false, features = ["std", "pe32", "pe64", "elf32", "elf64"] }
+libc = "0.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "ico"] }
+steamwire = { version = "0.3", default-features = false, features = ["rustls"] }
+gilrs = "0.11.2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.54.1", features = ["macros", "net", "io-util", "rt-multi-thread"] }
+wiremock = "0.6.5"
