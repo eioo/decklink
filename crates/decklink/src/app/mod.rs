@@ -375,6 +375,15 @@ impl AppState {
         self.view.missing_artwork
     }
 
+    pub fn toggle_needs_sync(&mut self) {
+        self.view.needs_sync = !self.view.needs_sync;
+        self.save_view();
+    }
+
+    pub fn needs_sync(&self) -> bool {
+        self.view.needs_sync
+    }
+
     pub fn cycle_sort(&mut self) {
         self.view.sort = self.view.sort.next();
         self.save_view();

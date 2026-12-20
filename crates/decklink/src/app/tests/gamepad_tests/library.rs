@@ -59,7 +59,7 @@ fn confirm_opens_the_focused_card_and_back_closes_it() {
 }
 
 #[test]
-fn right_from_missing_artwork_focuses_the_sort_button_to_its_right() {
+fn right_from_missing_artwork_visits_needs_sync_then_the_sort_button() {
     let mut state = TestApp::library();
     state.view.sort = LibrarySort::Status;
     state
@@ -80,12 +80,18 @@ fn right_from_missing_artwork_focuses_the_sort_button_to_its_right() {
     assert_eq!(focused(&runtime).as_deref(), Some("missing-artwork"));
 
     press(&mut runtime, GamepadAction::Right, 2.0);
+    assert_eq!(focused(&runtime).as_deref(), Some("needs-sync"));
+
+    press(&mut runtime, GamepadAction::Right, 3.0);
     assert_eq!(focused(&runtime).as_deref(), Some("sort"));
 
-    press(&mut runtime, GamepadAction::Left, 3.0);
+    press(&mut runtime, GamepadAction::Left, 4.0);
+    assert_eq!(focused(&runtime).as_deref(), Some("needs-sync"));
+
+    press(&mut runtime, GamepadAction::Left, 5.0);
     assert_eq!(focused(&runtime).as_deref(), Some("missing-artwork"));
 
-    press(&mut runtime, GamepadAction::Down, 4.0);
+    press(&mut runtime, GamepadAction::Down, 6.0);
     let card = focused(&runtime).expect("Down leaves the toolbar for the shelf");
     assert!(card.starts_with('/'), "focused a library card: {card}");
 }

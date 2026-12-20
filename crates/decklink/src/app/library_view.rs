@@ -125,6 +125,8 @@ pub struct LibraryViewPreferences {
     pub filter: LibraryFilter,
     #[serde(skip)]
     pub missing_artwork: bool,
+    #[serde(skip)]
+    pub needs_sync: bool,
 }
 
 const PREFERENCES_FILE: &str = "library-view.json";

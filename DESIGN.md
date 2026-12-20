@@ -635,13 +635,15 @@ borders, add inner frames or stack a border on a border to create emphasis.
   holds `Discovery report` and `Show helpers`. The scan button becomes
   `Cancel scan` in place while scanning, with progress in the Library header.
 - **Toolbar:** 40px search, status filters (`All`, `Not imported`, `In Steam`,
-  `Steam name conflict`), and a `Missing artwork` toggle form one left cluster.
-  The conflict filter is hidden when no group has that status. Artwork and status
-  filters compose with search; the artwork toggle matches games with no artwork
-  saved in DeckLink. Sort (`Name A–Z`, `Name Z–A`, `Status`), density
-  (`Compact`, `Normal`, `Large`), the grid/list switch and an overflow menu. The
-  result count always states `N shown`. The two clusters wrap to separate lines;
-  they never scroll horizontally or clip controls.
+  `Steam name conflict`), a 1px hairline divider, then `Missing artwork` and
+  `Needs sync` toggles form one left cluster. The conflict filter is hidden when
+  no group has that status. Artwork, sync and status filters compose with
+  search; the artwork toggle matches games with no artwork saved in DeckLink,
+  and the sync toggle matches imported games whose saved shortcut fields differ
+  from Steam. Sort (`Name A–Z`, `Name Z–A`, `Status`), density (`Compact`,
+  `Normal`, `Large`), the grid/list switch and an overflow menu. The result
+  count always states `N shown`. The two clusters wrap to separate lines; they
+  never scroll horizontally or clip controls.
 - **Density:** 144px, 196px and 220px minimum card widths. The preference is
   saved locally.
 

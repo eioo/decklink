@@ -96,6 +96,61 @@ fn missing_artwork_filters_groups_and_recomputes_after_a_save() {
 }
 
 #[test]
+fn needs_sync_filter_shows_only_changed_imported_games_and_sits_after_missing_artwork() {
+    let mut state = sample_state();
+    let dredge = state
+        .library
+        .as_ref()
+        .unwrap()
+        .candidates
+        .iter()
+        .find(|candidate| candidate.title == "Dredge")
+        .unwrap()
+        .id
+        .clone();
+    state.toggle_needs_sync();
+    let groups = state.groups();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].target.id, dredge);
+
+    state.set_filter(LibraryFilter::New);
+    assert!(state.groups().is_empty());
+    state.set_filter(LibraryFilter::All);
+    state.toggle_needs_sync();
+    assert_eq!(state.groups().len(), 12);
+
+    let mut runtime = Runtime::new(
+        state,
+        view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    runtime.frame(0.0);
+    let rect = |key: &str| {
+        runtime
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some(key))
+            .map(|element| element.rect)
+            .unwrap_or_else(|| panic!("missing {key}"))
+    };
+    let in_steam = rect("filter-in-steam");
+    let divider = rect("toolbar-divider");
+    let missing = rect("missing-artwork");
+    let needs_sync = rect("needs-sync");
+    assert!(divider[0] > in_steam[0] + in_steam[2]);
+    assert!(missing[0] > divider[0] + divider[2]);
+    assert!(needs_sync[0] > missing[0] + missing[2]);
+
+    runtime.click("needs-sync");
+    runtime.frame(1.0);
+    runtime.update(|s: &mut AppState, _| assert!(s.needs_sync()));
+}
+
+#[test]
 fn list_and_report_rows_request_covers_for_visible_games() {
     for report_open in [false, true] {
         let mut state = TestApp::library();

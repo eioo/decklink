@@ -12,6 +12,7 @@ use crate::app::library_view::{
     LibraryFilter, LibraryGroup, LibrarySort, LibraryViewPreferences, all_groups, apply_view,
 };
 use crate::discovery::candidate::CandidateStatus;
+use crate::discovery::duplicates::ShortcutMatchKind;
 use crate::services::discovery::library::LibrarySnapshot;
 
 struct CachedBase {
@@ -28,6 +29,7 @@ struct CachedView {
     filter: LibraryFilter,
     sort: LibrarySort,
     missing_artwork: bool,
+    needs_sync: bool,
     groups: Rc<Vec<LibraryGroup>>,
 }
 
@@ -73,6 +75,7 @@ impl GroupIndex {
                 && cached.filter == preferences.filter
                 && cached.sort == preferences.sort
                 && cached.missing_artwork == preferences.missing_artwork
+                && cached.needs_sync == preferences.needs_sync
             {
                 return Rc::clone(&cached.groups);
             }
@@ -82,6 +85,15 @@ impl GroupIndex {
         if preferences.missing_artwork {
             groups.retain(|group| !has_artwork(&group.target.id));
         }
+        if preferences.needs_sync {
+            groups.retain(|group| {
+                library.shortcut_matches.iter().any(|matched| {
+                    matched.candidate_id == group.target.id
+                        && matched.kind == ShortcutMatchKind::Executable
+                        && matched.needs_sync
+                })
+            });
+        }
         let groups = Rc::new(groups);
         *self.view.borrow_mut() = Some(CachedView {
             revision: self.revision,
@@ -90,6 +102,7 @@ impl GroupIndex {
             filter: preferences.filter,
             sort: preferences.sort,
             missing_artwork: preferences.missing_artwork,
+            needs_sync: preferences.needs_sync,
             groups: Rc::clone(&groups),
         });
         groups

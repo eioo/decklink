@@ -499,14 +499,26 @@ fn inspector_shows_needs_sync_only_for_changed_shortcut() {
         },
     );
     runtime.frame(0.0);
-    let texts = |runtime: &Runtime<AppState>| -> Vec<String> {
-        runtime
-            .elements()
+    let inspector_texts = |runtime: &Runtime<AppState>| -> Vec<String> {
+        let elements = runtime.elements();
+        let panel = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some("inspector"))
+            .expect("inspector panel")
+            .rect;
+        elements
             .into_iter()
+            .filter(|element| {
+                let rect = element.rect;
+                rect[0] >= panel[0]
+                    && rect[1] >= panel[1]
+                    && rect[0] + rect[2] <= panel[0] + panel[2]
+                    && rect[1] + rect[3] <= panel[1] + panel[3]
+            })
             .filter_map(|element| element.text)
             .collect()
     };
-    let synced = texts(&runtime);
+    let synced = inspector_texts(&runtime);
     assert!(synced.iter().any(|text| text == "In Steam"));
     assert!(!synced.iter().any(|text| text == "Needs sync"));
 
@@ -521,7 +533,7 @@ fn inspector_shows_needs_sync_only_for_changed_shortcut() {
         s.open_inspector(&dredge);
     });
     runtime.frame(1.0);
-    let changed = texts(&runtime);
+    let changed = inspector_texts(&runtime);
     assert!(changed.iter().any(|text| text == "In Steam"));
     assert!(changed.iter().any(|text| text == "Needs sync"));
 }

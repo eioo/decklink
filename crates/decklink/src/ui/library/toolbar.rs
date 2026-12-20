@@ -42,6 +42,8 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
     if artwork_available {
         missing_artwork = missing_artwork.on_press(|s: &mut AppState| s.toggle_missing_artwork());
     }
+    let needs_sync = compact_button("needs-sync", "Needs sync", s.needs_sync(), t)
+        .on_press(|s: &mut AppState| s.toggle_needs_sync());
 
     let left = row()
         .grow(1.0)
@@ -56,7 +58,15 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
                 .center_y()
                 .children(filters.map(|filter| filter_choice(filter, s.filter() == filter, t))),
         )
-        .child(missing_artwork);
+        .child(
+            el().key("toolbar-divider")
+                .w(1.0)
+                .h(20.0)
+                .shrink_by(0.0)
+                .fill(t.line),
+        )
+        .child(missing_artwork)
+        .child(needs_sync);
 
     let mut right = row().gap(8.0).center_y();
     right = right.child(
@@ -126,8 +136,8 @@ pub fn view(s: &AppState, t: &Theme, narrow: bool, shown: usize, scanning: bool)
         .center_y()
         .flex_wrap()
         .justify_between()
-        // Keep Left/Right inside the toolbar so moving from Missing artwork lands
-        // on the aligned right-hand controls instead of a diagonal header or card.
+        // Keep Left/Right inside the toolbar so moving past the filter toggles
+        // lands on the aligned right-hand controls instead of a diagonal card.
         .directional_focus()
         .child(left)
         .child(right)
